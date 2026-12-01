@@ -7070,7 +7070,7 @@ async function refreshLeaveNotifications(){
   const unread=mine.filter(n=>!n.is_read).length;
   if(countEl){ countEl.textContent=String(unread); countEl.classList.toggle("show", unread>0); }
   if(!mine.length){ panel.innerHTML='<div class="lr-empty" style="margin:6px">No notifications yet.</div>'; return; }
-  panel.innerHTML=mine.map(n=>`<div class="lr-notif-item ${n.is_read?"":"unread"}" data-nid="${n.id}" data-leave="${n.leave_request_id||""}" style="cursor:pointer">
+  panel.innerHTML=mine.map(n=>`<div class="lr-notif-item ${n.is_read?"":"unread"}" data-nid="${n.id}" data-leave="${n.leave_request_id||""}" data-offboarding="${String(n.body||"").includes("Audit reference: #") ? "true" : "false"}" style="cursor:pointer">
     <div class="t">${escapeHtml(n.title||"Alert")}</div>
     <div class="b">${escapeHtml(n.body||"")}</div>
   </div>`).join("");
@@ -7080,12 +7080,24 @@ async function refreshLeaveNotifications(){
       try{ await sb.from("app_notifications").update({is_read:true}).eq("id",id); }catch(e){}
       el.classList.remove("unread");
       $("lrNotifPanel")?.classList.remove("open");
-      const branch=effectiveBranch();
-      if(branch==="agent") showView("viewRequests");
-      else if(branch==="tl") showView("tlViewRequests");
-      else if(branch==="om") showView("omRequests");
-      else if(branch==="wfm"||branch==="admin") showView("wfmRequests");
-      else showView("requestsHub");
+     const branch=effectiveBranch();
+const isOffboarding=el.getAttribute("data-offboarding")==="true";
+
+if(isOffboarding){
+  if(branch==="wfm" || branch==="admin"){
+    showView("rosterAdmin");
+  }else if(branch==="om"){
+    showView("omHome");
+  }else{
+    showView("home");
+  }
+}else{
+  if(branch==="agent") showView("viewRequests");
+  else if(branch==="tl") showView("tlViewRequests");
+  else if(branch==="om") showView("omRequests");
+  else if(branch==="wfm"||branch==="admin") showView("wfmRequests");
+  else showView("requestsHub");
+}
       await refreshLeaveNotifications();
     };
   });
