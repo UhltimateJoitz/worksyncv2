@@ -4441,7 +4441,16 @@ function renderRosterAdmin(){
         </select>
       </td>
       <td><span class="access-badge ${r.has_profile?"linked":"none"}">${r.has_profile?"Linked":"No Login"}</span></td>
-      <td><button class="roster-save" data-roster-save="${escapeHtml(r.employee_id)}">Save</button></td>
+      <td>
+  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+    <button class="roster-save" data-roster-save="${escapeHtml(r.employee_id)}">Save</button>
+    <button class="secondary" type="button"
+      data-roster-deactivate="${escapeHtml(r.employee_id)}"
+      title="Deactivate employee and block WorkSync access">
+      Deactivate
+    </button>
+  </div>
+</td>
     </tr>`).join("")
     : '<tr><td colspan="9" style="text-align:center;color:#7a899c;padding:24px">No roster employees match the selected branch and filters.</td></tr>';
 
