@@ -4484,7 +4484,59 @@ function renderRosterAdmin(){
     setTimeout(()=>{b.disabled=false;b.textContent="Save"},900);
     refreshRosterTLFilter(); updateRosterKpis(); renderRosterAdmin();
   });
+$("rosterAdminBody").querySelectorAll("[data-roster-deactivate]").forEach(b=>{
+  b.onclick=async()=>{
+    const employeeId=b.dataset.rosterDeactivate;
+    const row=rosterAdminAllRows.find(x=>x.employee_id===employeeId);
+    const allowed=allowedBranchesForProfile();
 
+    if(!row || !allowed.includes(branchKeyFromLabel(row.lob))){
+      toast("Access denied: this employee is outside your branch scope.");
+      return;
+    }
+
+    const reason=prompt(`Reason for deactivating ${row.name} (${employeeId}):`);
+    if(reason===null) return;
+
+    if(reason.trim().length<5){
+      toast("Please provide a reason of at least 5 characters.");
+      return;
+    }
+
+    if(!confirm(`Deactivate ${row.name}?\n\nThis will remove the employee from Active Roster and block their linked WorkSync account.`)) return;
+
+    b.disabled=true;
+    b.textContent="Deactivating...";
+
+    try{
+      const {data,error}=await sb.functions.invoke("admin-roster-deactivate",{
+        body:{
+          employee_id:employeeId,
+          reason:reason.trim()
+        }
+      });
+
+      if(error) throw error;
+
+      if(data?.partial){
+        toast("Roster deactivated, but account blocking failed: "+(data.details||"Check Edge Function logs."));
+        await loadRosterAdmin();
+        return;
+      }
+
+      if(!data?.ok) throw new Error(data?.error||"Deactivation failed.");
+
+      toast(data.message||"Employee successfully deactivated.");
+      await loadRosterAdmin();
+
+    }catch(err){
+      console.error("Roster deactivation failed:",err);
+      toast("Deactivation failed: "+(err.message||String(err)));
+      b.disabled=false;
+      b.textContent="Deactivate";
+    }
+  };
+});
   updateRosterKpis();
 }
 const ROSTER_SUBGROUPS={CET:["Ops Support","0.07"],CAT:["L2 Escalation","E2E"],CIT:["VOICE","DIGITAL"]};
