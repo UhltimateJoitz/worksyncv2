@@ -4895,7 +4895,7 @@ const leaderProfiles=(tlProfiles||[])
     });
 
     const {data:existing,error:ee}=await sb.from("roster")
-      .select("employee_id,email,group_name,subgroup,site,team_leader,lob,active,intalk_id,channel_allocation")
+      .select("employee_id,email,group_name,subgroup,site,team_leader,lob,active,intalk_id,channel_allocation,workforce_role")
       .in("employee_id",ids);
     if(ee)throw ee;
 
@@ -4918,7 +4918,7 @@ const canonicalTLProfileId=rawTL ? (resolvedTL?.id || null) : null;
         site:x.site||old.site||null,
         team_leader:canonicalTL||null,
         team_leader_profile_id:canonicalTLProfileId,
-        intalk_id:old.intalk_id||null,
+        workforce_role:old.workforce_role||"agent",
         channel_allocation:cleanText(old.channel_allocation||"").toUpperCase()||null,
         active:Boolean(x.active)
       };
