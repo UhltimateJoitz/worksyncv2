@@ -4919,6 +4919,7 @@ const canonicalTLProfileId=rawTL ? (resolvedTL?.id || null) : null;
         team_leader:canonicalTL||null,
         team_leader_profile_id:canonicalTLProfileId,
         workforce_role:old.workforce_role||"agent",
+        intalk_id:old.intalk_id||null,
         channel_allocation:cleanText(old.channel_allocation||"").toUpperCase()||null,
         active:Boolean(x.active)
       };
