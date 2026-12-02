@@ -4655,11 +4655,50 @@ function nameSimilarity(a,b){
   return 1-dp[m][n]/Math.max(m,n);
 }
 function resolveMasterTL(raw,leaders){
-  const source=cleanText(raw);if(!source || source==="-")return {name:null,source,matched:true};
-  const exact=leaders.find(x=>normName(x.name)===normName(source));if(exact)return {name:exact.name,source,matched:true};
-  const ranked=leaders.map(x=>({x,score:nameSimilarity(source,x.name)})).sort((a,b)=>b.score-a.score);
-  if(ranked.length && ranked[0].score>=0.88 && (!ranked[1] || ranked[0].score-ranked[1].score>=0.05)) return {name:ranked[0].x.name,source,matched:true,corrected:true};
-  return {name:source,source,matched:false};
+  const source=cleanText(raw);
+
+  if(!source || source==="—"){
+    return {
+      id:null,
+      employee_id:null,
+      name:null,
+      source,
+      matched:true
+    };
+  }
+
+  const exact=leaders.find(
+    x=>normName(x.name)===normName(source)
+  );
+
+  if(exact){
+    return {...exact,source,matched:true};
+  }
+
+  const ranked=leaders
+    .map(x=>({x,score:nameSimilarity(source,x.name)}))
+    .sort((a,b)=>b.score-a.score);
+
+  if(
+    ranked.length &&
+    ranked[0].score>=0.88 &&
+    (!ranked[1] || ranked[0].score-ranked[1].score>=0.05)
+  ){
+    return {
+      ...ranked[0].x,
+      source,
+      matched:true,
+      corrected:true
+    };
+  }
+
+  return {
+    id:null,
+    employee_id:null,
+    name:source,
+    source,
+    matched:false
+  };
 }
 function parseMasterRosterSource(wb){
   // September 2026 authoritative source:
@@ -4833,19 +4872,26 @@ async function publishMasterRoster(){
     const ids=incoming.map(x=>x.employee_id);
 
     const {data:tlProfiles,error:tp}=await sb.from("profiles")
-      .select("display_name").eq("role","tl").order("display_name");
-    if(tp)throw tp;
+  .select("id,employee_id,display_name")
+  .eq("role","tl")
+  .order("display_name");
 
-    const leaderProfiles=(tlProfiles||[])
-      .map(x=>({name:cleanText(x.display_name)}))
-      .filter(x=>x.name);
+if(tp)throw tp;
+
+const leaderProfiles=(tlProfiles||[])
+  .map(x=>({
+    id:x.id,
+    employee_id:x.employee_id,
+    name:cleanText(x.display_name)
+  }))
+  .filter(x=>x.id && x.employee_id && x.name);
 
     const canonicalLeaderMap=new Map();
     incoming.forEach(x=>{
       const raw=cleanText(x._tlSource||x.team_leader);
       if(!raw)return;
       const resolved=resolveMasterTL(raw,leaderProfiles);
-      canonicalLeaderMap.set(raw,resolved.name||null);
+      canonicalLeaderMap.set(raw,resolved);
     });
 
     const {data:existing,error:ee}=await sb.from("roster")
@@ -4858,7 +4904,9 @@ async function publishMasterRoster(){
     const payload=incoming.map(x=>{
       const old=existingMap.get(x.employee_id)||{};
       const rawTL=cleanText(x._tlSource||x.team_leader);
-      const canonicalTL=rawTL ? (canonicalLeaderMap.get(rawTL) ?? rawTL) : null;
+      const resolvedTL=rawTL ? canonicalLeaderMap.get(rawTL) : null;
+const canonicalTL=rawTL ? (resolvedTL?.name || rawTL) : null;
+const canonicalTLProfileId=rawTL ? (resolvedTL?.id || null) : null;
 
       return {
         employee_id:x.employee_id,
@@ -4869,6 +4917,7 @@ async function publishMasterRoster(){
         subgroup:old.subgroup||null,
         site:x.site||old.site||null,
         team_leader:canonicalTL||null,
+        team_leader_profile_id:canonicalTLProfileId,
         intalk_id:old.intalk_id||null,
         channel_allocation:cleanText(old.channel_allocation||"").toUpperCase()||null,
         active:Boolean(x.active)
