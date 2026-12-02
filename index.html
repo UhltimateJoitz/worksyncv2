@@ -4885,16 +4885,18 @@ async function publishMasterRoster(){
     const obsolete=[];
     for(const branch of incomingBranches){
       const {data:current,error:ce}=await sb.from("roster")
-        .select("employee_id")
-        .eq("lob",branch);
+    .select("employee_id")
+    .eq("lob",branch)
+    .eq("workforce_role","agent");
       if(ce)throw ce;
       (current||[]).map(x=>x.employee_id).filter(id=>id && !incomingSet.has(id)).forEach(id=>obsolete.push({id,branch}));
     }
     for(const item of obsolete){
       const {error:de}=await sb.from("roster")
-        .update({active:false})
-        .eq("lob",item.branch)
-        .eq("employee_id",item.id);
+    .update({active:false})
+    .eq("lob",item.branch)
+    .eq("employee_id",item.id)
+    .eq("workforce_role","agent");
       if(de)throw de;
     }
 
