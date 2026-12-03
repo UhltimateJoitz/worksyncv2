@@ -4141,7 +4141,8 @@ async function loadOMHome(targetDateOverride){
   const canonicalTL = value => {
     const source=cleanText(value);
     if(!source || source==="-") return null;
-    return resolveMasterTL(source,leaders).name||null;
+    const resolved=resolveMasterTL(source,leaders);
+    return resolved.matched===true ? (resolved.name||null) : null;
   };
   const allMembers=(roster||[])
     .filter(m=>allowedBranches.includes(branchKeyFromLabel(m.lob)))
