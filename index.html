@@ -105,7 +105,6 @@
     <button class="roster-access" id="rosterNav">♙ Roster</button>
     <button class="admin-only" id="requestsNav">✎ Requests</button>
     <button class="admin-only" id="accessNav">⌁ Access</button>    
-    <button class="archive-only" id="archiveNav">▤ Attendance Archive</button>
     <button class="archive-only" id="scheduleChangesNav">⇄ Schedule Changes</button>
     <button class="admin-only settings-only" id="settingsNav">⚙ Settings</button>
     <button class="admin-only settings-only" id="databaseSettingsNav" style="display:none!important">⚙ Database</button>
@@ -616,57 +615,6 @@
   </div>
 </div>
       </section>
-    </section>
-    
-    <section id="attendanceArchiveView" class="view">
-      <div style="margin-bottom:12px">
-        <h1 style="margin:0">Attendance Archive</h1>
-        <p class="muted" style="margin:4px 0 0">Saved AM, PM, and EOS runs, and the absenteeism report. You see the branches and teams your role allows.</p>
-      </div>
-      <div class="aa-tabs">
-        <button type="button" class="aa-tab active" data-aa-tab="day">Day view</button>
-        <button type="button" class="aa-tab" data-aa-tab="report">Absenteeism</button>
-      </div>
-      <div id="aaDayTab">
-      <div class="sm-note" style="margin-top:18px"><strong>Attendance archive.</strong> Saved AM, PM, and EOS runs for the selected date. The latest version of each run is shown unless you tick All versions.</div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0">
-        <div class="field"><label>Date (PHT)</label><input type="date" id="arDate"></div>
-        <div class="field"><label>Branch</label><select id="arBranch"><option value="ALL">All branches</option><option value="CCAC">CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option></select></div>
-        <div class="field"><label>Run</label><select id="arSession"><option value="ALL">All runs</option><option value="AM">AM</option><option value="PM">PM</option><option value="EOS">EOS</option></select></div>
-        <div class="field"><label>Team Leader</label><select id="arTl"><option value="">All</option></select></div>
-        <div class="field"><label>Status</label><select id="arStatus"><option value="">All</option></select></div>
-        <div class="field"><label>Group</label><select id="arGroup"><option value="">All groups</option><option value="CAT">CAT</option><option value="CET">CET</option><option value="CIT Voice">CIT Voice</option><option value="CIT Digital">CIT Digital</option><option value="Unassigned">Unassigned</option></select></div>
-        <label style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="arAllVersions"> All versions (WFM)</label>
-        <button type="button" class="secondary" id="arLoadBtn">Load archive</button>
-        <button type="button" class="secondary" id="arExportBtn" disabled>Export CSV</button>
-      </div>
-      <div id="arSummary"></div>
-      <div id="arGroupSummary" style="margin:10px 0"></div>
-      <div id="arLists" style="display:none"></div>
-      <div id="arTableWrap" class="tablewrap" style="max-height:460px;overflow:auto;margin-top:10px"><table>
-        <thead><tr><th>Run</th><th>Branch</th><th>Group</th><th>Agent</th><th>Team Leader</th><th>Status</th><th>Scheduled shift</th><th>First login</th><th>vs start</th></tr></thead>
-        <tbody id="arBody"><tr><td colspan="9" class="muted">Pick a date and load the archive.</td></tr></tbody>
-      </table></div>
-            </div>
-      <div id="aaReportTab" style="display:none">
-      <div class="sm-note" style="margin-top:18px"><strong>Absenteeism report.</strong> Absence rate = absent ÷ scheduled to work, using each day's latest EOS run. You see what your role allows: WFM sees all branches, OPS their branches, TLs their team.</div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0">
-        <div class="field"><label>From</label><input type="date" id="abFrom"></div>
-        <div class="field"><label>To</label><input type="date" id="abTo"></div>
-        <button type="button" class="secondary" data-ab-preset="day">Day</button>
-        <button type="button" class="secondary" data-ab-preset="week">Week</button>
-        <button type="button" class="secondary" data-ab-preset="month">Month</button>
-        <button type="button" class="secondary" id="abLoadBtn">Build report</button>
-        <button type="button" class="secondary" id="abExportBtn" disabled>Export CSV</button>
-        <button type="button" class="secondary" id="arPurgeBtn" style="display:none">Clear records older than 90 days</button>
-      </div>
-      <div id="abSummary"></div>
-      <div id="abTlWrap" style="margin-top:10px"></div>
-      <div id="abGroupWrap" style="margin-top:10px"></div>
-      <div id="abTopWrap" style="margin-top:10px"></div>
-      <div id="abMissing" style="margin-top:10px"></div>
-      <div id="arPurgeMsg" style="margin-top:10px"></div>
-      </div>
     </section>
     <section id="scheduleChangesView" class="view">
       <div style="margin-bottom:12px">
@@ -1414,14 +1362,6 @@
       <section class="agent-card tl-team-card">
         <div class="tl-team-head">
           <h3>My Team Today</h3>
-          <button type="button" class="secondary" id="tlArchiveBtn">Open Attendance Archive</button>
-        </div>
-        <div class="tl-att-basis" id="tlAttBasis">Loading today's attendance…</div>
-        <div class="tl-grid tl-att-grid">
-          <div class="tl-stat att-in"><div class="num" id="tlAttIn">0</div><div class="label">In / early</div></div>
-          <div class="tl-stat att-tardy"><div class="num" id="tlAttTardy">0</div><div class="label">Tardy</div></div>
-          <div class="tl-stat att-absent"><div class="num" id="tlAttAbsent">0</div><div class="label">Absent</div></div>
-          <div class="tl-stat att-due"><div class="num" id="tlAttDue">0</div><div class="label">Not yet due</div></div>
         </div>
         <div class="tl-filterbar">
           <button class="active" data-teamfilter="ALL">All</button>
@@ -1431,12 +1371,9 @@
           <button data-teamfilter="ML">ML</button>
           <button data-teamfilter="SL">SL</button>
           <button data-teamfilter="OTHER">Other</button>
-          <button data-teamfilter="ABSENT">Absent</button>
-          <button data-teamfilter="TARDY">Tardy</button>
-          <button data-teamfilter="IN">In / early</button>
         </div>
-        <div class="tablewrap tl-table"><table><thead><tr><th>Agent</th><th>Employee ID</th><th>Schedule</th><th>Attendance</th><th>First login</th><th>Shift</th></tr></thead><tbody id="tlTeamBody"></tbody></table></div>
-        <div class="tl-note"><strong>Attendance</strong> comes from the latest saved check for today. <strong>Schedule</strong> is the published status and is not a presence indicator.</div>
+        <div class="tablewrap tl-table"><table><thead><tr><th>Agent</th><th>Employee ID</th><th>Status</th><th>Shift</th><th>Agent Group</th><th>Channel Allocation</th></tr></thead><tbody id="tlTeamBody"></tbody></table></div>
+        <div class="tl-note">Team status and shift details are based on the published schedule.</div>
       </section>
     </section>
     <section id="tlRequestsView" class="view">
@@ -1763,7 +1700,6 @@ class WorkSyncSandboxStore {
       { id: "agent-nisha-uuid", employee_id: "M151473", display_name: "Nisha Olive Sulleza", role: "user" }
     ];
     this.tables.leave_requests = [];
-    this.tables.attendance_snapshots = [];
     this.tables.schedule_change_log = [];
     this.tables.app_notifications = [];
   }
@@ -1888,16 +1824,8 @@ class WorkSyncSandboxStore {
     if (funcName === 'apply_schedule_change') {
       return { data: { rows_changed: 1, break_lunch_activities_on_changed_rows: 0 }, error: null };
     }
-    if (funcName === 'save_attendance_run') {
-      return { data: true, error: null };
-    }
-    if (funcName === 'attendance_archive_retention_preview') {
-      return { data: [{ snapshot_count: 0, cutoff_date: new Date().toISOString() }], error: null };
-    }
-    if (funcName === 'purge_attendance_archive') {
-      return { data: 0, error: null };
-    }
-    return { data: null, error: null };
+
+return { data: null, error: null };
   }
 }
 
@@ -2568,51 +2496,14 @@ function selectedScheduleBranch(){
 }
 
 
-function updateArchiveNav(){
-  const el=$("archiveNav"); if(!el) return;
-  el.style.display=["wfm","om","tl","admin"].includes(effectiveBranch())?"inline-block":"none";
-  const el2=$("scheduleChangesNav"); if(el2) el2.style.display=["om","tl","admin"].includes(effectiveBranch())?"inline-block":"none";
-  const formWrap=$("chgFormWrap"); if(formWrap) formWrap.style.display=["wfm"].includes(effectiveBranch())?"":"none";
-  const isTlView=effectiveBranch()==="tl";
-  ["arBranch","arTl"].forEach(id=>{ const f=$(id)?.closest(".field"); if(f) f.style.display=isTlView?"none":""; });
-  const allVer=$("arAllVersions"); if(allVer){ const lbl=allVer.closest("label")||allVer; lbl.style.display=["wfm"].includes(effectiveBranch())?"":"none"; }
-}
-async function loadTlAttendanceSnapshot(){
-  const date=new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);
-  try{
-    const {data:snaps,error}=await sb.from("attendance_snapshots")
-      .select("id,session,cutoff_text,created_at").eq("snapshot_date",date).eq("is_latest",true);
-    if(error) throw error;
-    const pick=["EOS","PM","AM"].find(x=>(snaps||[]).some(q=>q.session===x));
-    const chosen=(snaps||[]).filter(q=>q.session===pick);
-    const recs=pick ? await fetchAllArchiveRecords(chosen.map(q=>q.id)) : [];
-    tlAttByEid=new Map(recs.map(r=>[tlAttKey(r.employee_id),r]));
-    const checkAt=chosen.reduce((m,q)=>Math.max(m,new Date(q.created_at).getTime()),0);
-    const {data:chg}=await sb.from("schedule_change_log").select("employee_id,created_at,new_value").eq("schedule_date",date);
-    tlChangedByEid=new Map((pick ? (chg||[]) : []).filter(c=>new Date(c.created_at).getTime()>checkAt).map(c=>[tlAttKey(c.employee_id),c.new_value||{}]));
-    const changedN=[...tlChangedByEid.keys()].filter(k=>tlAttByEid.has(k)).length;
-    const kinds=recs.filter(r=>!tlChangedByEid.has(tlAttKey(r.employee_id))).map(r=>tlAttLabel(r).kind);
-    $("tlAttIn").textContent=kinds.filter(k=>k==="in").length;
-    $("tlAttTardy").textContent=kinds.filter(k=>k==="tardy").length;
-    $("tlAttAbsent").textContent=kinds.filter(k=>k==="absent").length;
-    $("tlAttDue").textContent=kinds.filter(k=>k==="due").length;
-    const cut=chosen.map(q=>q.cutoff_text).filter(Boolean)[0]||"";
-    const {data:lv}=await sb.from("leave_requests").select("id").eq("status","pending_om");
-    const pending=(lv||[]).length;
-    const basis=pick
-      ? "Based on the "+pick+" check"+(cut?" · cut-off "+cut:"")+" · "+(pick==="EOS"?"final":"provisional until the EOS check")
-      : "No attendance check has been saved for today yet";
-    $("tlAttBasis").textContent=basis
-      +(changedN ? " · "+changedN+" schedule change(s) since this check, re-run the check to refresh" : "")
-      +" · "+pending+" leave request(s) waiting for OM decision";
-  }catch(err){
-    console.error("TL attendance failed:",err);
-    tlAttByEid=new Map(); tlChangedByEid=new Map();
-    $("tlAttBasis").textContent="Attendance could not load: "+(err.message||String(err));
-  }
-  renderTLHomeTeam(tlActiveFilter);
-}
+function updateScheduleChangesNav(){
+  const el2=$("scheduleChangesNav");
+  if(el2) el2.style.display=["om","tl","admin"].includes(effectiveBranch())?"inline-block":"none";
 
+  const formWrap=$("chgFormWrap");
+  if(formWrap) formWrap.style.display=["wfm"].includes(effectiveBranch())?"":"none";
+}
+  
 const CHG_STATUSES=["WORKING","OFF","VL","ML","SL"];
 function chgIsWfm(){ const r=String(currentProfile?.role||"").toLowerCase(); return r==="wfm"||r==="admin"; }
 function chgTime(t){ return t ? String(t).slice(0,5) : ""; }
@@ -3027,7 +2918,6 @@ chgSetSwapFields();
   const map={
     verintWorkspace:["verintWorkspaceView","verintWorkspaceNav"],
     scheduleChanges:["scheduleChangesView","scheduleChangesNav"],
-    attendanceArchive:["attendanceArchiveView","archiveNav"],
     requestsHub:["requestsHubView","requestsNav"],
     home:["homeView","homeNav"],
     wfmCommandCenter:["wfmCommandCenterView","homeNav"],
@@ -3061,14 +2951,9 @@ chgSetSwapFields();
     omViewRequests:["omViewRequestsView","omRequestsNav"]
   };
   const pair=map[name]; if(pair){$(pair[0]).classList.add("active");$(pair[1]).classList.add("active");}
-  updateArchiveNav();
+  updateScheduleChangesNav();
   sessionStorage.setItem("worksync.activeView",name);
-  if(name==="attendanceArchive"){
-    if($("arDate") && !$("arDate").value) $("arDate").value=new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);
-    loadAttendanceArchive();
-  }
   if(name==="scheduleChanges"){ if($("chgFormWrap")) $("chgFormWrap").style.display=chgIsWfm()?"":"none"; loadChangeLog(); loadChangeRoster(); }
-  if(name==="tlHome") loadTlAttendanceSnapshot();
   window.scrollTo({top:0,behavior:"smooth"});
   loadViewData(name);
 }
@@ -3508,7 +3393,7 @@ async function showApp(user){
       };
       currentBranches = allBranchKeys();
       configureBranchAccessUI();
-      updateArchiveNav();
+      updateScheduleChangesNav();
       $("statusWelcome").textContent = `Sandbox session as ${currentProfile.display_name}.`;
       $("statusUsername").textContent = user.email || "—";
       $("statusRole").textContent = "Admin (Sandbox)";
@@ -3533,7 +3418,7 @@ async function showApp(user){
   currentProfile=profile;
   currentBranches=await loadUserBranches(user.id);
   configureBranchAccessUI();
-  updateArchiveNav();
+  updateScheduleChangesNav();
   const friendly=roleTitle(profile.role,profile.display_name);
   $("statusWelcome").textContent=`Welcome, ${profile.display_name||user.email}.`;
   $("statusUsername").textContent=user.email||"—";
@@ -3621,65 +3506,7 @@ function renderTLTeam(targetId,filter){
     <td>${escapeHtml(x.agent_group==="CIT"?(x.schedule?.channel_allocation||x.channel_allocation||"Not assigned") : "—")}</td>
   </tr>`).join("");
 }
-const TL_ATT_STYLE={changed:["#fefce8","#fde047","#854d0e"],in:["#ecfdf3","#86efac","#15803d"],tardy:["#fff7ed","#fdba74","#c2410c"],absent:["#fef2f2","#fca5a5","#b91c1c"],due:["#f1f5f9","#cbd5e1","#475569"],other:["#f8fafc","#e2e8f0","#475569"],none:["#ffffff","#e2e8f0","#94a3b8"]};
-let tlAttByEid=new Map();
-let tlChangedByEid=new Map();
-const TL_ATT_FILTERS=["ABSENT","TARDY","IN"];
-function tlAttKey(eid){ return String(eid||"").trim().toUpperCase(); }
-function tlAttLabel(rec){
-  if(!rec) return {text:"—",kind:"none"};
-  const st=rec.status;
-  if(st==="Present - on time") return {text:"In",kind:"in"};
-  if(st==="Early - outside window") return {text:"Early",kind:"in"};
-  if(st==="Tardy") return {text:"Tardy"+(rec.diff_minutes!=null?" +"+rec.diff_minutes+" min":""),kind:"tardy"};
-  if(st==="Absent - no login") return {text:"Absent",kind:"absent"};
-  if(st==="Not yet due") return {text:"Not yet due",kind:"due"};
-  return {text:st||"—",kind:"other"};
-}
-function tlAttPillHtml(rec){
-  const l=tlAttLabel(rec); const [bg,bd,fg]=TL_ATT_STYLE[l.kind];
-  return `<span class="att-pill" style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid ${bd};background:${bg};color:${fg}">${escapeHtml(l.text)}</span>`;
-}
-function tlRowMatch(x,filter){
-  if(TL_ATT_FILTERS.includes(filter)){
-    const key=tlAttKey(x.employee_id);
-    if(tlChangedByEid.has(key)) return false;
-    const k=tlAttLabel(tlAttByEid.get(key)).kind;
-    if(filter==="ABSENT") return k==="absent";
-    if(filter==="TARDY") return k==="tardy";
-    return k==="in";
-  }
-  return teamFilterMatch(x.status,filter);
-}
-function tlChangedPillHtml(nv){
-  const [bg,bd,fg]=TL_ATT_STYLE.changed;
-  const txt="Changed · now "+(nv?.schedule_status||"");
-  return `<span class="att-pill" style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid ${bd};background:${bg};color:${fg}">${escapeHtml(txt)}</span>`;
-}
-function renderTLHomeTeam(filter){
-  const body=$("tlTeamBody");
-  if(!body) return;
-  const rows=tlTeamRows.filter(x=>tlRowMatch(x,filter));
-  if(!rows.length){
-    body.innerHTML='<tr><td colspan="6" style="text-align:center;color:#7a899c;padding:18px">No team members match this filter.</td></tr>';
-    return;
-  }
-  body.innerHTML=rows.map(x=>{
-    const key=tlAttKey(x.employee_id);
-    const rec=tlAttByEid.get(key);
-    const ch=tlChangedByEid.get(key);
-    const pill=ch ? tlChangedPillHtml(ch) : tlAttPillHtml(rec);
-    return `<tr>
-      <td><strong>${escapeHtml(x.name)}</strong></td>
-      <td>${escapeHtml(x.employee_id)}</td>
-      <td><span class="team-status ${escapeHtml(x.status)}">${escapeHtml(x.status)}</span></td>
-      <td>${pill}</td>
-      <td>${escapeHtml(rec?.first_login||"—")}</td>
-      <td>${escapeHtml(teamShiftText(x.schedule))}</td>
-    </tr>`;
-  }).join("");
-}
-
+  
 async function loadTLHome(){
   if(!currentProfile?.display_name)return;
   $("tlNameHeading").textContent=currentProfile.display_name;
@@ -5246,62 +5073,11 @@ function wfmRenderNow(){
   wfmRenderAgentRoster();
 }
 
-const WFM_ABSENCE_CUTOFF_MINUTES = 30;
-// Reuse WorkSync's existing archived Intalk attendance checks; never fabricate login times.
-let wfmArchivedAttendanceByEid = new Map();
-let wfmAttendanceArchiveDate = "";
-let wfmAttendanceArchiveState = "not-loaded";
-async function wfmLoadArchivedAttendance(date=phtDate()){
-  wfmArchivedAttendanceByEid = new Map();
-  wfmAttendanceArchiveDate = date;
-  wfmAttendanceArchiveState = "loading";
-  try{
-    const {data:snaps,error}=await sb.from("attendance_snapshots")
-      .select("id,lob,session,created_at,is_latest")
-      .eq("snapshot_date",date).eq("is_latest",true).order("created_at",{ascending:false});
-    if(error) throw error;
-    const latestByLob=new Map();
-    (snaps||[]).forEach(x=>{if(!latestByLob.has(x.lob))latestByLob.set(x.lob,x)});
-    const chosen=[...latestByLob.values()];
-    if(!chosen.length){wfmAttendanceArchiveState="no-check";return;}
-    const recs=await fetchAllArchiveRecords(chosen.map(x=>x.id));
-    recs.forEach(rec=>{
-      const key=String(rec.employee_id||"").trim().toUpperCase();
-      if(key)wfmArchivedAttendanceByEid.set(key,rec);
-    });
-    wfmAttendanceArchiveState="ready";
-  }catch(err){
-    console.warn("Command Center attendance archive load failed",err);
-    wfmAttendanceArchiveState="unavailable";
-  }
-}
-function wfmParseClockMinutes(value){if(value==null||value==="")return null;const m=String(value).trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);if(!m)return null;let h=+m[1],mi=+m[2],ap=(m[3]||"").toUpperCase();if(ap==="PM"&&h<12)h+=12;if(ap==="AM"&&h===12)h=0;if(!ap&&h>23)return null;return h*60+mi;}
-function wfmAttendanceForRow(r){
- const st=String(r.schedule?.schedule_status||r.schedule_status||r.status||"").toUpperCase();
- if(/OFF|REST|VL|SL|ML|LEAVE|HOLIDAY/.test(st))return {key:"off",label:"OFF",title:"Not scheduled to work today."};
- const id=String(r.employee_id||"").trim().toUpperCase();
- const archived=wfmAttendanceArchiveDate===phtDate()?wfmArchivedAttendanceByEid.get(id):null;
- const start=wfmParseClockMinutes(r.schedule?.shift_start||r.shift_start);
- if(archived){
-   const st=String(archived.status||"");
-   const login=archived.first_login?String(archived.first_login).slice(0,5):"not captured";
-   const diff=archived.diff_minutes;
-   if(st==="Tardy")return {key:"tardy",label:"TARDY",title:`Scheduled ${archived.scheduled_shift|| (start==null?"start unavailable":wfmMinutesToTime(start))} · captured login ${login}${diff!=null?` · ${diff} minute(s) late`:""}; stays tardy for this shift.`};
-   if(st==="Present - on time"||st==="Early - outside window")return {key:"present",label:"PRESENT",title:`Attendance check: ${st} · captured login ${login}.`};
-   if(st==="Absent - no login")return {key:"absent",label:"ABSENT",title:"Attendance check recorded no login by the report cutoff. Verify exceptions if needed."};
-   if(st==="Not yet due")return {key:"pending",label:"AWAITING LOGIN",title:"Latest attendance check says not yet due; rerun the check after the cutoff."};
-   if(/OFF|VL|SL|ML|leave|exception/i.test(st))return {key:"off",label:"OFF / EXCEPTION",title:`Attendance archive status: ${st}.`};
-   return {key:"unknown",label:st.toUpperCase()||"REVIEW",title:`Attendance archive status: ${st||"unclassified"}.`};
- }
- if(wfmAttendanceArchiveState==="unavailable")return {key:"unknown",label:"ATTENDANCE UNAVAILABLE",title:"Could not load today's saved attendance history. Check console or refresh."};
- if(wfmAttendanceArchiveState==="no-check")return {key:"unknown",label:"RUN ATTENDANCE CHECK",title:"No saved attendance check found for today. Run the existing Intalk Login vs Schedule brief to populate indicators."};
- return {key:"unknown",label:"ATTENDANCE LOADING",title:"Loading today's saved attendance check."};
-}
 function wfmRenderTimeline(){
   const rows=wfmSelectedRows();
   const intervals=wfmCommandState.intervals;
   const head=$("wfmTimelineHead"),body=$("wfmTimelineBody"); if(!head||!body)return;
-  head.innerHTML=`<tr><th>Employee / Attendance</th>${intervals.map(start=>`<th>${wfmMinutesToTime(start)}</th>`).join("")}</tr>`;
+  head.innerHTML=`<tr><th>Employee</th>${intervals.map(start=>`<th>${wfmMinutesToTime(start)}</th>`).join("")}</tr>`;
   if(!rows.length){body.innerHTML=`<tr><td colspan="${intervals.length+1}" style="padding:24px;color:#667a91;text-align:center">No roster/schedule rows were found for ${escapeHtml(wfmBranchLabel(wfmCommandState.selectedBranch))} today.</td></tr>`;return;}
   const now=wfmCurrentMinutes();
   body.innerHTML=rows.slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""))).map(r=>{
@@ -5311,7 +5087,7 @@ function wfmRenderTimeline(){
       const label=x.status==="CALL"?"CALLS":x.status==="UNSCHEDULED"?"—":x.status;
       return `<td class="wfm-cell"><div class="wfm-block ${cls}" title="${escapeHtml(r.name||"")} · ${escapeHtml(wfmIntervalLabel(start))} · ${escapeHtml(x.status)}">${escapeHtml(label)}${current?'<span class="wfm-current-line"></span><span class="wfm-current-dot"></span>':''}</div></td>`;
     }).join("");
-    const att=wfmAttendanceForRow(r); return `<tr data-employee-id="${escapeHtml(r.employee_id||"")}"><td><div class="wfm-row-name">${escapeHtml(r.name||"—")} <span class="wfm-attendance-dot ${att.key}" title="${escapeHtml(att.title)}" aria-label="${escapeHtml(att.label)}"></span></div><div class="wfm-row-id">${escapeHtml(r.employee_id||"—")}</div><div class="wfm-row-branch">${escapeHtml(wfmBranchLabel(r.branch))}</div><div class="wfm-attendance-label ${att.key}">${escapeHtml(att.label)}</div></td>${cells}</tr>`;
+  return `<tr data-employee-id="${escapeHtml(r.employee_id||"")}"><td><div class="wfm-row-name">${escapeHtml(r.name||"—")}</div><div class="wfm-row-id">${escapeHtml(r.employee_id||"—")}</div><div class="wfm-row-branch">${escapeHtml(wfmBranchLabel(r.branch))}</div></td>${cells}</tr>`;
   }).join("");
   $("wfmCoverageMeta").textContent=`${rows.length} roster rows · ${intervals.length} intervals`;
   const noSchedule=rows.filter(r=>!r.schedule).length;
@@ -5370,7 +5146,6 @@ async function loadWFMCommandCenter(force=false){
       wfmCommandState.intervals=wfmBuildIntervals(wfmCommandState.rows);
       wfmCommandState.loadedAt=new Date();
     }
-    await wfmLoadArchivedAttendance(phtDate());
     wfmRenderHeader();wfmRenderNow();wfmRenderTimeline();
     if(!wfmCommandState.timer){
       wfmCommandState.timer=setInterval(()=>{
@@ -9110,7 +8885,7 @@ async function runLoginBrief(){
   const allowedLobs=typeof allowedBranchesForProfile==="function"?allowedBranchesForProfile():allBranchKeys();
   const selectedLobs=choice==="ALL"?allBranchKeys().filter(l=>allowedLobs.includes(l)):[branchKeyFromLabel(choice)];
   const session=$("liSession")?.value||"";
-  if(!session){msg.innerHTML='<div class="banner warn">Pick the run (AM, PM, or EOS) so it can be archived.</div>';return;}
+  if(!session){msg.innerHTML='<div class="banner warn">Pick the run (AM, PM, or EOS) for the report.</div>';return;}
   if(!date){msg.innerHTML='<div class="banner err">Pick a date.</div>';return;}
   if(!liState.text){msg.innerHTML='<div class="banner warn">Upload the Intalk login export (CSV) first.</div>';return;}
   if(!selectedLobs.length||selectedLobs.some(l=>!allowedLobs.includes(l))){msg.innerHTML='<div class="banner err">Your account is not permitted to view one or more selected LOBs.</div>';return;}
@@ -9143,50 +8918,11 @@ async function runLoginBrief(){
     const offDay=parsed.users.filter(u=>u.date!==date).length;
     liRender(result,{date,selectedLobs,versions:loads.filter(x=>x.version).map(x=>({lob:x.lob,version:x.version.version_number})),cutoff,cutoffNote,fileName:liState.fileName,offDay,unmatched:result.other.filter(x=>x.review).length,missingLobs,scheduledN:schedulePool.length,loginN:dayUsers.length,skipped:parsed.skipped});
     if(exp)exp.disabled=false;
-    const archiveNote=await archiveAttendanceRun(result,{date,selectedLobs,versions:loads.filter(x=>x.version).map(x=>({lob:x.lob})),cutoff,cutoffNote,fileName:liState.fileName},session);
-    if(archiveNote) msg.innerHTML+=archiveNote;
+
   }catch(err){
     console.error(err);
     msg.innerHTML='<div class="banner err">Login brief failed: '+escapeHtml(err.message||String(err))+'</div>';
   }finally{if(btn){btn.disabled=false;btn.textContent="Run attendance check";}}
-}
-async function archiveAttendanceRun(result,meta,session){
-  const role=String(currentProfile?.role||"").toLowerCase();
-  if(role!=="wfm" && role!=="admin") return "";
-  const fm=m=>m==null?null:String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
-  const out=[];
-  for(const lob of meta.selectedLobs){
-    if(!meta.versions.some(v=>v.lob===lob)) continue;
-    const att=result.attendance.filter(x=>x.lob===lob);
-    const lv=result.leave.filter(x=>x.lob===lob);
-    const tr=result.training.filter(x=>x.lob===lob);
-    const ot=result.other.filter(x=>x.lob===lob);
-    const c=cls=>att.filter(x=>x.cls===cls).length;
-    const summary={
-      present:c("Present - on time")+c("Tardy")+c("Early - outside window"),
-      on_time:c("Present - on time"), tardy:c("Tardy"), early:c("Early - outside window"),
-      absent:c("Absent - no login"), not_yet_due:c("Not yet due"),
-      leave_or_exception:lv.length, training:new Set(tr.map(x=>x.employee_id)).size, needs_review:ot.length
-    };
-    const records=[
-      ...att.map(x=>({employee_id:x.employee_id,name:x.name,team_leader:x.teamLeader,group_text:x.groupText,status:x.cls,scheduled_shift:x.shift||null,first_login:fm(x.first),diff_minutes:x.diff==null?null:Math.round(x.diff),detail:{user:x.user||null,schedule_status:x.scheduleStatus||null,match_method:x.matchMethod||null}})),
-      ...lv.map(x=>({employee_id:x.employee_id,name:x.name,team_leader:x.teamLeader||x.team_leader||"",group_text:x.groupText||"",status:x.cls||x.status||"Leave / OFF / exception",detail:x})),
-      ...tr.map(x=>({employee_id:x.employee_id,name:x.name,team_leader:x.teamLeader||"",status:"Training",detail:{activity:x.activity,start:x.start,end:x.end}})),
-      ...ot.map(x=>({employee_id:x.employee_id,name:x.name,team_leader:x.teamLeader||"",group_text:x.groupText||"",status:"Needs review",detail:x}))
-    ];
-    const label=`${lbBranchName(lob)} ${session}`;
-    try{
-      const {error}=await sb.rpc("save_attendance_run",{p_snapshot_date:meta.date,p_session:session,p_lob:lob,p_cutoff:fm(meta.cutoff),p_cutoff_note:meta.cutoffNote||null,p_file_name:meta.fileName||null,p_summary:summary,p_records:records});
-      if(error) throw error;
-      out.push("saved "+label);
-    }catch(err){
-      console.error("Attendance archive failed:",err);
-      out.push(label+" NOT saved: "+(err.message||String(err)));
-    }
-  }
-  if(!out.length) return "";
-  const failed=out.some(x=>x.includes("NOT saved"));
-  return `<div class="banner ${failed?"err":"ok"}"><strong>Archive:</strong> ${escapeHtml(out.join(" · "))}</div>`;
 }
 function liCount(list,cls){return list.filter(x=>x.cls===cls).length;}
 function liRender(r,meta){
@@ -9281,333 +9017,12 @@ document.addEventListener("change",e=>{
 if($("briefOpenAttendance")) $("briefOpenAttendance").onclick=()=>showView("loginBrief");
 if($("loginBackBriefs")) $("loginBackBriefs").onclick=()=>showView("briefsHub");
 const GROUP_ORDER=["CAT","CET","CIT Voice","CIT Digital","Unassigned"];
-function archiveGroupOf(groupText){
-  const t=String(groupText||"").toUpperCase();
-  if(t.startsWith("CET")) return "CET";
-  if(t.startsWith("CAT")) return "CAT";
-  if(t.startsWith("CIT")){
-    if(t.includes("DIGITAL")) return "CIT Digital";
-    if(t.includes("VOICE")) return "CIT Voice";
-  }
-  return "Unassigned";
-}
-let arRows=[], arFiltered=[], arSnapshots=[];
-async function fetchAllArchiveRecords(ids){
-  let all=[], from=0;
-  while(true){
-    const {data,error}=await sb.from("attendance_records")
-      .select("id,snapshot_id,lob,employee_id,name,team_leader,group_text,status,scheduled_shift,first_login,diff_minutes")
-      .in("snapshot_id",ids).order("id",{ascending:true}).range(from,from+999);
-    if(error) throw error;
-    all=all.concat(data||[]);
-    if(!data || data.length<1000) break;
-    from+=1000;
-  }
-  return all;
-}
-function configureArchiveScope(){
-  const allowed=allowedBranchesForProfile();
-  const sel=$("arBranch"); if(!sel) return;
-  [...sel.options].forEach(o=>{ if(o.value!=="ALL") o.disabled=!allowed.includes(o.value); });
-  if(sel.value!=="ALL" && !allowed.includes(sel.value)) sel.value=allowed[0]||"ALL";
-}
-async function loadAttendanceArchive(){
-  configureArchiveScope();
-  const date=($("arDate")?.value||"").slice(0,10);
-  const body=$("arBody"), sum=$("arSummary"), exp=$("arExportBtn");
-  if(!date){ body.innerHTML='<tr><td colspan="9" class="muted">Pick a date.</td></tr>'; return; }
-  body.innerHTML='<tr><td colspan="9" class="muted">Loading…</td></tr>';
-  try{
-    let q=sb.from("attendance_snapshots")
-      .select("id,snapshot_date,session,lob,version,is_latest,cutoff_text,created_by_name,created_at,summary")
-      .eq("snapshot_date",date).order("created_at",{ascending:true});
-    if(!$("arAllVersions")?.checked) q=q.eq("is_latest",true);
-    const {data:snaps,error}=await q;
-    if(error) throw error;
-    arSnapshots=snaps||[];
-    if(!arSnapshots.length){
-      sum.innerHTML='<div class="banner info">No archived runs for '+escapeHtml(date)+'.</div>';
-      body.innerHTML='<tr><td colspan="9" class="muted">Nothing archived for this date.</td></tr>';
-      arRows=[]; arFiltered=[]; exp.disabled=true; return;
-    }
-    const byId=new Map(arSnapshots.map(x=>[x.id,x]));
-    const recs=await fetchAllArchiveRecords(arSnapshots.map(x=>x.id));
-    arRows=recs.map(r=>{const h=byId.get(r.snapshot_id)||{};return Object.assign({},r,{run:h.session||"",version:h.version||1,group:archiveGroupOf(r.group_text)});});
-    const tls=[...new Set(arRows.map(r=>r.team_leader).filter(Boolean))].sort();
-    const sts=[...new Set(arRows.map(r=>r.status).filter(Boolean))].sort();
-    $("arTl").innerHTML='<option value="">All</option>'+tls.map(t=>`<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
-    $("arStatus").innerHTML='<option value="">All</option>'+sts.map(t=>`<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
-    sum.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px">'+arSnapshots.map(x=>{
-      const m=x.summary||{};
-      return `<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff">
-        <div style="font-weight:800">${escapeHtml(lbBranchName(x.lob))} · ${escapeHtml(x.session)} v${x.version}${x.is_latest?'':' <span class="muted">(superseded)</span>'}</div>
-        <div class="muted" style="font-size:11px;margin:2px 0 6px">Cut-off ${escapeHtml(x.cutoff_text||"—")} · saved by ${escapeHtml(x.created_by_name||"—")}</div>
-        <div style="font-size:12px">Present ${m.present??0} · Absent ${m.absent??0} · Tardy ${m.tardy??0} · Leave/OFF ${m.leave_or_exception??0} · Training ${m.training??0} · Review ${m.needs_review??0}</div>
-      </div>`;}).join("")+'</div>';
-    if(String(currentProfile?.role||"").toLowerCase()==="tl") sum.innerHTML="";
-    if($("arSession").value==="ALL"){
-      const have=new Set(arRows.map(r=>r.run));
-      const pick=["EOS","PM","AM"].find(x=>have.has(x));
-      if(pick) $("arSession").value=pick;
-    }
-    renderAttendanceArchive();
-  }catch(err){
-    console.error("Attendance archive failed:",err);
-    sum.innerHTML='<div class="banner err">Archive could not load: '+escapeHtml(err.message||String(err))+'</div>';
-    body.innerHTML=''; arRows=[]; arFiltered=[]; exp.disabled=true;
-  }
-}
-const GROUP_COLOR={CAT:"#6d28d9",CET:"#1d4ed8","CIT Voice":"#0e7490","CIT Digital":"#be185d",Unassigned:"#64748b"};
-const STATUS_COLOR={present:"#16a34a",tardy:"#ea580c",absent:"#dc2626"};
-const GROUP_LEGEND='<div class="grp-legend">Green = present or early · Orange = tardy · Red = absent</div>';
-const GROUP_SUB={CAT:"Operating group",CET:"Operating group","CIT Voice":"CIT · Voice channel","CIT Digital":"CIT · Digital channel",Unassigned:"Missing group or CIT channel"};
-function groupCardsHtml(agg, unit){
-  const tot={scheduled:0,present:0,tardy:0,absent:0};
-  GROUP_ORDER.forEach(g=>{const a=agg.get(g); tot.scheduled+=a.scheduled; tot.present+=a.present; tot.tardy+=a.tardy; tot.absent+=a.absent;});
-  const allTile=`<div class="stf-tile stf-all">
-      <div class="stf-title">All scheduled${unit?" ("+escapeHtml(unit)+")":""}</div>
-      <div class="stf-num">${tot.scheduled}</div>
-      <div class="stf-sub">Absence rate ${pctOf(tot.absent,tot.scheduled)}</div>
-      <div class="stf-split"><span style="color:#86efac">${tot.present} present</span><span style="color:#fdba74">${tot.tardy} tardy</span><span style="color:#fca5a5">${tot.absent} absent</span></div>
-    </div>`;
-  const groupTiles=GROUP_ORDER.filter(g=>g!=="Unassigned" || agg.get(g).scheduled>0).map(g=>{
-    const a=agg.get(g);
-    return `<div class="stf-tile" style="border-top:4px solid ${GROUP_COLOR[g]}">
-      <div class="stf-title" style="color:${GROUP_COLOR[g]}">${escapeHtml(g)}</div>
-      <div class="stf-num" style="color:${GROUP_COLOR[g]}">${a.scheduled}</div>
-      <div class="stf-sub">${escapeHtml(GROUP_SUB[g]||"")}</div>
-      <div class="stf-split"><span style="color:${STATUS_COLOR.present}">${a.present} present</span><span style="color:${STATUS_COLOR.tardy}">${a.tardy} tardy</span><span style="color:${STATUS_COLOR.absent}">${a.absent} absent</span></div>
-      <div class="stf-rate">Absence rate ${pctOf(a.absent,a.scheduled)}</div>
-    </div>`;}).join("");
-  return GROUP_LEGEND+'<div class="stf-row">'+allTile+groupTiles+'</div>';
-}
-function renderArchiveGroupSummary(rows, ses){
-  const el=$("arGroupSummary");
-  if(ses==="ALL"){ el.innerHTML='<div class="muted" style="font-size:12px">Pick one run (AM, PM, or EOS) to see the group breakdown.</div>'; return; }
-  const agg=new Map(GROUP_ORDER.map(g=>[g,{scheduled:0,present:0,tardy:0,absent:0}]));
-  rows.forEach(r=>{
-    if(!AB_SCHEDULED.includes(r.status)) return;
-    const a=agg.get(r.group)||agg.get("Unassigned");
-    a.scheduled++;
-    if(AB_PRESENT.includes(r.status)) a.present++;
-    if(r.status==="Tardy") a.tardy++;
-    if(r.status==="Absent - no login") a.absent++;
-  });
-  el.innerHTML=groupCardsHtml(agg,"");
-}
-function renderArchiveLists(rows){
-  const el=$("arLists");
-  const sections=GROUP_ORDER.map(g=>{
-    const items=rows.filter(r=>r.group===g && (AB_SCHEDULED.includes(r.status)||r.status==="Not yet due"));
-    if(!items.length) return "";
-    const notDue=items.filter(r=>r.status==="Not yet due").length;
-    const col=(title,color,list)=>`<div class="lst-col" style="background:${color}1f"><div class="lst-head" style="color:${color}">${title} · ${list.length}</div>`+
-      (list.length ? list.map(r=>`<div class="lst-item"><span>${escapeHtml(r.name||r.employee_id||"")}</span><small>${escapeHtml(r.team_leader||"—")} · first login ${escapeHtml(r.first_login||"—")}${r.diff_minutes==null?"":" · "+(r.diff_minutes>0?"+":"")+r.diff_minutes+" min"}</small></div>`).join("") : '<div class="muted" style="font-size:12px">None</div>')+'</div>';
-    return `<div class="lst-group" style="border-left:6px solid ${GROUP_COLOR[g]};background:#fff">
-      <div class="lst-title" style="color:${GROUP_COLOR[g]}">${escapeHtml(g)}${notDue?' <span class="muted" style="font-size:12px;font-weight:600">· '+notDue+' not yet due</span>':''}</div>
-      <div class="lst-cols">
-        ${col("Absent",STATUS_COLOR.absent,items.filter(r=>r.status==="Absent - no login"))}
-        ${col("Tardy",STATUS_COLOR.tardy,items.filter(r=>r.status==="Tardy"))}
-        ${col("In / early",STATUS_COLOR.present,items.filter(r=>r.status==="Present - on time"||r.status==="Early - outside window"))}
-      </div></div>`;
-  }).join("");
-  el.innerHTML = sections || '<div class="muted">No scheduled agents match these filters.</div>';
-}
-function renderAttendanceArchive(){
-  const br=$("arBranch").value, ses=$("arSession").value, tl=$("arTl").value, st=$("arStatus").value, gr=$("arGroup")?.value||"";
-  const scope=arRows.filter(r=>(br==="ALL"||r.lob===br)&&(ses==="ALL"||r.run===ses));
-  renderArchiveGroupSummary(scope, ses);
-  arFiltered=scope.filter(r=>(!tl||r.team_leader===tl)&&(!st||r.status===st)&&(!gr||r.group===gr));
-  if(ses==="ALL"){ $("arLists").style.display="none"; $("arTableWrap").style.display=""; }
-  else { renderArchiveLists(arFiltered); $("arLists").style.display=""; $("arTableWrap").style.display="none"; }
-  $("arBody").innerHTML = arFiltered.length ? arFiltered.map(r=>{
-    const d=r.diff_minutes==null?"—":(r.diff_minutes>0?"+":"")+r.diff_minutes+" min";
-    return `<tr><td>${escapeHtml(r.run)} v${r.version}</td><td>${escapeHtml(lbBranchName(r.lob))}</td><td>${escapeHtml(r.group)}</td><td>${escapeHtml(r.name||r.employee_id||"")}</td><td>${escapeHtml(r.team_leader||"—")}</td><td>${escapeHtml(r.status||"")}</td><td>${escapeHtml(r.scheduled_shift||"—")}</td><td>${escapeHtml(r.first_login||"—")}</td><td>${d}</td></tr>`;
-  }).join("") : '<tr><td colspan="9" class="muted">No rows match these filters.</td></tr>';
-  $("arExportBtn").disabled=!arFiltered.length;
-}
-function exportAttendanceArchiveCsv(){
-  const date=($("arDate")?.value||"").slice(0,10);
-  const head=["Date","Run","Version","Branch","Group","Employee ID","Name","Team Leader","Status","Scheduled shift","First login","vs start (min)"];
-  const esc=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-  const lines=[head.join(",")].concat(arFiltered.map(r=>[date,r.run,r.version,lbBranchName(r.lob),r.group,r.employee_id,r.name,r.team_leader,r.status,r.scheduled_shift,r.first_login,r.diff_minutes].map(esc).join(",")));
-  const blob=new Blob(["\ufeff"+lines.join("\n")],{type:"text/csv;charset=utf-8"});
-  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="attendance_archive_"+date+".csv";
-  document.body.appendChild(a); a.click(); a.remove();
-}
-if($("arLoadBtn")) $("arLoadBtn").onclick=()=>loadAttendanceArchive();
-if($("arExportBtn")) $("arExportBtn").onclick=()=>exportAttendanceArchiveCsv();
-if($("arAllVersions")) $("arAllVersions").onchange=()=>loadAttendanceArchive();
-["arBranch","arSession","arTl","arStatus","arGroup"].forEach(id=>{ if($(id)) $(id).onchange=()=>renderAttendanceArchive(); });
-if($("arDate")){ $("arDate").onchange=()=>loadAttendanceArchive(); if(!$("arDate").value && $("liDate")?.value) $("arDate").value=$("liDate").value; }
-const AB_SCHEDULED=["Present - on time","Tardy","Early - outside window","Absent - no login"];
-const AB_PRESENT=["Present - on time","Tardy","Early - outside window"];
-let abAgentRows=[];
 function downloadCsv(filename, head, rows){
   const esc=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   const lines=[head.map(esc).join(",")].concat(rows.map(r=>r.map(esc).join(",")));
   const blob=new Blob(["\ufeff"+lines.join("\n")],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=filename;
   document.body.appendChild(a); a.click(); a.remove();
-}
-function pctOf(a,b){ return b ? ((a/b)*100).toFixed(1)+"%" : "—"; }
-async function loadAbsenteeismReport(){
-  const from=($("abFrom")?.value||"").slice(0,10), to=($("abTo")?.value||"").slice(0,10);
-  const out=$("abSummary");
-  if(!from||!to||from>to){ out.innerHTML='<div class="banner warn">Pick a valid From and To date.</div>'; return; }
-  out.innerHTML='<div class="banner info">Building report…</div>';
-  $("abTlWrap").innerHTML=""; $("abTopWrap").innerHTML=""; $("abGroupWrap").innerHTML=""; $("abMissing").innerHTML="";
-  try{
-    const {data:snaps,error}=await sb.from("attendance_snapshots")
-      .select("id,snapshot_date,lob,session,created_at").eq("is_latest",true)
-      .gte("snapshot_date",from).lte("snapshot_date",to);
-    if(error) throw error;
-    const basis=new Map();
-    (snaps||[]).forEach(x=>{
-      const k=x.snapshot_date+"|"+x.lob, cur=basis.get(k);
-      if(!cur) { basis.set(k,x); return; }
-      const xEos=x.session==="EOS", cEos=cur.session==="EOS";
-      if((xEos && !cEos) || (xEos===cEos && String(x.created_at)>String(cur.created_at))) basis.set(k,x);
-    });
-    const chosen=[...basis.values()];
-    const provisional=chosen.filter(x=>x.session!=="EOS").map(x=>x.snapshot_date+" "+lbBranchName(x.lob)+" ("+x.session+")").sort();
-    const recs=chosen.length ? await fetchAllArchiveRecords(chosen.map(x=>x.id)) : [];
-
-    const agents=new Map();
-    recs.forEach(r=>{
-      if(!AB_SCHEDULED.includes(r.status)) return;
-      const key=r.lob+"|"+(r.employee_id||r.name);
-      if(!agents.has(key)) agents.set(key,{lob:r.lob,employee_id:r.employee_id||"",name:r.name||r.employee_id||"",team_leader:r.team_leader||"—",scheduled:0,present:0,tardy:0,absent:0});
-      const a=agents.get(key);
-      a.group=archiveGroupOf(r.group_text);
-      a.scheduled++;
-      if(AB_PRESENT.includes(r.status)) a.present++;
-      if(r.status==="Tardy") a.tardy++;
-      if(r.status==="Absent - no login") a.absent++;
-    });
-    abAgentRows=[...agents.values()];
-    const grp=new Map();
-    recs.forEach(r=>{
-      if(!AB_SCHEDULED.includes(r.status)) return;
-      const g=archiveGroupOf(r.group_text), k=r.lob+"|"+g;
-      if(!grp.has(k)) grp.set(k,{lob:r.lob,group:g,scheduled:0,present:0,tardy:0,absent:0});
-      const x=grp.get(k);
-      x.scheduled++;
-      if(AB_PRESENT.includes(r.status)) x.present++;
-      if(r.status==="Tardy") x.tardy++;
-      if(r.status==="Absent - no login") x.absent++;
-    });
-    const grpRows=[...grp.values()].sort((x,y)=>x.lob.localeCompare(y.lob)||GROUP_ORDER.indexOf(x.group)-GROUP_ORDER.indexOf(y.group));
-    const aggG=new Map(GROUP_ORDER.map(g=>[g,{scheduled:0,present:0,tardy:0,absent:0}]));
-    grpRows.forEach(x=>{const t=aggG.get(x.group); t.scheduled+=x.scheduled; t.present+=x.present; t.tardy+=x.tardy; t.absent+=x.absent;});
-    $("abGroupWrap").innerHTML = grpRows.length ? '<div class="sm-note"><strong>By group</strong> (across the branches you can see)</div>'+groupCardsHtml(aggG,"agent-days") : "";
-
-    const tlMap=new Map();
-    abAgentRows.forEach(a=>{
-      const k=a.lob+"|"+a.team_leader;
-      if(!tlMap.has(k)) tlMap.set(k,{lob:a.lob,team_leader:a.team_leader,scheduled:0,present:0,tardy:0,absent:0});
-      const t=tlMap.get(k); t.scheduled+=a.scheduled; t.present+=a.present; t.tardy+=a.tardy; t.absent+=a.absent;
-    });
-    const rateOf=t=>t.scheduled?t.absent/t.scheduled:0;
-    const tlRows=[...tlMap.values()].sort((x,y)=>rateOf(y)-rateOf(x));
-
-    const tot=abAgentRows.reduce((t,a)=>({scheduled:t.scheduled+a.scheduled,present:t.present+a.present,tardy:t.tardy+a.tardy,absent:t.absent+a.absent}),{scheduled:0,present:0,tardy:0,absent:0});
-    out.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">'+
-      [["Scheduled to work",tot.scheduled],["Present",tot.present],["Tardy",tot.tardy],["Absent",tot.absent],["Absence rate",pctOf(tot.absent,tot.scheduled)]]
-      .map(([l,v])=>`<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff"><div style="font-size:20px;font-weight:800">${escapeHtml(v)}</div><div class="muted" style="font-size:11px">${escapeHtml(l)}</div></div>`).join("")+'</div>';
-
-    $("abTlWrap").innerHTML = tlRows.length ? '<div class="tablewrap"><table><thead><tr><th>Branch</th><th>Team Leader</th><th>Scheduled</th><th>Present</th><th>Tardy</th><th>Absent</th><th>Absence rate</th></tr></thead><tbody>'+
-      tlRows.map(t=>`<tr><td>${escapeHtml(lbBranchName(t.lob))}</td><td>${escapeHtml(t.team_leader)}</td><td>${t.scheduled}</td><td>${t.present}</td><td>${t.tardy}</td><td>${t.absent}</td><td>${pctOf(t.absent,t.scheduled)}</td></tr>`).join("")+'</tbody></table></div>' : '<div class="muted">No EOS records in this range.</div>';
-
-    const top=[...abAgentRows].filter(a=>a.absent>0).sort((x,y)=>y.absent-x.absent || (y.absent/y.scheduled)-(x.absent/x.scheduled)).slice(0,15);
-    $("abTopWrap").innerHTML = top.length ? '<div class="sm-note"><strong>Most absent days</strong></div><div class="tablewrap" style="margin-top:6px"><table><thead><tr><th>Branch</th><th>Agent</th><th>Team Leader</th><th>Absent days</th><th>Scheduled days</th><th>Absence rate</th></tr></thead><tbody>'+
-      top.map(a=>`<tr><td>${escapeHtml(lbBranchName(a.lob))}</td><td>${escapeHtml(a.name)}</td><td>${escapeHtml(a.team_leader)}</td><td>${a.absent}</td><td>${a.scheduled}</td><td>${pctOf(a.absent,a.scheduled)}</td></tr>`).join("")+'</tbody></table></div>' : "";
-
-    $("abMissing").innerHTML = provisional.length ? '<div class="banner warn"><strong>Provisional (no EOS run yet):</strong> '+escapeHtml(provisional.join(" · "))+'. These figures include the latest run for those days and will change once the EOS run is saved.</div>' : '';
-    out.insertAdjacentHTML("afterbegin", '');
-    $("abExportBtn").disabled=!abAgentRows.length;
-  }catch(err){
-    console.error("Absenteeism report failed:",err);
-    out.innerHTML='<div class="banner err">Report could not load: '+escapeHtml(err.message||String(err))+'</div>';
-    abAgentRows=[]; $("abExportBtn").disabled=true;
-  }
-}
-function exportAbsenteeismCsv(){
-  const from=($("abFrom")?.value||"").slice(0,10), to=($("abTo")?.value||"").slice(0,10);
-  const head=["From","To","Branch","Group","Team Leader","Employee ID","Name","Scheduled to work","Present","Tardy","Absent","Absence rate"];
-  const rows=abAgentRows.map(a=>[from,to,lbBranchName(a.lob),a.group,a.team_leader,a.employee_id,a.name,a.scheduled,a.present,a.tardy,a.absent,pctOf(a.absent,a.scheduled)]);
-  downloadCsv("absenteeism_"+from+"_to_"+to+".csv",head,rows);
-}
-async function purgeAttendanceArchive(){
-  const msg=$("arPurgeMsg");
-  msg.innerHTML='<div class="banner info">Checking archive…</div>';
-  try{
-    const {data,error}=await sb.rpc("attendance_archive_retention_preview");
-    if(error) throw error;
-    const p=Array.isArray(data)?data[0]:data;
-    if(!p || !Number(p.snapshot_count)){ msg.innerHTML='<div class="banner ok">Nothing older than 90 days to clear.</div>'; return; }
-    const cutoff=String(p.cutoff_date).slice(0,10);
-    const {data:old,error:e1}=await sb.from("attendance_snapshots")
-      .select("id,snapshot_date,session,lob,version").lt("snapshot_date",cutoff).order("snapshot_date",{ascending:true});
-    if(e1) throw e1;
-    const info=new Map((old||[]).map(x=>[x.id,x]));
-    const recs=await fetchAllArchiveRecords((old||[]).map(x=>x.id));
-    downloadCsv("attendance_archive_before_"+cutoff+".csv",
-      ["Date","Run","Version","Branch","Employee ID","Name","Team Leader","Status","Scheduled shift","First login","vs start (min)"],
-      recs.map(r=>{const h=info.get(r.snapshot_id)||{}; return [h.snapshot_date,h.session,h.version,lbBranchName(r.lob),r.employee_id,r.name,r.team_leader,r.status,r.scheduled_shift,r.first_login,r.diff_minutes];}));
-    if(!confirm("The export has been downloaded. Clear "+p.snapshot_count+" archived run(s) dated before "+cutoff+"? This cannot be undone.")){
-      msg.innerHTML='<div class="banner warn">Clear cancelled. Nothing was deleted.</div>'; return;
-    }
-    const {data:n,error:e2}=await sb.rpc("purge_attendance_archive");
-    if(e2) throw e2;
-    msg.innerHTML='<div class="banner ok">Cleared '+escapeHtml(String(n))+' archived run(s) dated before '+escapeHtml(cutoff)+'.</div>';
-  }catch(err){
-    console.error("Archive clear failed:",err);
-    msg.innerHTML='<div class="banner err">Clear failed: '+escapeHtml(err.message||String(err))+'</div>';
-  }
-}
-if($("archiveNav")) $("archiveNav").onclick=()=>{ configureArchiveScope(); showView("attendanceArchive"); };
-if($("tlArchiveBtn")) $("tlArchiveBtn").onclick=()=>showView("attendanceArchive");
-if($("scheduleChangesNav")) $("scheduleChangesNav").onclick=()=>showView("scheduleChanges");
-if($("openScheduleChanges")) $("openScheduleChanges").onclick=()=>showView("scheduleChanges");
-if($("chgType")) $("chgType").onchange=chgSetSwapFields;
-if($("chgAInput")){ $("chgAInput").oninput=()=>chgResolve("A"); $("chgAInput").onchange=()=>chgResolve("A"); }
-if($("chgBInput")){ $("chgBInput").oninput=()=>chgResolve("B"); $("chgBInput").onchange=()=>chgResolve("B"); }
-if($("chgPreviewBtn")) $("chgPreviewBtn").onclick=()=>chgPreview();
-if($("chgApplyBtn")) $("chgApplyBtn").onclick=()=>chgApply();
-if($("chgLoadBtn")) $("chgLoadBtn").onclick=()=>loadChangeLog();
-if($("chgADate") && !$("chgADate").value){
-  const today=new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);
-  $("chgADate").value=today; $("chgBDate").value=today;
-  $("chgTo").value=today; $("chgFrom").value=new Date(Date.now()+8*3600*1000-6*86400*1000).toISOString().slice(0,10);
-}
-document.querySelectorAll(".aa-tab").forEach(btn=>btn.onclick=()=>{
-  const day=btn.dataset.aaTab==="day";
-  document.querySelectorAll(".aa-tab").forEach(b=>b.classList.toggle("active",b===btn));
-  $("aaDayTab").style.display=day?"":"none";
-  $("aaReportTab").style.display=day?"none":"";
-});
-function setAbPreset(kind){
-  const to=($("abTo")?.value||"").slice(0,10) || new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);
-  let from=to;
-  if(kind==="week"){ const d=new Date(to+"T00:00:00Z"); d.setUTCDate(d.getUTCDate()-6); from=d.toISOString().slice(0,10); }
-  if(kind==="month"){ from=to.slice(0,8)+"01"; }
-  $("abFrom").value=from; $("abTo").value=to;
-  loadAbsenteeismReport();
-}
-document.querySelectorAll("[data-ab-preset]").forEach(b=>b.onclick=()=>setAbPreset(b.dataset.abPreset));
-if($("abLoadBtn")) $("abLoadBtn").onclick=()=>loadAbsenteeismReport();
-if($("abExportBtn")) $("abExportBtn").onclick=()=>exportAbsenteeismCsv();
-if($("arPurgeBtn")) $("arPurgeBtn").onclick=()=>purgeAttendanceArchive();
-if($("abTo") && !$("abTo").value){
-  const today=new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);
-  $("abTo").value=today;
-  const f=new Date(Date.now()+8*3600*1000-6*86400*1000).toISOString().slice(0,10);
-  $("abFrom").value=f;
-}
-{
-  const role=String(currentProfile?.role||"").toLowerCase();
-  if($("arPurgeBtn") && (role==="wfm"||role==="admin")) $("arPurgeBtn").style.display="";
 }
 if($("liRunBtn")) $("liRunBtn").onclick=()=>runLoginBrief();
 if($("liExportBtn")) $("liExportBtn").onclick=()=>exportLoginBriefCsv();
