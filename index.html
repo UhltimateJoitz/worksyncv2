@@ -3526,7 +3526,7 @@ async function loadTLHome(){
     return;
   }
 
-  const {data:tlProfiles}=await sb.from(";
+  const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
   const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
   const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
   const members=(allRoster||[]).filter(m=>{
@@ -3813,7 +3813,7 @@ async function loadTLRoster(){
     return;
   }
 
-  const {data:tlProfiles}=await sb.from(";
+  const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
   const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
   const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
   const members=(allRoster||[]).filter(m=>{
@@ -4136,7 +4136,7 @@ async function loadOMHome(targetDateOverride){
     return;
   }
 
-  const {data:tlProfiles}=await sb.from(";
+  const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
   const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
   const canonicalTL = value => {
     const source=cleanText(value);
