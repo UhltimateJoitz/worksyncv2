@@ -206,3 +206,196 @@ html{scroll-behavior:auto}
         padding: 84px 12px 24px;
     }
 }
+
+/* ======================================================================
+   WORKSYNC BRAND SYSTEM — DEC 2026
+   Login: HGS logo first, WorkSync wordmark below Workforce Operations.
+   Splash: original centered loader preserved; branded W tile + wordmark.
+   App header: WorkSync wordmark replaces the legacy HGS/CCAC mark.
+   ====================================================================== */
+:root {
+  --ws-impact-green: #A6E936;
+  --ws-impact-green-bright: #B7F542;
+  --ws-brand-cyan: #38B8D8;
+  --ws-brand-navy: #061326;
+}
+
+/* Login hero: preserve the split-screen structure and login form. */
+.login {
+  background:
+    radial-gradient(ellipse at 14% 16%, rgba(166,233,54,.20), transparent 32%),
+    radial-gradient(ellipse at 82% 82%, rgba(56,184,216,.16), transparent 36%),
+    linear-gradient(135deg, #03101f 0%, #09213a 54%, #061326 100%) !important;
+}
+.login .hgs-login-logo {
+  display: block;
+  width: min(250px, 58vw);
+  max-width: 100%;
+  max-height: 138px;
+  height: auto;
+  object-fit: contain;
+  object-position: left center;
+  margin: 0 0 22px;
+  filter: none;
+}
+.login .eyebrow {
+  color: #79c9dd;
+  letter-spacing: 3px;
+  margin: 0 0 9px;
+}
+.login .login-worksync-heading {
+  margin: 0 0 22px;
+  padding: 0;
+  font-size: 0;
+  line-height: 0;
+  letter-spacing: 0;
+}
+.login .login-worksync-heading img {
+  display: block;
+  width: min(460px, 76vw);
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  object-position: left center;
+  filter: drop-shadow(0 8px 22px rgba(0,0,0,.22));
+}
+.login .values i {
+  background: var(--ws-impact-green) !important;
+  box-shadow: 0 0 10px rgba(166,233,54,.38);
+}
+.login .card {
+  border-color: rgba(166,233,54,.24);
+  box-shadow: 0 30px 90px rgba(0,0,0,.42), 0 0 34px rgba(56,184,216,.06);
+}
+.login .card .primary {
+  color: #071326 !important;
+  background: linear-gradient(115deg, #B4EF43 0%, #8AD83C 58%, #58C6A2 100%) !important;
+  box-shadow: 0 10px 28px rgba(141,220,56,.24) !important;
+}
+.login .card .primary:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 12px 32px rgba(141,220,56,.32) !important;
+}
+
+/* Loading screen: keep its existing centered composition and transitions. */
+#workSyncSplash {
+  background:
+    radial-gradient(ellipse at 16% 18%, rgba(166,233,54,.22), transparent 35%),
+    radial-gradient(ellipse at 84% 78%, rgba(56,184,216,.18), transparent 38%),
+    linear-gradient(135deg, #020b18 0%, #071b31 52%, #04101f 100%) !important;
+}
+#workSyncSplash:before {
+  background: radial-gradient(circle, rgba(166,233,54,.68), rgba(166,233,54,0) 68%) !important;
+  opacity: .22;
+}
+#workSyncSplash:after {
+  background: radial-gradient(circle, rgba(38,173,211,.62), rgba(38,173,211,0) 68%) !important;
+  opacity: .22;
+}
+.ws-splash-mark {
+  width: 68px !important;
+  height: 68px !important;
+  border: 1px solid rgba(166,233,54,.48) !important;
+  border-radius: 20px !important;
+  background: linear-gradient(145deg, rgba(166,233,54,.18), rgba(25,137,174,.18)) !important;
+  box-shadow: 0 0 0 8px rgba(166,233,54,.045), 0 16px 50px rgba(0,0,0,.25), 0 0 26px rgba(166,233,54,.10) !important;
+}
+.ws-splash-mark:before {
+  border-color: rgba(166,233,54,.18) !important;
+}
+.ws-splash-mark .ws-splash-w {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--ws-impact-green-bright) !important;
+  font-size: 30px !important;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: -2px;
+  text-shadow: 0 0 22px rgba(166,233,54,.38) !important;
+}
+.ws-splash-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  line-height: 0;
+  font-size: 0;
+}
+.ws-splash-name img {
+  display: block;
+  width: min(220px, 62vw);
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 16px rgba(166,233,54,.12));
+}
+.ws-splash-kicker {
+  color: #9ab7c8 !important;
+}
+.ws-splash-loader span {
+  background: linear-gradient(90deg, #A6E936 0%, #76D957 54%, #39B8D7 100%) !important;
+  box-shadow: 0 0 16px rgba(166,233,54,.42) !important;
+}
+.ws-splash-foot b {
+  color: var(--ws-impact-green) !important;
+}
+
+/* Authenticated header: WorkSync is the product identity; no HGS/CCAC mark. */
+.brand {
+  gap: 0 !important;
+}
+.brand-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+}
+.brand .worksync-header-logo {
+  display: block;
+  width: 168px;
+  max-width: 22vw;
+  max-height: 34px;
+  height: auto;
+  object-fit: contain;
+  object-position: left center;
+}
+.brand .brand-copy small {
+  margin-top: 1px;
+  color: #9ab2c5;
+  font-size: 9px;
+  line-height: 1.2;
+  letter-spacing: 1.55px;
+}
+
+@media (max-width: 760px) {
+  .login {
+    grid-template-columns: 1fr !important;
+    gap: 28px !important;
+    padding: 42px 7vw !important;
+  }
+  .login .hgs-login-logo {
+    width: min(220px, 58vw);
+    max-height: 116px;
+  }
+  .login .login-worksync-heading img {
+    width: min(400px, 82vw);
+  }
+  .login .card {
+    justify-self: stretch;
+    max-width: 560px;
+  }
+  .brand .worksync-header-logo {
+    width: 138px;
+    max-width: 30vw;
+    max-height: 29px;
+  }
+  .brand .brand-copy small {
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+}
+
