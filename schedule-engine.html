@@ -28,6 +28,7 @@ pre{margin:0;padding:12px;background:#0b1727;color:#d8e6f2;border-radius:11px;wh
 <body>
 <header class="top"><div class="brand"><strong>Concepcion-Carrier | WorkSync</strong><small>WFM Schedule Ingestion A2</small></div><div class="scope">WFM ONLY · 3 BRANCHES · A2</div></header>
 <main class="wrap">
+  <div style="margin-bottom:12px"><button id="scheduleEngineBack" type="button" class="secondary">← Schedule Management</button></div>
   <div class="hero"><div><div class="eyebrow" style="font-size:10px;letter-spacing:1.8px;color:#1579aa;font-weight:900;margin-bottom:6px;">WFM · CONCEPCION CARRIER</div><h1>Schedule Ingestion</h1><p>Upload the scheduler file, validate it against the WorkSync roster, review exceptions, then export the ready schedule.</p></div><div class="hero-pill">WFM ONLY</div></div>
   <div class="grid">
     <section>
@@ -73,6 +74,9 @@ ccac.forEach(x=>addRoster(x[0],x[1],'CCAC',x[2]));
 [[ 'M149796','John Paul Cabaltea'],['M127036','Giraldine Opigan'],['M153444','Camille Caande'],['M153442','Tarcila Cernero'],['M150700','Jhanine Cruz']].forEach(x=>addRoster(x[0],x[1],'CDI','Jerry Serfajuan'));
 const rosterById=new Map(ROSTER.map(r=>[r.employee_id,r]));
 const $=id=>document.getElementById(id);
+$("scheduleEngineBack").addEventListener("click",()=>{
+  window.parent.postMessage({type:"WORKSYNC_BACK_TO_SCHEDULE_MANAGEMENT"}, window.location.origin);
+});
 let currentFile=null,currentResult=null;
 function norm(s){return String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ')}
 function eidFrom(s){const m=String(s??'').match(/M\d{5,7}/i);return m?m[0].toUpperCase():'';}
