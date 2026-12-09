@@ -37,8 +37,8 @@ pre{margin:0;padding:12px;background:#0b1727;color:#d8e6f2;border-radius:11px;wh
         <h2>1 · Import Setup</h2>
         <p class="note">Select the branch first. The parser is source-specific, while the output is always the same WorkSync canonical schedule structure.</p>
         <div class="field"><label>Branch</label><select id="branch"><option value="CCAC CCAC">CCAC CCAC</option><option value="CCAC CMIP">CCAC CMIP</option><option value="CCAC CDI">CCAC CDI</option></select></div>
-        <div class="field"><label>Week Start</label><input id="weekStart" type="date" value="2026-10-05" /></div>
-        <div class="field"><label>Week End</label><input id="weekEnd" type="date" value="2026-10-11" /></div>
+        <div class="field"><label>Week Start</label><input id="weekStart" type="date" /></div>
+        <div class="field"><label>Week End</label><input id="weekEnd" type="date" /></div>
         <div class="drop" id="drop">
           <div class="upload-icon" style="width:34px;height:34px;border-radius:10px;background:#eaf6fc;color:#177daf;display:flex;align-items:center;justify-content:center;margin:0 auto 9px;font-weight:900;font-size:18px;">↑</div>
           <h3>Upload scheduler file</h3>
@@ -75,6 +75,43 @@ ccac.forEach(x=>addRoster(x[0],x[1],'CCAC',x[2]));
 [[ 'M149796','John Paul Cabaltea'],['M127036','Giraldine Opigan'],['M153444','Camille Caande'],['M153442','Tarcila Cernero'],['M150700','Jhanine Cruz']].forEach(x=>addRoster(x[0],x[1],'CDI','Jerry Serfajuan'));
 const rosterById=new Map(ROSTER.map(r=>[r.employee_id,r]));
 const $=id=>document.getElementById(id);
+
+// Use the PC's local date as the default Workforce week (Monday-Sunday).
+// The date pickers remain editable for importing a different week.
+function formatLocalDateInput(date){
+  const year=date.getFullYear();
+  const month=String(date.getMonth()+1).padStart(2,'0');
+  const day=String(date.getDate()).padStart(2,'0');
+  return `${year}-${month}-${day}`;
+}
+function parseLocalDateInput(value){
+  const match=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(!match) return null;
+  const year=Number(match[1]), month=Number(match[2]), day=Number(match[3]);
+  const date=new Date(year,month-1,day);
+  if(date.getFullYear()!==year||date.getMonth()!==month-1||date.getDate()!==day) return null;
+  return date;
+}
+function initializeWorkforceWeekFromPC(){
+  const start=$('weekStart'), end=$('weekEnd');
+  if(!start||!end) return;
+  const pcNow=new Date();
+  const monday=new Date(pcNow.getFullYear(),pcNow.getMonth(),pcNow.getDate());
+  monday.setDate(monday.getDate()-((monday.getDay()+6)%7));
+  const sunday=new Date(monday);
+  sunday.setDate(sunday.getDate()+6);
+  start.value=formatLocalDateInput(monday);
+  end.value=formatLocalDateInput(sunday);
+}
+function syncWeekEndFromStart(){
+  const start=$('weekStart'), end=$('weekEnd');
+  const monday=parseLocalDateInput(start?.value);
+  if(!monday||!end) return;
+  monday.setDate(monday.getDate()+6);
+  end.value=formatLocalDateInput(monday);
+}
+initializeWorkforceWeekFromPC();
+$('weekStart')?.addEventListener('change',syncWeekEndFromStart);
 $("scheduleEngineBack").addEventListener("click",()=>{
   window.parent.postMessage({type:"WORKSYNC_BACK_TO_SCHEDULE_MANAGEMENT"}, window.location.origin);
 });
