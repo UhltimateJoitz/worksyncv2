@@ -153,27 +153,198 @@ function parseRowsForMulti(data,selectedBranch){
   }
   return out;
 }
+// Convert Excel scheduler cells to WorkSync's canonical publication payload.
+// The parent app requires version + roster + daily schedules + activities.
+function cellText(value){
+  if(value===null||value===undefined) return '';
+  if(typeof value==='string') return value.trim();
+  if(typeof value==='number') return String(value);
+  if(value instanceof Date) return value.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',hour12:false});
+  return String(value).trim();
+}
+function excelTimeToHHMM(value){
+  if(value instanceof Date){
+    return `${String(value.getHours()).padStart(2,'0')}:${String(value.getMinutes()).padStart(2,'0')}`;
+  }
+  if(typeof value==='number' && Number.isFinite(value)){
+    const fraction=((value%1)+1)%1;
+    const total=Math.round(fraction*1440)%1440;
+    return `${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`;
+  }
+  const raw=String(value??'').trim().toUpperCase();
+  if(!raw) return null;
+  let m=raw.match(/^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(AM|PM)?$/);
+  if(!m) return null;
+  let h=Number(m[1]), minute=Number(m[2]||0), mer=m[3];
+  if(minute>59) return null;
+  if(mer){
+    if(h<1||h>12) return null;
+    if(mer==='AM'&&h===12)h=0;
+    if(mer==='PM'&&h!==12)h+=12;
+  }else if(h>23) return null;
+  return `${String(h).padStart(2,'0')}:${String(minute).padStart(2,'0')}`;
+}
+function parseTimeRange(value){
+  if(value===null||value===undefined||value==='') return null;
+  if(Array.isArray(value)&&value.length===2){
+    const start=excelTimeToHHMM(value[0]),end=excelTimeToHHMM(value[1]);
+    return start&&end?{start,end}:null;
+  }
+  const raw=cellText(value).replace(/[–—]/g,'-').replace(/\s+to\s+/i,' - ');
+  const parts=raw.match(/^(.+?)\s*-\s*(.+?)$/);
+  if(!parts) return null;
+  let start=excelTimeToHHMM(parts[1]),end=excelTimeToHHMM(parts[2]);
+  // Handle compact ranges such as 9:00-6:00 PM by inheriting the AM/PM marker.
+  if(!start){
+    const left=parts[1].trim(),right=parts[2].trim();
+    const mer=(right.match(/(AM|PM)$/i)||[])[1];
+    if(mer) start=excelTimeToHHMM(left+' '+mer);
+  }
+  return start&&end&&start!==end?{start,end}:null;
+}
+function parseShiftCell(raw){
+  const value=cellText(raw).toUpperCase().replace(/\s+/g,' ').trim();
+  if(!value) return {blank:true};
+  const statusMap={
+    'OFF':'OFF','DAY OFF':'OFF','REST DAY':'OFF','RD':'OFF',
+    'VL':'VL','VACATION LEAVE':'VL',
+    'ML':'ML','MATERNITY LEAVE':'ML',
+    'SL':'SL','SICK LEAVE':'SL'
+  };
+  if(statusMap[value]) return {status:statusMap[value],start:null,end:null};
+  const range=parseTimeRange(raw);
+  if(range) return {status:'WORKING',start:range.start,end:range.end};
+  return {invalid:cellText(raw)};
+}
+function scheduleDatesForSelectedWeek(){
+  const start=parseLocalDateInput($('weekStart')?.value),end=parseLocalDateInput($('weekEnd')?.value);
+  if(!start||!end) throw new Error('Select a valid Week Start and Week End before processing.');
+  const duration=Math.round((Date.UTC(end.getFullYear(),end.getMonth(),end.getDate())-Date.UTC(start.getFullYear(),start.getMonth(),start.getDate()))/86400000);
+  if(duration!==6) throw new Error('The selected Workforce week must contain exactly 7 days (Monday through Sunday).');
+  if(start.getDay()!==1) throw new Error('Week Start must be a Monday. Select the Monday date for the Workforce week.');
+  return DAYS.map((_,i)=>{const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i);return formatLocalDateInput(d);});
+}
+function validateAndBuild(records,fileName,selectedBranch){
+  const dates=scheduleDatesForSelectedWeek();
+  const ready=[],reviews=[],blocks=[],schedules=[],activities=[],seen=new Set();
+  const activityKeys=[['break1','Break 1'],['lunch1','Lunch 1'],['break2','Break 2'],['lunch2','Lunch 2'],['bop','BOP']];
+  (records||[]).forEach(rec=>{
+    const employeeId=String(rec.employee_id||'').trim().toUpperCase();
+    const name=String(rec.agent_name||'').trim();
+    const rowErrors=[];
+    if(!employeeId) rowErrors.push('Employee ID is missing or could not be read.');
+    if(!name) rowErrors.push('Agent name is missing.');
+    if(employeeId&&seen.has(employeeId)) rowErrors.push('Duplicate Employee ID in this source file.');
+    if(employeeId) seen.add(employeeId);
+    const employeeSchedules=[],employeeActivities=[];
+    (rec.days||[]).forEach((day,dayIndex)=>{
+      const date=dates[dayIndex];
+      if(dayIndex>6) return;
+      const parsedShift=parseShiftCell(day.shift);
+      if(parsedShift.invalid) rowErrors.push(`${DAYS[dayIndex]} shift/status is not recognized: ${parsedShift.invalid}.`);
+      if(parsedShift.status){
+        employeeSchedules.push({employee_id:employeeId,schedule_date:date,schedule_status:parsedShift.status,shift_start:parsedShift.start,shift_end:parsedShift.end,agent_group:rec.agent_group||null});
+      }
+      activityKeys.forEach(([key,label])=>{
+        const raw=day[key];
+        if(raw===null||raw===undefined||cellText(raw)===''||/^OFF$/i.test(cellText(raw))) return;
+        const range=parseTimeRange(raw);
+        if(!range){rowErrors.push(`${DAYS[dayIndex]} ${label} has an invalid time range: ${cellText(raw)}.`);return;}
+        employeeActivities.push({employee_id:employeeId,schedule_date:date,activity_type:label,start_time:range.start,end_time:range.end});
+      });
+    });
+    if(!employeeSchedules.length) rowErrors.push('No daily schedule/status records were found for this employee.');
+    if(rowErrors.length){
+      blocks.push({employee_id:employeeId||'—',name:name||'Unknown employee',reason:rowErrors.join(' '),source_row:rec.source_row});
+      return;
+    }
+    ready.push({employee_id:employeeId,name,agent_name:name,lob:BRANCH_LOB[selectedBranch],branch:selectedBranch,agent_group:rec.agent_group||null});
+    schedules.push(...employeeSchedules);
+    activities.push(...employeeActivities);
+  });
+  if(!records?.length) throw new Error('No employee records were parsed from the selected workbook.');
+  return {
+    ready,reviews,blocks,recordsCount:records.length,schedules,activities,
+    fileName,
+    version:{version_name:`WorkSync ${dates[0]} to ${dates[6]}`,week_start:dates[0],week_end:dates[6],source_file_name:fileName},
+    engineMeta:{branch:selectedBranch}
+  };
+}
 function render(result,selectedBranch){
-  $('rowsN').textContent=result.recordsCount; $('passN').textContent=result.ready.length; $('reviewN').textContent=result.reviews.length; $('blockN').textContent=result.blocks.length;
-  $('summaryBanner').innerHTML=`<div class="banner info"><strong>Processed.</strong> ${result.ready.length} rows ready to publish.</div>`;
-  $('download').disabled=result.ready.length===0; $('publishWorkSync').disabled=result.ready.length===0;
+  $('rowsN').textContent=result.recordsCount;
+  $('passN').textContent=result.ready.length;
+  $('reviewN').textContent=result.reviews.length;
+  $('blockN').textContent=result.blocks.length;
+  const canPublish=result.ready.length>0&&result.blocks.length===0&&result.schedules.length>0;
+  $('summaryBanner').innerHTML=result.blocks.length
+    ? `<div class="banner err"><strong>Publication blocked.</strong> ${result.blocks.length} employee row(s) need correction. No partial schedule will be published.</div>`
+    : `<div class="banner ok"><strong>Processed.</strong> ${result.ready.length} employees, ${result.schedules.length} daily schedule records and ${result.activities.length} activities are ready for WorkSync publication.</div>`;
+  $('statusText').textContent=canPublish?'All parsed records passed ingestion checks. Ready for WorkSync roster validation and publication.':'Review the Exception Queue before publishing.';
+  $('download').disabled=result.ready.length===0;
+  $('publishWorkSync').disabled=!canPublish;
+  const tbody=$('issues')?.querySelector('tbody');
+  if(tbody){
+    const issues=[...(result.blocks||[]).map(x=>({status:'BLOCKED',...x})),...(result.reviews||[]).map(x=>({status:'REVIEW',...x}))];
+    tbody.innerHTML=issues.length?issues.map(x=>`<tr><td><span class="chip ${x.status==='BLOCKED'?'block':'review'}">${x.status}</span></td><td>${String(x.employee_id||'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</td><td>${String(x.name||'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</td><td>${String(x.reason||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</td></tr>`).join(''):'<tr><td colspan="4" class="muted">No validation exceptions found.</td></tr>';
+  }
 }
 async function process(){
   if(!currentFile)return;
   try{
     $('process').disabled=true;
-    const buf=await currentFile.arrayBuffer(); const wb=XLSX.read(buf,{type:'array'});
-    const data=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null});
-    const records=$('branch').value==='CCAC CCAC'?parseRowsForCCAC(data):parseRowsForMulti(data,$('branch').value);
-    currentResult={ready:records,reviews:[],blocks:[],recordsCount:records.length,fileName:currentFile.name};
-    render(currentResult,$('branch').value);
-  }catch(e){ alert(e.message); } finally { $('process').disabled=false; }
+    $('publishWorkSync').disabled=true;
+    const buf=await currentFile.arrayBuffer();
+    const wb=XLSX.read(buf,{type:'array',cellDates:true});
+    if(!wb.SheetNames?.length) throw new Error('The workbook does not contain a readable worksheet.');
+    const data=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null,raw:true});
+    const selectedBranch=$('branch').value;
+    const records=selectedBranch==='CCAC CCAC'?parseRowsForCCAC(data):parseRowsForMulti(data,selectedBranch);
+    currentResult=validateAndBuild(records,currentFile.name,selectedBranch);
+    render(currentResult,selectedBranch);
+  }catch(e){
+    console.error('Schedule ingestion processing failed:',e);
+    $('summaryBanner').innerHTML=`<div class="banner err"><strong>Processing stopped.</strong> ${String(e.message||e).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</div>`;
+    $('publishWorkSync').disabled=true;
+  }finally{$('process').disabled=false;}
 }
-function buildPublishPackage(){ return {format:'WorkSync v1',roster:currentResult.ready,schedules:[],activities:[]}; }
-$('publishWorkSync').addEventListener('click',()=>{ const payload=buildPublishPackage(); window.parent.postMessage({type:'WORKSYNC_SCHEDULE_INGEST_READY_TO_PUBLISH',payload},'*'); });
-$('file').addEventListener('change',e=>{ currentFile=e.target.files[0]||null; $('fileMeta').textContent=currentFile?currentFile.name:'No file selected.'; $('process').disabled=!currentFile; });
+function buildPublishPackage(){
+  if(!currentResult) throw new Error('Process the scheduler file before publishing.');
+  if(currentResult.blocks.length) throw new Error('Resolve all blocked employee rows before publishing.');
+  if(!currentResult.version?.week_start||!currentResult.version?.week_end||!currentResult.schedules?.length) throw new Error('The ingestion package is incomplete: week range or daily schedule records are missing.');
+  return {
+    format:'WorkSync Schedule Import v1',
+    version:currentResult.version,
+    roster:currentResult.ready,
+    schedules:currentResult.schedules,
+    activities:currentResult.activities,
+    engineMeta:currentResult.engineMeta
+  };
+}
+$('publishWorkSync').addEventListener('click',()=>{
+  try{
+    const payload=buildPublishPackage();
+    $('publishWorkSync').disabled=true;
+    $('publishWorkSync').textContent='Sending to WorkSync…';
+    window.parent.postMessage({type:'WORKSYNC_SCHEDULE_INGEST_READY_TO_PUBLISH',payload},'*');
+    $('summaryBanner').innerHTML=`<div class="banner info"><strong>Validation passed.</strong> Sending ${payload.schedules.length} daily schedules and ${payload.activities.length} activities to WorkSync for final roster validation and publication.</div>`;
+  }catch(e){
+    $('summaryBanner').innerHTML=`<div class="banner err">${String(e.message||e).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</div>`;
+  }
+});
+$('file').addEventListener('change',e=>{ currentFile=e.target.files[0]||null; currentResult=null; $('fileMeta').textContent=currentFile?currentFile.name:'No file selected.'; $('process').disabled=!currentFile; $('publishWorkSync').disabled=true; $('publishWorkSync').textContent='Publish to WorkSync'; });
 $('process').addEventListener('click',process);
 $('clear').addEventListener('click',()=>location.reload());
+window.addEventListener('message',e=>{
+  if(e.source!==window.parent||!e.data) return;
+  const data=e.data,button=$('publishWorkSync');
+  if(data.type==='WORKSYNC_SCHEDULE_PUBLISH_PROGRESS'){
+    button.textContent='Publishing…';
+    $('summaryBanner').innerHTML=`<div class="banner info">${String(data.message||'Publishing schedule…').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</div>`;
+  }else if(data.type==='WORKSYNC_SCHEDULE_PUBLISH_RESULT'){
+    if(data.ok){button.disabled=true;button.textContent='Published';$('summaryBanner').innerHTML=`<div class="banner ok"><strong>Published successfully.</strong> ${String(data.message||'The schedule is now available in WorkSync.').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</div>`;}
+    else{button.disabled=false;button.textContent='Publish to WorkSync';$('summaryBanner').innerHTML=`<div class="banner err"><strong>Publication stopped.</strong> ${String(data.message||'WorkSync rejected the publication package.').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</div>`;}
+  }
+});
 </script>
 </body>
 </html>
