@@ -189,7 +189,7 @@
       </section>
       <section class="feature real admin-card-only">
         <div class="icon">⚙️</div><h2>Settings & Database Environment</h2>
-        <p>Toggle between Supabase Production and Neon Sandbox databases, configure endpoints, and simulate branch perspectives.</p>
+        <p>Toggle between Supabase Production and the server-connected Neon Sandbox, and simulate branch perspectives.</p>
         <span class="tag">System Control</span>
         <div class="subgrid">
           <div class="subcard"><strong>Database Router</strong><span id="homeDbStatus">Production (Supabase)</span></div>
@@ -1084,7 +1084,7 @@
           </button>
 </div>
 <p style="font-size: 0.9rem; color: #666; margin-bottom: 16px;">
-          Check the live latency and connection status of your Supabase Production database and Neon Sandbox instance.
+          Check the live latency and schema status of Supabase Production and the server-connected Neon Sandbox.
         </p>
 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
 <!-- Supabase Card -->
@@ -1101,7 +1101,7 @@
 <div style="padding: 12px; border: 1px solid #eee; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
 <div>
 <div style="font-weight: 500; font-size: 0.9rem;">Neon Sandbox</div>
-<div style="font-size: 0.75rem; color: #888;">Local Fixture / HTTP Endpoint</div>
+<div style="font-size: 0.75rem; color: #888;">Vercel API / Neon Serverless</div>
 </div>
 <div>
 <span class="badge" id="neonVerifyBadge" style="padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; background: #ddd;">Checking...</span>
@@ -1163,37 +1163,19 @@
 <div class="access-card-head">
 <div>
 <h2>Sandbox Database · Neon DB</h2>
-<p>Isolated development database for testing new projects, algorithms, and features safely.</p>
+<p>Schedule ingestion, roster reference data, published test schedules, and Break Dispersion are stored in isolated Neon.</p>
 </div>
 <span class="access-pill unlinked" id="neonConnBadge">SANDBOX READY</span>
 </div>
 <div class="settings-card-body">
 <div class="banner info" style="margin-bottom:12px;font-size:11px;">
-<strong>Sandbox Isolation:</strong> When Sandbox is selected, operations read/write to the Neon sandbox environment. Even if cloud credentials are not yet configured, the built-in isolated CCAC sandbox store ensures seamless testing!
-            </div>
-<div class="field">
-<label>Neon PostgreSQL Connection String</label>
-<input autocomplete="off" id="cfgNeonDbUrl" placeholder="postgresql://user:pass@ep-cool-fog-123456.us-east-2.aws.neon.tech/neondb?sslmode=require" spellcheck="false" type="text"/>
-<span class="field-hint">Used for backend migration/routing. Format: postgresql://...neon.tech/neondb</span>
-</div>
-<div class="field">
-<label>Neon Serverless SQL / HTTP Endpoint URL</label>
-<input autocomplete="off" id="cfgNeonHttpEndpoint" placeholder="https://ep-cool-fog-123456.us-east-2.aws.neon.tech/sql" spellcheck="false" type="text"/>
-<span class="field-hint">Optional direct HTTP query endpoint for client-side sandbox operations.</span>
-</div>
-<div class="field">
-<label>Sandbox Adapter Execution Mode</label>
-<select id="cfgSandboxMode">
-<option value="auto">Automatic (Neon Cloud if configured, else Built-in Sandbox Store)</option>
-<option value="fixture">Built-in CCAC Sandbox Store (Offline / Safe Local Sandbox)</option>
-<option value="neon_http">Direct Neon Serverless HTTP API</option>
-<option value="edge_router">Supabase Edge Router (/functions/v1/break-dispersion-router)</option>
-</select>
+<strong>Server-side Sandbox:</strong> WorkSync connects to Neon through a protected Vercel API. The Neon connection string is stored only as the Vercel Preview secret <code>NEON_DATABASE_URL</code>; it is never saved in this browser. Sign-in and profile authorization remain with Supabase.
 </div>
 <div class="settings-actions-row">
 <button class="secondary" id="btnTestNeon" type="button">↻ Test Neon Connection</button>
-<button class="primary" id="btnSaveDbConfig" type="button">Save Database Settings</button>
-<span class="status-text muted" id="neonTestStatus">Sandbox store initialized (50 agents, Sched v56)</span>
+<button class="primary" id="btnSyncRosterNeon" type="button" disabled>Sync Production Master Roster to Neon</button>
+</div>
+<div class="status-text muted" id="neonTestStatus">Neon server-side connection has not been verified.</div>
 </div>
 </div>
 </div>
@@ -1308,7 +1290,7 @@
 </div>
 <div class="settings-actions-row" style="margin-top:16px;">
 <button class="secondary" data-settings-admin-only="true" id="btnExportDiagJson" type="button">⤓ Export Diagnostics JSON</button>
-<button class="secondary" data-settings-admin-only="true" id="btnResetSandboxData" type="button">Reset Sandbox Store to Fixtures</button>
+<button class="secondary" data-settings-admin-only="true" id="btnResetSandboxData" type="button">Reset Local Fixture Cache</button>
 <button class="secondary" data-settings-admin-only="true" id="btnClearAllCache" type="button">Clear Local Cache &amp; Reload</button>
 </div>
 </div>
@@ -1930,134 +1912,135 @@ return { data: null, error: null };
   }
 }
 
-/* WorkSync Unified Database Router */
+/* WorkSync Unified Database Router — production stays Supabase; schedule sandbox uses Vercel → Neon. */
+class WorkSyncNeonQueryBuilder {
+  constructor(table, request) {
+    this.table = table; this.request = request; this.action = 'select'; this.columns = '*';
+    this.returning = null; this.filters = []; this.orders = []; this.limitCount = null;
+    this.countMode = null; this.headOnly = false; this.singleRow = false; this.maybeSingleRow = false;
+    this.values = null; this.onConflict = null;
+  }
+  select(columns='*', options={}) {
+    if (this.action === 'select') this.columns = columns;
+    else this.returning = columns;
+    if (options && options.count) this.countMode = options.count;
+    if (options && options.head) this.headOnly = true;
+    return this;
+  }
+  insert(rows) { this.action='insert'; this.values=rows; return this; }
+  upsert(rows, options={}) { this.action='upsert'; this.values=rows; this.onConflict=options?.onConflict || null; return this; }
+  update(values) { this.action='update'; this.values=values; return this; }
+  delete() { this.action='delete'; return this; }
+  eq(column,value) { this.filters.push({column,operator:'eq',value}); return this; }
+  neq(column,value) { this.filters.push({column,operator:'neq',value}); return this; }
+  gt(column,value) { this.filters.push({column,operator:'gt',value}); return this; }
+  gte(column,value) { this.filters.push({column,operator:'gte',value}); return this; }
+  lt(column,value) { this.filters.push({column,operator:'lt',value}); return this; }
+  lte(column,value) { this.filters.push({column,operator:'lte',value}); return this; }
+  in(column,value) { this.filters.push({column,operator:'in',value:Array.isArray(value)?value:[]}); return this; }
+  is(column,value) { this.filters.push({column,operator:'is',value}); return this; }
+  order(column,options={}) { this.orders.push({column,ascending:options?.ascending!==false,nullsFirst:options?.nullsFirst}); return this; }
+  limit(value) { this.limitCount=Number(value); return this; }
+  single() { this.singleRow=true; this.maybeSingleRow=false; return this; }
+  maybeSingle() { this.maybeSingleRow=true; this.singleRow=false; return this; }
+  toPayload() { return {table:this.table,action:this.action,columns:this.columns,returning:this.returning,filters:this.filters,orders:this.orders,limit:this.limitCount,count:this.countMode,head:this.headOnly,single:this.singleRow,maybeSingle:this.maybeSingleRow,values:this.values,onConflict:this.onConflict}; }
+  async execute() {
+    try { return await this.request({action:'query',query:this.toPayload()}); }
+    catch(error) { return {data:null,error:{message:error?.message||String(error),code:error?.code||'WORKSYNC_NEON_ERROR'}}; }
+  }
+  then(resolve,reject) { return this.execute().then(resolve,reject); }
+}
+
+class WorkSyncBlockedSandboxQuery {
+  constructor(table) { this.table=table; this.action='select'; }
+  select(){this.action='select';return this;} insert(){this.action='insert';return this;} upsert(){this.action='upsert';return this;}
+  update(){this.action='update';return this;} delete(){this.action='delete';return this;}
+  eq(){return this;} neq(){return this;} gt(){return this;} gte(){return this;} lt(){return this;} lte(){return this;}
+  in(){return this;} is(){return this;} order(){return this;} limit(){return this;} single(){return this;} maybeSingle(){return this;}
+  then(resolve,reject){const result=Promise.resolve({data:null,error:{message:`${this.table} is not enabled in Neon Sandbox. No request was sent to Production.`,code:'WORKSYNC_SANDBOX_TABLE_BLOCKED'}});return result.then(resolve,reject);}
+}
 
 window.WorkSyncDB = (() => {
   const SUPABASE_DEFAULT_URL = "https://zjlauzyixseebifyvvvz.supabase.co";
   const SUPABASE_DEFAULT_KEY = "sb_publishable_cFJ4HQ5nSa3T5GDYJl56sw_OUpXHF7l";
-
+  const NEON_TABLES = new Set(['roster','schedule_versions','schedules','schedule_activities','schedule_change_log']);
   let activeEnv = localStorage.getItem('worksync.active_db_env') || 'production';
   let supabaseUrl = localStorage.getItem('worksync.supabase_url') || SUPABASE_DEFAULT_URL;
   let supabaseKey = localStorage.getItem('worksync.supabase_key') || SUPABASE_DEFAULT_KEY;
-  let neonDbUrl = localStorage.getItem('worksync.neon_db_url') || '';
-  let neonHttpEndpoint = localStorage.getItem('worksync.neon_http_endpoint') || '';
-  let sandboxMode = localStorage.getItem('worksync.sandbox_mode') || 'auto';
-
+  // Remove legacy client-side Neon credentials. The database URL must exist only in Vercel env vars.
+  localStorage.removeItem('worksync.neon_db_url');
+  localStorage.removeItem('worksync.neon_http_endpoint');
   let realSupabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
   let sandboxStore = new WorkSyncSandboxStore(window.WorkSyncSandboxFixtures);
+  let lastNeonHealth = null;
+
+  async function neonRequest(payload) {
+    const {data:{session}={},error:sessionError}=await realSupabaseClient.auth.getSession();
+    if(sessionError) throw sessionError;
+    if(!session?.access_token) throw new Error('Sign in to WorkSync before using Neon Sandbox.');
+    const response=await fetch('/api/worksync-sandbox',{
+      method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},
+      body:JSON.stringify(payload),cache:'no-store'
+    });
+    const body=await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(body.error||`Neon Sandbox API returned HTTP ${response.status}.`);
+    if(body.error) throw new Error(body.error);
+    return body;
+  }
 
   function getEnvironment() { return activeEnv; }
-
   function setEnvironment(env) {
-    if (!['production', 'sandbox'].includes(env)) return;
-    activeEnv = env;
-    localStorage.setItem('worksync.active_db_env', env);
-    updateEnvironmentUI();
-    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') window.dispatchEvent(new CustomEvent('worksync:env-changed', { detail: { environment: env } }));
+    if (!['production','sandbox'].includes(env)) return;
+    activeEnv=env; localStorage.setItem('worksync.active_db_env',env); updateEnvironmentUI();
+    if(typeof window!=='undefined' && typeof window.dispatchEvent==='function' && typeof CustomEvent!=='undefined') window.dispatchEvent(new CustomEvent('worksync:env-changed',{detail:{environment:env}}));
   }
-
   function updateEnvironmentUI() {
-    const banner = document.getElementById('wsGlobalSandboxBanner');
-    const badge = document.getElementById('settingsActiveEnvBadge');
-    const title = document.getElementById('settingsActiveEnvTitle');
-    const desc = document.getElementById('settingsActiveEnvDesc');
-    const icon = document.getElementById('settingsEnvIcon');
-    const homeDb = document.getElementById('homeDbStatus');
-    const isSb = activeEnv === 'sandbox';
-
-    if (banner) banner.classList.toggle('hidden', !isSb);
-    if (badge) {
-      badge.textContent = isSb ? 'SANDBOX · NEON DB' : 'PRODUCTION · SUPABASE';
-      badge.className = isSb ? 'pill' : 'pill';
-      badge.style.background = isSb ? '#7e22ce' : '';
-      badge.style.color = isSb ? '#fff' : '';
-    }
-    if (title) title.textContent = isSb ? 'Neon Sandbox (Isolated Test DB)' : 'Supabase Production (Live DB)';
-    if (desc) desc.textContent = isSb
-      ? 'All schedule operations, roster adjustments, and test activities run in complete isolation from Supabase Production.'
-      : 'All schedule operations, roster records, and agent activities are interacting with the live production Supabase instance.';
-    if (icon) icon.textContent = isSb ? '🧪' : '⚡';
-    if (homeDb) homeDb.textContent = isSb ? 'Neon Sandbox (Safe)' : 'Production (Supabase)';
-
-    const btnProd = document.getElementById('btnEnvProd');
-    const btnSb = document.getElementById('btnEnvSandbox');
-    if (btnProd) btnProd.classList.toggle('active', !isSb);
-    if (btnSb) btnSb.classList.toggle('active', isSb);
+    const banner=document.getElementById('wsGlobalSandboxBanner'),badge=document.getElementById('settingsActiveEnvBadge');
+    const title=document.getElementById('settingsActiveEnvTitle'),desc=document.getElementById('settingsActiveEnvDesc');
+    const icon=document.getElementById('settingsEnvIcon'),homeDb=document.getElementById('homeDbStatus'),isSb=activeEnv==='sandbox';
+    if(banner) banner.classList.toggle('hidden',!isSb);
+    if(badge){badge.textContent=isSb?'SANDBOX · NEON DB':'PRODUCTION · SUPABASE';badge.className='pill';badge.style.background=isSb?'#7e22ce':'';badge.style.color=isSb?'#fff':'';}
+    if(title) title.textContent=isSb?'Neon Sandbox (Isolated Test DB)':'Supabase Production (Live DB)';
+    if(desc) desc.textContent=isSb?'Schedule, activity, and roster operations use the isolated Neon database. Sign-in and profile authorization remain with Supabase.':'Schedule, roster, and agent activity operations use the live Production Supabase database.';
+    if(icon) icon.textContent=isSb?'🧪':'⚡';
+    if(homeDb) homeDb.textContent=isSb?'Neon Sandbox (Remote / isolated)':'Production (Supabase)';
+    const btnProd=document.getElementById('btnEnvProd'),btnSb=document.getElementById('btnEnvSandbox');
+    if(btnProd)btnProd.classList.toggle('active',!isSb);if(btnSb)btnSb.classList.toggle('active',isSb);
   }
-
-  async function testSupabase() {
-    const start = performance.now();
-    try {
-      const { count, error } = await realSupabaseClient.from('roster').select('employee_id', { count: 'exact', head: true });
-      const latency = Math.round(performance.now() - start);
-      if (error) throw error;
-      return { ok: true, latency, count };
-    } catch (err) {
-      return { ok: false, error: err.message || String(err) };
-    }
+  async function testSupabase(){
+    const start=performance.now();
+    try{const {count,error}=await realSupabaseClient.from('roster').select('employee_id',{count:'exact',head:true});const latency=Math.round(performance.now()-start);if(error)throw error;return{ok:true,latency,count};}
+    catch(err){return{ok:false,error:err.message||String(err)};}
   }
-
-  async function testNeon() {
-    const start = performance.now();
-    if (neonHttpEndpoint && neonHttpEndpoint.startsWith('http')) {
-      try {
-        const resp = await fetch(neonHttpEndpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query: 'SELECT 1 as ping' })
-        });
-        const latency = Math.round(performance.now() - start);
-        if (resp.ok) return { ok: true, mode: 'Neon Serverless HTTP', latency };
-        return { ok: false, error: `Neon HTTP returned ${resp.status}` };
-      } catch (err) {
-        return { ok: false, error: err.message || String(err) };
-      }
-    }
-    // Sandbox Store test
-    const count = sandboxStore.getTable('schedules').length;
-    const latency = Math.round(performance.now() - start);
-    return { ok: true, mode: 'Built-in CCAC Fixture Pack', latency, count };
+  async function testNeon(){
+    const start=performance.now();
+    try{const result=await neonRequest({action:'health'});lastNeonHealth=result;return{ok:true,mode:result.mode||'Vercel server-side Neon adapter',latency:Math.round(performance.now()-start),schemaReady:result.schemaReady,missingTables:result.missingTables||[],rosterCount:result.rosterCount};}
+    catch(err){lastNeonHealth=null;return{ok:false,error:err.message||String(err)};}
   }
-
-  // Proxy wrapper around supabase client
-  const clientProxy = new Proxy(realSupabaseClient, {
-    get(target, prop) {
-      if (prop === 'from') {
-        return (tableName) => {
-          if (activeEnv === 'sandbox') {
-            return new SandboxQueryBuilder(sandboxStore, tableName);
-          }
-          return target.from(tableName);
-        };
-      }
-      if (prop === 'rpc') {
-        return async (funcName, params) => {
-          if (activeEnv === 'sandbox') {
-            return sandboxStore.executeRpc(funcName, params);
-          }
-          return target.rpc(funcName, params);
-        };
-      }
-      return target[prop];
-    }
-  });
-
+  async function syncRosterFromProduction(){
+    const {data,error}=await realSupabaseClient.from('roster').select('*').order('employee_id',{ascending:true});
+    if(error)throw error;
+    if(!data?.length)throw new Error('Production roster returned no rows; nothing was synced.');
+    return await neonRequest({action:'sync_roster',rows:data});
+  }
+  async function publishSchedule(payload){return await neonRequest({action:'publish_schedule',payload});}
+  function createNeonQuery(tableName){return new WorkSyncNeonQueryBuilder(tableName,neonRequest);}
+  function createBlockedQuery(tableName){return new WorkSyncBlockedSandboxQuery(tableName);}
+  const clientProxy=new Proxy(realSupabaseClient,{get(target,prop){
+    if(prop==='from')return tableName=>activeEnv==='sandbox'?(NEON_TABLES.has(tableName)?createNeonQuery(tableName):createBlockedQuery(tableName)):target.from(tableName);
+    if(prop==='rpc')return async(name,params)=>activeEnv==='sandbox'?{data:null,error:{message:`RPC ${name} is not available in Neon Sandbox. No Production write was sent.`,code:'WORKSYNC_SANDBOX_RPC_BLOCKED'}}:target.rpc(name,params);
+    return target[prop];
+  }});
   return {
-    getEnvironment,
-    setEnvironment,
-    updateEnvironmentUI,
-    testSupabase,
-    testNeon,
-    getClient: () => clientProxy,
-    getSandboxStore: () => sandboxStore,
-    getConfig: () => ({ supabaseUrl, supabaseKey, neonDbUrl, neonHttpEndpoint, sandboxMode }),
-    saveConfig: (cfg) => {
-      if (cfg.supabaseUrl) { supabaseUrl = cfg.supabaseUrl; localStorage.setItem('worksync.supabase_url', cfg.supabaseUrl); }
-      if (cfg.supabaseKey) { supabaseKey = cfg.supabaseKey; localStorage.setItem('worksync.supabase_key', cfg.supabaseKey); }
-      if (cfg.neonDbUrl !== undefined) { neonDbUrl = cfg.neonDbUrl; localStorage.setItem('worksync.neon_db_url', cfg.neonDbUrl); }
-      if (cfg.neonHttpEndpoint !== undefined) { neonHttpEndpoint = cfg.neonHttpEndpoint; localStorage.setItem('worksync.neon_http_endpoint', cfg.neonHttpEndpoint); }
-      if (cfg.sandboxMode) { sandboxMode = cfg.sandboxMode; localStorage.setItem('worksync.sandbox_mode', cfg.sandboxMode); }
-      realSupabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+    getEnvironment,setEnvironment,updateEnvironmentUI,testSupabase,testNeon,getClient:()=>clientProxy,
+    getSandboxStore:()=>sandboxStore,createNeonQuery,createBlockedQuery,neonRequest,syncRosterFromProduction,publishSchedule,
+    getConfig:()=>({supabaseUrl,supabaseKey,sandboxMode:'server'}),
+    getNeonHealth:()=>lastNeonHealth,
+    saveConfig:(cfg)=>{
+      if(cfg.supabaseUrl){supabaseUrl=cfg.supabaseUrl;localStorage.setItem('worksync.supabase_url',cfg.supabaseUrl);}
+      if(cfg.supabaseKey){supabaseKey=cfg.supabaseKey;localStorage.setItem('worksync.supabase_key',cfg.supabaseKey);}
+      localStorage.removeItem('worksync.neon_db_url');localStorage.removeItem('worksync.neon_http_endpoint');
+      realSupabaseClient=supabase.createClient(supabaseUrl,supabaseKey);
     }
   };
 })();
@@ -2068,12 +2051,32 @@ window.SUPABASE_URL = SUPABASE_URL;
 window.SUPABASE_KEY = SUPABASE_KEY;
 // Authentication and production data use the canonical Supabase client directly.
 // Do not route Supabase Auth through the legacy database proxy or saved environment overrides.
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true,
-    storage: window.localStorage
+const rawSb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage }
+});
+const NEON_SANDBOX_TABLES = new Set(['roster','schedule_versions','schedules','schedule_activities','schedule_change_log']);
+const SUPABASE_IDENTITY_READ_TABLES = new Set(['profiles','user_branches']);
+const sb = new Proxy(rawSb, {
+  get(target, prop) {
+    if (prop === 'from') return (tableName) => {
+      if (WorkSyncDB.getEnvironment() !== 'sandbox') return target.from(tableName);
+      if (NEON_SANDBOX_TABLES.has(tableName)) return WorkSyncDB.createNeonQuery(tableName);
+      if (SUPABASE_IDENTITY_READ_TABLES.has(tableName)) {
+        const readOnly = target.from(tableName);
+        return new Proxy(readOnly, { get(q, method) {
+          if (['insert','upsert','update','delete'].includes(String(method))) return () => WorkSyncDB.createBlockedQuery(tableName);
+          const value=q[method];
+          if (typeof value !== 'function') return value;
+          return (...args) => { const result=value.apply(q,args); return result && typeof result === 'object' ? new Proxy(result,{get(next,k){if(['insert','upsert','update','delete'].includes(String(k)))return()=>WorkSyncDB.createBlockedQuery(tableName);const v=next[k];return typeof v==='function'?v.bind(next):v;}}) : result; };
+        }});
+      }
+      return WorkSyncDB.createBlockedQuery(tableName);
+    };
+    if (prop === 'rpc') return async (name, params) => WorkSyncDB.getEnvironment() === 'sandbox'
+      ? { data:null, error:{message:`RPC ${name} is not available in Neon Sandbox. No Production write was sent.`,code:'WORKSYNC_SANDBOX_RPC_BLOCKED'} }
+      : target.rpc(name,params);
+    const value=target[prop];
+    return typeof value==='function'?value.bind(target):value;
   }
 });
 window.sb = sb;
@@ -2132,53 +2135,10 @@ window.WorkSyncEnvironment = (() => {
   }
 
   async function sandboxRequest(action, payload = {}) {
-    // Isolated Sandbox Store execution (guaranteed offline & local test ready)
-    const store = window.WorkSyncDB.getSandboxStore();
-    if (action === 'load') {
-      const date = payload.date;
-      const versions = store.getTable('schedule_versions').filter(v => v.status === 'published' && v.lob === 'CCAC' && v.week_start <= date && v.week_end >= date);
-      if (!versions.length) return { versions: [], schedules: [], roster: [], activities: [] };
-      const versionId = versions[0].id;
-      const schedules = store.getTable('schedules').filter(s => s.schedule_version_id === versionId && s.schedule_date === date);
-      const eids = new Set(schedules.map(s => String(s.employee_id)));
-      const roster = store.getTable('roster').filter(r => eids.has(String(r.employee_id)));
-      const schedIds = new Set(schedules.map(s => s.id));
-      const activities = store.getTable('schedule_activities').filter(a => schedIds.has(a.schedule_id));
-      return { versions, schedules, roster, activities };
-    }
-
-    if (action === 'apply') {
-      const date = payload.date;
-      const eids = (payload.employeeIds || []).map(String);
-      const acts = payload.activities || [];
-      const versions = store.getTable('schedule_versions').filter(v => v.status === 'published' && v.lob === 'CCAC' && v.week_start <= date && v.week_end >= date);
-      if (!versions.length) throw new Error('No published CCAC schedule version in sandbox for ' + date);
-      const versionId = versions[0].id;
-      const schedules = store.getTable('schedules').filter(s => s.schedule_version_id === versionId && s.schedule_date === date && eids.includes(String(s.employee_id)));
-      const schedMap = new Map();
-      schedules.forEach(s => schedMap.set(String(s.employee_id), s.id));
-
-      const schedIdList = [...schedMap.values()];
-      store.tables.schedule_activities = store.tables.schedule_activities.filter(a => !schedIdList.includes(a.schedule_id));
-
-      let nextId = Math.max(0, ...store.tables.schedule_activities.map(a => a.id || 0)) + 1;
-      for (const a of acts) {
-        const sid = schedMap.get(String(a.employee_id));
-        if (!sid) continue;
-        store.tables.schedule_activities.push({
-          id: nextId++,
-          schedule_id: sid,
-          activity_type: a.activity_type,
-          start_time: a.start_time,
-          end_time: a.end_time,
-          created_at: new Date().toISOString()
-        });
-      }
-      store.savePersisted();
-      return { success: true, activityCount: acts.length, schedulesTouched: schedules.length };
-    }
-
-    throw new Error('Unknown sandbox request action ' + action);
+    if (current() !== 'sandbox') throw new Error('Neon Sandbox request rejected because Production is currently selected.');
+    if (action === 'load') return await window.WorkSyncDB.neonRequest({ action:'dispersion_load', date:payload.date });
+    if (action === 'apply') return await window.WorkSyncDB.neonRequest({ action:'dispersion_apply', payload });
+    throw new Error('Unknown Neon Sandbox request action ' + action);
   }
 
   return { verify, ensureReady, requestSwitch, current, canSwitch, sandboxRequest };
@@ -6427,6 +6387,29 @@ $("publishBtn").onclick=async()=>{
     const weekStart=String(v.week_start||"").slice(0,10);
     const weekEnd=String(v.week_end||"").slice(0,10);
     v.week_start=weekStart; v.week_end=weekEnd;
+
+    if (WorkSyncDB.getEnvironment() === 'sandbox') {
+      publishProgress(`Publishing ${branchLabel(publishLob)} atomically to the Neon Sandbox…`);
+      const matchedRosterById=new Map((importData.roster||[]).map(r=>[cleanText(r.employee_id),r]));
+      const groupById=new Map((importData.roster||[]).map(r=>[cleanText(r.employee_id),cleanText(r.agent_group||r["Agent Group"]||"").toUpperCase()||null]));
+      const sandboxSchedules=importData.schedules.map(x=>{
+        const linked=matchedRosterById.get(cleanText(x.employee_id))||{};
+        return {employee_id:x.employee_id,schedule_date:String(x.schedule_date).slice(0,10),schedule_status:x.schedule_status,
+          shift_start:x.shift_start||null,shift_end:x.shift_end||null,
+          agent_group:cleanText(x.agent_group||groupById.get(cleanText(x.employee_id))||"").toUpperCase()||null,
+          channel_allocation:cleanText(linked.channel_allocation||"").toUpperCase()||null,
+          team_leader_snapshot:cleanText(linked.team_leader||"").trim()||null};
+      });
+      const sandboxActivities=importData.activities.map(x=>({employee_id:x.employee_id,schedule_date:String(x.schedule_date).slice(0,10),activity_type:x.activity_type,start_time:x.start_time,end_time:x.end_time}));
+      const sandboxResult=await WorkSyncDB.publishSchedule({lob:publishLob,version:{week_start:weekStart,week_end:weekEnd,source_file_name:v.source_file_name},schedules:sandboxSchedules,activities:sandboxActivities,uploadedBy:currentUser.id});
+      const successMsg=`Published ${branchLabel(publishLob)} to Neon Sandbox successfully for ${weekStart} to ${weekEnd}. Version ${sandboxResult.versionNumber}; ${sandboxResult.scheduleCount} daily schedules and ${sandboxResult.activityCount} activities committed atomically. Production Supabase was not changed.`;
+      setMessage(successMsg,"ok");
+      $("scheduleEngineFrame")?.contentWindow?.postMessage({type:"WORKSYNC_SCHEDULE_PUBLISH_RESULT",ok:true,message:successMsg},"*");
+      btn.textContent="Published";
+      loadScheduleManagement().catch(err=>console.error("Post-publish Sandbox schedule refresh failed",err));
+      return;
+    }
+
     async function lookupWeekVersions(){
       return sbWithTimeout(
         sb.from("schedule_versions")
@@ -8030,9 +8013,6 @@ async function loadSettingsView() {
     const cfg = window.WorkSyncDB.getConfig();
     if ($("cfgSupabaseUrl")) $("cfgSupabaseUrl").value = cfg.supabaseUrl;
     if ($("cfgSupabaseKey")) $("cfgSupabaseKey").value = cfg.supabaseKey;
-    if ($("cfgNeonDbUrl")) $("cfgNeonDbUrl").value = cfg.neonDbUrl;
-    if ($("cfgNeonHttpEndpoint")) $("cfgNeonHttpEndpoint").value = cfg.neonHttpEndpoint;
-    if ($("cfgSandboxMode")) $("cfgSandboxMode").value = cfg.sandboxMode;
 
     const sim = sessionStorage.getItem("worksync.simulatedBranch") || "admin";
     document.querySelectorAll(".role-btn").forEach(b => {
@@ -8044,8 +8024,8 @@ async function loadSettingsView() {
     // Update Diagnostics
     if ($("diagUser")) $("diagUser").textContent = currentUser?.email || "Dev Sandbox Account";
     if ($("diagBranch")) $("diagBranch").textContent = effectiveBranch().toUpperCase();
-    if ($("diagDatabase")) $("diagDatabase").textContent = WorkSyncDB.getEnvironment() === 'sandbox' ? 'Neon Sandbox (Safe)' : 'Supabase Production';
-    if ($("diagSandboxChanges")) $("diagSandboxChanges").textContent = WorkSyncDB.getSandboxStore().getMutationCount() + " customized tables";
+    if ($("diagDatabase")) $("diagDatabase").textContent = WorkSyncDB.getEnvironment() === 'sandbox' ? 'Neon Sandbox (Remote / isolated)' : 'Supabase Production';
+    if ($("diagSandboxChanges")) $("diagSandboxChanges").textContent = WorkSyncDB.getEnvironment() === 'sandbox' ? 'Neon remote adapter' : WorkSyncDB.getSandboxStore().getMutationCount() + " local fixture tables";
     if ($("diagStorage")) {
       const bytes = new Blob([Object.values(localStorage).join("")]).size;
       $("diagStorage").textContent = (bytes / 1024).toFixed(1) + " KB";
@@ -8078,18 +8058,24 @@ async function loadSettingsView() {
   }
 
   if (neonBadge) {
-    if (neonResult.ok) {
-      neonBadge.textContent = `Connected (${neonResult.latency}ms)`;
+    if (neonResult.ok && neonResult.schemaReady) {
+      neonBadge.textContent = `NEON ONLINE (${neonResult.latency}ms)`;
       neonBadge.style.background = '#22c55e';
       neonBadge.style.color = '#fff';
+    } else if (neonResult.ok) {
+      neonBadge.textContent = 'NEON CONNECTED · SCHEMA NEEDED';
+      neonBadge.style.background = '#d97706';
+      neonBadge.style.color = '#fff';
     } else {
-      neonBadge.textContent = 'Failed';
+      neonBadge.textContent = 'FAILED';
       neonBadge.style.background = '#ef4444';
       neonBadge.style.color = '#fff';
     }
   }
 
-  if (statusEl) statusEl.textContent = 'Diagnostics complete.';
+  if (statusEl) statusEl.textContent = neonResult.ok && !neonResult.schemaReady
+    ? `Neon reachable. Run schema migration; missing: ${(neonResult.missingTables||[]).join(', ')}.`
+    : 'Diagnostics complete.';
 }
 }
 
@@ -8142,28 +8128,41 @@ $("btnTestSupabase")?.addEventListener("click", async () => {
 
 // Test Neon
 $("btnTestNeon")?.addEventListener("click", async () => {
-  const st = $("neonTestStatus");
-  if (st) st.textContent = "Testing Neon Sandbox…";
+  const st = $("neonTestStatus"), syncBtn=$("btnSyncRosterNeon"), connBadge=$("neonConnBadge");
+  if (st) st.textContent = "Testing protected Vercel-to-Neon connection…";
+  if(syncBtn) syncBtn.disabled=true;
   const res = await WorkSyncDB.testNeon();
   if (res.ok) {
-    if (st) st.textContent = `Connected (${res.mode}, ${res.latency}ms) · ${res.count || 'Ready'}`;
-    toast(`Neon Sandbox OK: ${res.mode}`);
+    const schemaText=res.schemaReady ? `Schema ready · ${res.rosterCount ?? 0} roster rows` : `Database connected, schema incomplete. Run neon/worksync-sandbox-schema.sql. Missing: ${(res.missingTables||[]).join(', ')}`;
+    if (st) st.textContent = `Connected (${res.mode}, ${res.latency}ms) · ${schemaText}`;
+    if(syncBtn) syncBtn.disabled=!res.schemaReady;
+    if(connBadge){connBadge.textContent=res.schemaReady?'NEON ONLINE':'SCHEMA REQUIRED';connBadge.className=res.schemaReady?'access-pill linked':'access-pill unlinked';}
+    toast(res.schemaReady ? `Neon Sandbox connected. ${res.rosterCount ?? 0} roster rows currently stored.` : 'Neon is reachable. Run the supplied SQL schema before syncing the roster.');
   } else {
-    if (st) st.textContent = `Error: ${res.error}`;
+    if (st) st.textContent = `Connection failed: ${res.error}`;
+    if(connBadge){connBadge.textContent='CONNECTION FAILED';connBadge.className='access-pill unlinked';}
     toast(`Neon test failed: ${res.error}`);
   }
 });
 
-// Save DB Settings
+$("btnSyncRosterNeon")?.addEventListener("click", async () => {
+  const btn=$("btnSyncRosterNeon"),st=$("neonTestStatus");
+  if(!confirm('Copy the current Production master roster into the isolated Neon Sandbox? This copies roster reference data only. It does not modify Production.')) return;
+  if(btn){btn.disabled=true;btn.textContent='Syncing roster…';}
+  try {
+    const result=await WorkSyncDB.syncRosterFromProduction();
+    if(st) st.textContent=`Neon roster sync complete · ${result.synced} master roster rows copied.`;
+    toast(`Copied ${result.synced} roster rows to Neon Sandbox. Production was not modified.`);
+  } catch(error) {
+    if(st) st.textContent=`Roster sync failed: ${error.message||String(error)}`;
+    toast(`Roster sync failed: ${error.message||String(error)}`);
+  } finally { if(btn){btn.disabled=false;btn.textContent='Sync Production Master Roster to Neon';} }
+});
+
+// Supabase public settings remain browser-configurable; Neon credentials are Vercel-only.
 $("btnSaveDbConfig")?.addEventListener("click", () => {
-  WorkSyncDB.saveConfig({
-    supabaseUrl: $("cfgSupabaseUrl")?.value.trim(),
-    supabaseKey: $("cfgSupabaseKey")?.value.trim(),
-    neonDbUrl: $("cfgNeonDbUrl")?.value.trim(),
-    neonHttpEndpoint: $("cfgNeonHttpEndpoint")?.value.trim(),
-    sandboxMode: $("cfgSandboxMode")?.value
-  });
-  toast("Database configuration saved to local storage.");
+  WorkSyncDB.saveConfig({supabaseUrl: $("cfgSupabaseUrl")?.value.trim(),supabaseKey: $("cfgSupabaseKey")?.value.trim()});
+  toast("Supabase settings saved locally. Neon credentials remain server-side in Vercel.");
   loadSettingsView();
 });
 
@@ -8202,7 +8201,7 @@ $("openBreakDispersionHome")?.addEventListener("click", () => showView("breakDis
 // Diagnostics Actions
 $("btnResetSandboxData")?.addEventListener("click", () => {
   WorkSyncDB.getSandboxStore().resetToFixtures();
-  toast("Sandbox Store reset to fresh CCAC fixtures.");
+  toast("Local fixture cache reset. Neon Sandbox database records were not changed.");
   loadSettingsView();
 });
 $("btnClearAllCache")?.addEventListener("click", () => {
@@ -9221,7 +9220,7 @@ if(nav)nav.addEventListener('click',()=>{
       const db = document.getElementById("diagDatabase");
       const changes = document.getElementById("diagSandboxChanges");
       if (db) db.textContent = WorkSyncDB.getEnvironment() === "sandbox"
-        ? "Neon Sandbox / local adapter" : "Supabase Production";
+        ? "Neon Sandbox / Vercel API" : "Supabase Production";
       if (changes) {
         try { changes.textContent = WorkSyncDB.getSandboxStore().getMutationCount() + " customized tables"; }
         catch (_) { changes.textContent = "Unavailable"; }
@@ -9439,7 +9438,7 @@ if(nav)nav.addEventListener('click',()=>{
       const db = document.getElementById("diagDatabase");
       const changes = document.getElementById("diagSandboxChanges");
       if (db) db.textContent = WorkSyncDB.getEnvironment() === "sandbox"
-        ? "Neon Sandbox / local adapter" : "Supabase Production";
+        ? "Neon Sandbox / Vercel API" : "Supabase Production";
       if (changes) {
         try { changes.textContent = WorkSyncDB.getSandboxStore().getMutationCount() + " customized tables"; }
         catch (_) { changes.textContent = "Unavailable"; }
