@@ -16,6 +16,49 @@
 <link rel="stylesheet" href="css/om.css">
 <link rel="stylesheet" href="css/wfm.css">
 <link rel="stylesheet" href="css/admin.css">
+<style id="worksync-global-interaction-halo">
+/* Global WorkSync interaction halo — applies to native and dynamically rendered controls. */
+:where(
+  button,
+  a[href],
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea,
+  summary,
+  [role="button"],
+  [role="tab"],
+  [role="switch"],
+  [role="menuitem"],
+  [onclick],
+  [tabindex]:not([tabindex="-1"])
+):not(:disabled):not([aria-disabled="true"]):hover {
+  box-shadow: 0 0 0 3px rgba(33,184,122,.18), 0 0 15px rgba(33,184,122,.34) !important;
+}
+:where(
+  button,
+  a[href],
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea,
+  summary,
+  [role="button"],
+  [role="tab"],
+  [role="switch"],
+  [role="menuitem"],
+  [onclick],
+  [tabindex]:not([tabindex="-1"])
+):not(:disabled):not([aria-disabled="true"]):focus-visible {
+  outline: 2px solid #21b87a !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 3px rgba(33,184,122,.18), 0 0 15px rgba(33,184,122,.34) !important;
+}
+:where(input[type="checkbox"], input[type="radio"]):not(:disabled) {
+  accent-color: #21b87a;
+}
+:where(input[type="checkbox"], input[type="radio"]):not(:disabled):hover {
+  filter: drop-shadow(0 0 4px rgba(33,184,122,.7));
+}
+</style>
 </head>
 <body>
 
