@@ -16,13 +16,13 @@
 <link rel="stylesheet" href="css/om.css">
 <link rel="stylesheet" href="css/wfm.css">
 <link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="css/interactions.css">
 </head>
 <body>
 
 <div id="workSyncSplash" role="status" aria-live="polite" aria-label="Loading WorkSync">
   <div class="ws-splash-content">
-    <div class="ws-splash-mark" aria-hidden="true"><span class="ws-splash-w">W</span></div>
-    <div class="ws-splash-name"><img src="assets/worksync-wordmark.png" alt="WorkSync"></div>
+    <div class="ws-splash-mark" aria-hidden="true"><span class="ws-splash-w">W</span><img src="assets/worksync-wordmark.png" alt=""></div>
     <div class="ws-splash-kicker">Workforce Synchronization Platform</div>
     <div class="ws-splash-loader" aria-hidden="true"><span></span></div>
     <div id="workSyncSplashStatus">Preparing your workspace…</div>
@@ -69,14 +69,14 @@
 <div id="appView" class="app hidden">
   <header class="top">
     <div class="brand">
-      <div class="brand-copy">
-        <img class="worksync-header-logo" src="assets/worksync-wordmark.png" alt="WorkSync">
+      <img class="ccacLogo worksync-wordmark" src="assets/worksync-wordmark.png" alt="WorkSync wordmark" style="filter:none; object-fit:contain;">
+      <div>
         <small id="brandContext">CONCEPCION CARRIER · ALPHA 10</small>
       </div>
     </div>
     <div class="userbox">
       <div class="clockbox">
-        <img class="phflag" src="assets/phflag.png" alt="Philippines flag">
+        <img class="phflag" src="assets/pngtree-cute-philippines-flag-realistic-with-3d-shadow-effect-png-image_4559472.png" alt="Philippines flag">
         <span class="clocklabel">PHT</span>
         <span id="liveClock">--:--:--</span>
       </div>
@@ -103,6 +103,7 @@
     <button class="roster-access" id="rosterNav">♙ Roster</button>
     <button class="admin-only" id="requestsNav">✎ Requests</button>
     <button class="admin-only" id="accessNav">⌁ Access</button>    
+    <button class="archive-only" id="scheduleChangesNav">⇄ Schedule Changes</button>
     <button class="admin-only settings-only" id="settingsNav">⚙ Settings</button>
     <button class="admin-only settings-only" id="databaseSettingsNav" style="display:none!important">⚙ Database</button>
     <button class="agent-only" id="myScheduleNav">▣ My Schedule</button>
@@ -2494,6 +2495,9 @@ function selectedScheduleBranch(){
 
 
 function updateScheduleChangesNav(){
+  const el2=$("scheduleChangesNav");
+  if(el2) el2.style.display=["om","tl","admin"].includes(effectiveBranch())?"inline-block":"none";
+
   const formWrap=$("chgFormWrap");
   if(formWrap) formWrap.style.display=["wfm"].includes(effectiveBranch())?"":"none";
 }
@@ -2911,7 +2915,7 @@ chgSetSwapFields();
   document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
   const map={
     verintWorkspace:["verintWorkspaceView","verintWorkspaceNav"],
-    scheduleChanges:["scheduleChangesView","scheduleNav"],
+    scheduleChanges:["scheduleChangesView","scheduleChangesNav"],
     requestsHub:["requestsHubView","requestsNav"],
     home:["homeView","homeNav"],
     wfmCommandCenter:["wfmCommandCenterView","homeNav"],
@@ -3038,7 +3042,6 @@ $("homeNav").onclick=()=>{
 };
   
 $("scheduleNav").onclick=()=>{showView("schedule");};
-$("openScheduleChanges")?.addEventListener("click",()=>showView("scheduleChanges"));
 $("openUpload").onclick=()=>showView("schedule");
 $("openScheduleIngester")?.addEventListener("click",()=>showView("scheduleEngine"));
 $("openScheduleManager")?.addEventListener("click",()=>{showView("scheduleManage");initScheduleManager();});
@@ -4136,8 +4139,7 @@ async function loadOMHome(targetDateOverride){
   const canonicalTL = value => {
     const source=cleanText(value);
     if(!source || source==="-") return null;
-    const resolved=resolveMasterTL(source,leaders);
-    return resolved.matched===true ? (resolved.name||null) : null;
+    return resolveMasterTL(source,leaders).name||source;
   };
   const allMembers=(roster||[])
     .filter(m=>allowedBranches.includes(branchKeyFromLabel(m.lob)))
