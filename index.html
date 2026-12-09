@@ -6308,6 +6308,14 @@ function publishProgress(message){
   $("scheduleEngineFrame")?.contentWindow?.postMessage({type:"WORKSYNC_SCHEDULE_PUBLISH_PROGRESS",message},"*");
 }
 
+// Handle navigation requests from the same-origin Schedule Ingestion iframe.
+// The iframe posts this message when its "← Schedule Management" button is clicked.
+window.addEventListener("message",e=>{
+  const frame=$("scheduleEngineFrame");
+  if(!frame || e.source!==frame.contentWindow || e.origin!==window.location.origin) return;
+  if(e.data?.type==="WORKSYNC_BACK_TO_SCHEDULE_MANAGEMENT") showView("schedule");
+});
+
 window.addEventListener("message",async e=>{
   if(e.source!==$("scheduleEngineFrame")?.contentWindow || e.data?.type!=="WORKSYNC_SCHEDULE_INGEST_READY_TO_PUBLISH") return;
   const pkg=e.data.payload;
