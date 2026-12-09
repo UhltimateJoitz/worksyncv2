@@ -105,7 +105,6 @@
     <button class="roster-access" id="rosterNav">♙ Roster</button>
     <button class="admin-only" id="requestsNav">✎ Requests</button>
     <button class="admin-only" id="accessNav">⌁ Access</button>    
-    <button class="archive-only" id="scheduleChangesNav">⇄ Schedule Changes</button>
     <button class="admin-only settings-only" id="settingsNav">⚙ Settings</button>
     <button class="admin-only settings-only" id="databaseSettingsNav" style="display:none!important">⚙ Database</button>
     <button class="agent-only" id="myScheduleNav">▣ My Schedule</button>
@@ -2497,9 +2496,6 @@ function selectedScheduleBranch(){
 
 
 function updateScheduleChangesNav(){
-  const el2=$("scheduleChangesNav");
-  if(el2) el2.style.display=["om","tl","admin"].includes(effectiveBranch())?"inline-block":"none";
-
   const formWrap=$("chgFormWrap");
   if(formWrap) formWrap.style.display=["wfm"].includes(effectiveBranch())?"":"none";
 }
@@ -2917,7 +2913,7 @@ chgSetSwapFields();
   document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
   const map={
     verintWorkspace:["verintWorkspaceView","verintWorkspaceNav"],
-    scheduleChanges:["scheduleChangesView","scheduleChangesNav"],
+    scheduleChanges:["scheduleChangesView","scheduleNav"],
     requestsHub:["requestsHubView","requestsNav"],
     home:["homeView","homeNav"],
     wfmCommandCenter:["wfmCommandCenterView","homeNav"],
@@ -3044,6 +3040,7 @@ $("homeNav").onclick=()=>{
 };
   
 $("scheduleNav").onclick=()=>{showView("schedule");};
+$("openScheduleChanges")?.addEventListener("click",()=>showView("scheduleChanges"));
 $("openUpload").onclick=()=>showView("schedule");
 $("openScheduleIngester")?.addEventListener("click",()=>showView("scheduleEngine"));
 $("openScheduleManager")?.addEventListener("click",()=>{showView("scheduleManage");initScheduleManager();});
