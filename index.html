@@ -16,7 +16,6 @@
 <link rel="stylesheet" href="css/om.css">
 <link rel="stylesheet" href="css/wfm.css">
 <link rel="stylesheet" href="css/admin.css">
-<link rel="stylesheet" href="css/interactions.css">
 </head>
 <body>
 
@@ -206,7 +205,6 @@
     </div>
     <div class="pill">WFM · SCHEDULE VIEW</div>
   </div>
-  <div style="margin-bottom:12px"><button type="button" class="secondary" id="smBackToSchedule">← Schedule Management</button></div>
 
   <div class="sm-toolbar">
     <div class="field">
@@ -333,107 +331,168 @@
     </section>
 
     <section id="breakDispersionView" class="view">
-  <div class="heading">
-    <div><h1>Break dispersion</h1><p>Plan breaks so enough agents stay on the phone. Run the whole day once, then read the grid, the status quo, and the proposal.</p></div>
+  <div class="heading bd-heading">
+    <div>
+      <h1>Break Dispersion <span class="bd-smart-pill">✦ Smart Recommendations</span></h1>
+      <p>Plan breaks so enough agents stay available, maintain coverage, and avoid unnecessary clustering.</p>
+    </div>
     <div class="pill">SM · DISPERSION</div>
   </div>
   <div style="margin-bottom:12px"><button type="button" class="secondary" id="dispBackSm">← Schedule Management</button></div>
 
-  <div class="cov-toolbar" style="align-items:end">
+  <div class="cov-toolbar bd-toolbar" style="align-items:end">
     <div class="field"><label>Date (PHT)</label><input type="date" id="dispDate"></div>
-    <div class="field"><label>Day from</label><input type="time" id="dispFrom" value="06:00"></div>
-    <div class="field"><label>Day to</label><input type="time" id="dispTo" value="22:00"></div>
-    <div class="field"><label>Current time <span class="muted" style="font-weight:400">(from PC clock)</span></label><input type="time" id="dispNow" step="60"></div>
+    <div class="field"><label>Operating hours (HOOP) · From</label><input type="time" id="dispFrom" value="07:00"></div>
+    <div class="field"><label>Operating hours (HOOP) · To</label><input type="time" id="dispTo" value="20:00"></div>
+    <div class="field"><label>Current time <span class="muted" style="font-weight:400">(PC clock)</span></label><input type="time" id="dispNow" step="60"></div>
     <button type="button" class="secondary" id="dispNowPcBtn" title="Use this computer's clock">PC clock</button>
-    <button type="button" class="secondary" id="dispNowPhtBtn" title="Use the current time in Manila (PHT), which is the time zone the schedule is in">PHT now</button>
+    <button type="button" class="secondary" id="dispNowPhtBtn" title="Use the current time in Manila (PHT)">PHT now</button>
     <div id="dispNowNote" class="muted" style="font-size:12px;flex-basis:100%"></div>
-    <div class="field"><label>Minimum on phone (optional)</label><input type="number" id="dispMinAvail" min="1" max="19" value="" placeholder="none" style="width:110px"></div>
-    <div class="field"><label>Voice agents</label><input type="number" id="dispVoiceTotal" min="1" max="200" value="19" style="width:90px"></div>
-    <div class="field"><label>Pulled for training</label><input type="number" id="dispManualOff" min="0" max="19" value="0" style="width:110px" title="Agents pulled for training or other, for the whole day"></div>
-    <button type="button" class="publish" id="runWholeDayBtn">Run whole day</button>
+    <div class="field"><label>Minimum on phone (optional)</label><input type="number" id="dispMinAvail" min="1" max="200" value="" placeholder="e.g. 15" style="width:120px"></div>
+    <div class="field"><label>Voice agents</label><input type="number" id="dispVoiceTotal" min="1" max="200" value="" placeholder="Enter count" style="width:120px"></div>
+    <div class="field"><label>Pulled for training</label><input type="number" id="dispManualOff" min="0" max="200" value="0" style="width:120px" title="Agents pulled off-phone for the whole day"></div>
+    <button type="button" class="publish" id="runWholeDayBtn">▶ Run whole day</button>
     <button type="button" class="secondary" id="dispExportBtn" disabled>Export CSV</button>
   </div>
-  <div class="sm-note" style="margin-top:10px"><strong>Legend:</strong> Scan first. Nothing is filtered or capped: every overlap, every back-to-back, and every slot with 2 or more agents off at once is listed below the grid. Minimum on phone is optional: without it, the engine still proposes a lower-clash staggered plan, while coverage is unrated. If set, the minimum is used for coverage-risk labels. <em>Pulled for training</em> removes that many agents from the phone for the whole day. Nothing is changed by running this.</div>
+
+  <div class="sm-note bd-explainer" style="margin-top:10px">
+    <strong>How this works:</strong> Scan the published CCAC schedule, review the current break pattern, then inspect the suggested ladder. Running the analysis does not change the live schedule. Changes are written only after validation and your approval.
+  </div>
   <div id="dispMsg" style="margin-top:10px"></div>
 
-  <div style="margin-top:18px">
-    <h3 style="margin:0 0 6px;font-size:16px">1 · Day grid (status quo)</h3>
-    <div class="cov-stat-row" id="dispStats" style="display:none">
-      <div class="cov-stat"><b id="dispStatGreen">0</b><span>Green intervals · set target</span></div>
-      <div class="cov-stat"><b id="dispStatAmber">0</b><span>Amber intervals · set target</span></div>
-      <div class="cov-stat"><b id="dispStatRed">0</b><span>Red intervals · set target</span></div>
-      <div class="cov-stat"><b id="dispStatTrain">0</b><span>Training / pull-out events</span></div>
+  <section class="bd-summary-card" aria-live="polite">
+    <div class="bd-summary-lead">
+      <div class="bd-summary-check" id="bdSummaryIcon">✓</div>
+      <div class="bd-summary-copy">
+        <div class="bd-kicker">RESULT SUMMARY</div>
+        <h2 id="bdSummaryTitle">Ready to analyze the published schedule.</h2>
+        <p id="bdSummarySub">Choose the date and operating hours, then run the whole-day analysis.</p>
+      </div>
     </div>
-    <div id="dsMsg"></div>
-    <div id="dsSummary"></div>
-    <div class="cov-table-wrap" style="margin-top:8px">
-      <table class="cov-table">
-        <thead><tr><th>Time</th><th>CCAC</th></tr></thead>
-        <tbody id="dsGridBody"><tr><td colspan="2" class="muted">Set the day above, then press Run whole day.</td></tr></tbody>
-      </table>
+    <div class="bd-metrics">
+      <div class="bd-metric"><span class="bd-metric-label">Agents analyzed</span><strong id="bdMetricAgents">—</strong><small>Working voice agents</small></div>
+      <div class="bd-metric"><span class="bd-metric-label">Lowest on-phone</span><strong id="bdMetricLowest">—</strong><small id="bdMetricLowestAt">During HOOP</small></div>
+      <div class="bd-metric"><span class="bd-metric-label">Intervals to review</span><strong id="bdMetricFlagged">—</strong><small>Clustering or back-to-back</small></div>
+      <div class="bd-metric"><span class="bd-metric-label">Critical intervals</span><strong id="bdMetricCritical">—</strong><small>Severe clash criteria</small></div>
+      <div class="bd-metric"><span class="bd-metric-label">Proposed changes</span><strong id="bdMetricMoved">—</strong><small>Activities to redistribute</small></div>
+      <div class="bd-metric"><span class="bd-metric-label">Excluded agents</span><strong id="bdMetricExcluded">—</strong><small>Require manual review</small></div>
     </div>
-    <div class="muted" style="font-size:12px;margin-top:6px">Click any row to see who is off-phone in that slot.</div>
-    <div id="dsDrill"></div>
+    <div class="bd-target-note" id="bdTargetNote">Coverage target not set. Availability is informational until a minimum-on-phone target is entered.</div>
+  </section>
+
+  <div class="bd-main-grid">
+    <section class="bd-ladder-card">
+      <div class="bd-card-head">
+        <div>
+          <div class="bd-kicker">WORKFORCE DISTRIBUTION</div>
+          <h2>Agent Schedule <span id="bdLadderModeLabel">(Proposed · Ladderized)</span></h2>
+        </div>
+        <div class="bd-view-controls" role="group" aria-label="Schedule comparison view">
+          <button type="button" class="bd-toggle active" data-bd-mode="proposed">Proposed</button>
+          <button type="button" class="bd-toggle" data-bd-mode="original">Status quo</button>
+        </div>
+      </div>
+      <div class="bd-ladder-toolbar">
+        <div class="bd-legend">
+          <span><i class="bd-swatch calls"></i>On duty</span>
+          <span><i class="bd-swatch paid"></i>Paid break</span>
+          <span><i class="bd-swatch lunch"></i>Lunch</span>
+          <span><i class="bd-swatch unpaid"></i>Unpaid break</span>
+          <span><i class="bd-swatch other"></i>Other / training</span>
+          <span><i class="bd-swatch off"></i>Off</span>
+        </div>
+        <div class="bd-view-controls" role="group" aria-label="Interval size">
+          <button type="button" class="bd-toggle active" data-bd-step="15">15 min</button>
+          <button type="button" class="bd-toggle" data-bd-step="30">30 min</button>
+        </div>
+      </div>
+      <div class="bd-ladder-wrap" id="bdLadderWrap">
+        <table class="bd-ladder-table">
+          <thead id="bdLadderHead"><tr><th>Agent</th><th>Run whole day to view the schedule.</th></tr></thead>
+          <tbody id="bdLadderBody"><tr><td colspan="2" class="bd-empty-cell">The ladderized schedule will appear here after analysis.</td></tr></tbody>
+        </table>
+      </div>
+      <div class="bd-ladder-foot" id="bdLadderFoot">Each row represents one agent. Hover over a time block to see its activity and exact time.</div>
+    </section>
+
+    <aside class="bd-impact-card">
+      <div class="bd-kicker">RECOMMENDATION IMPACT</div>
+      <h2>Before vs. After</h2>
+      <div class="bd-impact-compare">
+        <div class="bd-impact-side"><span>Status quo</span><strong id="bdBeforeFlagged">—</strong><small>Flagged intervals</small></div>
+        <div class="bd-impact-arrow">→</div>
+        <div class="bd-impact-side proposed"><span>Proposed</span><strong id="bdAfterFlagged">—</strong><small>Flagged intervals</small></div>
+      </div>
+      <div class="bd-impact-stats">
+        <div><span>Lowest available before</span><strong id="bdBeforeLowest">—</strong></div>
+        <div><span>Lowest available proposed</span><strong id="bdAfterLowest">—</strong></div>
+        <div><span>Break / lunch changes</span><strong id="bdChangeCount">—</strong></div>
+      </div>
+      <div class="bd-recommendation-note">
+        <strong>Recommendation</strong>
+        <p id="bdRecommendationText">Run the whole-day analysis to generate a recommendation from the published schedule.</p>
+      </div>
+      <button type="button" class="secondary bd-review-button" id="bdReviewChanges" disabled>Review proposed changes</button>
+    </aside>
   </div>
 
-  <div style="margin-top:18px"><div id="dsPairs"></div></div>
+  <section class="bd-details-card">
+    <div class="bd-details-heading">
+      <div>
+        <div class="bd-kicker">DRILL-DOWN</div>
+        <h2>Detailed Results</h2>
+        <p>Open only the level of detail you need. Counts and explanations come from the selected schedule and engine output.</p>
+      </div>
+    </div>
+    <div class="bd-tabs" role="tablist" aria-label="Break dispersion detailed results">
+      <button type="button" class="bd-tab active" id="bdTabIntervals" data-bd-tab="intervals" role="tab" aria-selected="true">Interval Details <span id="bdIntervalCount">—</span></button>
+      <button type="button" class="bd-tab" id="bdTabChanges" data-bd-tab="changes" role="tab" aria-selected="false">Change List <span id="bdChangeTabCount">—</span></button>
+      <button type="button" class="bd-tab" id="bdTabExcluded" data-bd-tab="excluded" role="tab" aria-selected="false">Excluded Agents <span id="bdExcludedCount">—</span></button>
+    </div>
+    <div class="bd-tab-panel" id="bdPanelIntervals" role="tabpanel">
+      <div class="bd-panel-intro"><strong>Intervals that need attention</strong><span>Choose an interval to see who is off-phone and why it was flagged.</span></div>
+      <div class="bd-table-wrap"><table class="bd-detail-table"><thead><tr><th>Interval</th><th>Review</th><th>Scheduled</th><th>Off-phone</th><th>Available</th><th>What the engine found</th></tr></thead><tbody id="bdIntervalRows"><tr><td colspan="6" class="bd-empty-cell">Run the whole-day analysis to populate interval details.</td></tr></tbody></table></div>
+      <div id="bdIntervalDrill" class="bd-interval-drill" hidden></div>
+    </div>
+    <div class="bd-tab-panel" id="bdPanelChanges" role="tabpanel" hidden>
+      <div class="bd-panel-intro"><strong>Recommended activity changes</strong><span>Original time compared with the suggested time. No change is written yet.</span></div>
+      <div class="bd-table-wrap"><table class="bd-detail-table"><thead><tr><th>Agent</th><th>Activity</th><th>Original time</th><th>Proposed time</th><th>Movement</th></tr></thead><tbody id="bdChangeRows"><tr><td colspan="5" class="bd-empty-cell">Run the whole-day analysis to generate a change list.</td></tr></tbody></table></div>
+      <div class="bd-editor-launch"><div><strong>Need to refine a recommendation?</strong><p>Open the existing activity editor to adjust individual times, validate the full plan, and then apply it.</p></div><button type="button" class="secondary" id="bdOpenEditor" disabled>Open recommendation editor</button></div>
+      <div id="dispProposePanel" class="bd-existing-editor" style="display:none">
+        <h3>Review and edit proposed times</h3>
+        <p id="dispProposeSummary" style="margin:0 0 12px;font-size:12px;color:#53677c"></p>
+        <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:0 0 10px">
+          <div class="field" style="min-width:240px;max-width:360px;flex:1"><label for="dispAgentSearch">Find an agent to refine</label><input id="dispAgentSearch" type="search" placeholder="Search name or employee ID"></div>
+          <button type="button" class="secondary" id="dispShowAllAgents">Show all agents</button>
+          <span class="muted" style="font-size:12px">Activities that are locked or excluded remain unchanged.</span>
+        </div>
+        <div class="cov-table-wrap">
+          <table class="cov-table"><thead><tr><th>Employee ID</th><th>Name</th><th>Shift</th><th>Break 1</th><th>Lunch 1</th><th>Break 2</th><th>Lunch 2</th><th>BOP</th></tr></thead><tbody id="dispProposeBody"></tbody></table>
+        </div>
+        <div id="dispEditValidation" style="margin-top:10px"></div>
+        <div class="lr-actions" style="margin-top:10px;justify-content:flex-start;gap:8px;flex-wrap:wrap">
+          <button type="button" class="secondary" id="dispValidateEdits">Validate edited plan</button>
+          <button type="button" class="secondary" id="dispResetEdits">Reset to recommendation</button>
+          <button type="button" class="secondary" id="dispProposeExport">Export formatted Excel</button>
+          <button type="button" id="dispExportEdited" disabled>Export validated bulk plan</button>
+          <button type="button" class="publish" id="dispApplyBtn" disabled>Apply to Schedule</button>
+        </div>
+      </div>
+    </div>
+    <div class="bd-tab-panel" id="bdPanelExcluded" role="tabpanel" hidden>
+      <div class="bd-panel-intro"><strong>Agents not automatically adjusted</strong><span>The engine leaves incomplete or inconsistent records unchanged rather than guessing.</span></div>
+      <div class="bd-table-wrap"><table class="bd-detail-table"><thead><tr><th>Agent</th><th>Employee ID</th><th>Reason</th><th>What to check</th></tr></thead><tbody id="bdExcludedRows"><tr><td colspan="4" class="bd-empty-cell">Run the proposal to identify excluded agents.</td></tr></tbody></table></div>
+    </div>
+  </section>
 
-  <div style="margin-top:18px">
-    <h3 style="margin:0 0 8px;font-size:16px">2 · Status quo against proposed</h3>
-    <div id="cmpBox"><div class="muted" style="font-size:13px">Run the whole day to compare.</div></div>
-  </div>
-
-  <div id="dispProposePanel" style="display:none;margin-top:18px">
-    <h3 style="margin:0 0 8px;font-size:16px">Proposed break dispersion</h3>
-    <p id="dispProposeSummary" style="margin:0 0 12px;font-size:12px;color:#53677c"></p>
-    <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:0 0 10px">
-      <div class="field" style="min-width:240px;max-width:360px;flex:1"><label for="dispAgentSearch">Find an agent to refine</label><input id="dispAgentSearch" type="search" placeholder="Search name or employee ID"></div>
-      <button type="button" class="secondary" id="dispShowAllAgents">Show all agents</button>
-      <span class="muted" style="font-size:12px">Edit a single agent or the full table; recommendations remain the starting point.</span>
-    </div>
-    <div class="cov-table-wrap">
-      <table class="cov-table">
-        <thead><tr>
-          <th>Employee ID</th><th>Name</th><th>Shift</th><th>Break 1</th><th>Lunch 1</th><th>Break 2</th><th>Lunch 2</th><th>BOP</th>
-        </tr></thead>
-        <tbody id="dispProposeBody"></tbody>
-      </table>
-    </div>
-    <div id="dispEditValidation" style="margin-top:10px"></div>
-    <div class="lr-actions" style="margin-top:10px;justify-content:flex-start;gap:8px;flex-wrap:wrap">
-      <button type="button" class="secondary" id="dispValidateEdits">Validate edited plan</button>
-      <button type="button" class="secondary" id="dispResetEdits">Reset to recommendation</button>
-      <button type="button" class="secondary" id="dispProposeExport">Export formatted Excel</button>
-      <button type="button" id="dispExportEdited" disabled>Export validated bulk plan</button>
-      <button type="button" class="publish" id="dispApplyBtn" disabled>Apply to Schedule</button>
-      <span style="font-size:11px;color:#667a91">Edits stay in this preview. Use "Apply to Schedule" to write the validated plan to the live database.</span>
-    </div>
-  </div>
-
-  <details style="margin-top:18px;background:#fff;border:1px solid #e3ebf3;border-radius:12px;padding:12px 14px">
-    <summary style="cursor:pointer;font-weight:700;color:#1f3550">Full detail, row by row <span style="font-weight:400;color:#53677c">· click to open</span></summary>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 8px;font-size:12px;color:#53677c">
-      <span>Time order. Red and amber rows need attention.</span>
-      <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="dispShowAll" onchange="document.getElementById('dispTableWrap').classList.toggle('show-all',this.checked)"> Show all columns</label>
-    </div>
-    <div class="cov-table-wrap" id="dispTableWrap">
-      <table class="cov-table">
-        <thead><tr>
-          <th>Health</th><th>Time</th><th>Scheduled</th><th>Off-phone</th><th class="col-extra">Training</th><th>Available</th><th class="col-extra">Allocatable (×2)</th><th class="col-extra">SL outlook</th><th>Who is off</th>
-        </tr></thead>
-        <tbody id="dispBody"><tr><td colspan="9" class="muted">Run the whole day to fill this in.</td></tr></tbody>
-      </table>
-    </div>
-  </details>
-
-  <!-- Hidden controls kept so the existing logic still finds them -->
-  <div id="legacyDispControls" style="display:none">
-    <button type="button" id="dispRunBtn">Analyze day</button>
-    <button type="button" id="dispProposeBtn">Propose dispersion</button>
-    <input type="time" id="dsFrom" value="06:00"><input type="time" id="dsTo" value="22:00"><input type="time" id="dsInterval" value="13:00">
-    <input type="number" id="dsBorrow" value="0"><input type="checkbox" id="dsOnlyProblems">
-    <button type="button" id="dsRunBtn">Scan whole day</button>
-    <button type="button" id="dsDrillBtn">Drill down interval</button>
+  <!-- Legacy analysis targets remain in the DOM for the existing scanner, exports and interval drill-down. -->
+  <div class="bd-legacy-analysis" aria-hidden="true">
+    <div class="cov-stat-row" id="dispStats" style="display:none"><div class="cov-stat"><b id="dispStatGreen">0</b><span>Green</span></div><div class="cov-stat"><b id="dispStatAmber">0</b><span>Amber</span></div><div class="cov-stat"><b id="dispStatRed">0</b><span>Red</span></div><div class="cov-stat"><b id="dispStatTrain">0</b><span>Training</span></div></div>
+    <div id="dsMsg"></div><div id="dsSummary"></div>
+    <table class="cov-table"><thead><tr><th>Time</th><th>CCAC</th></tr></thead><tbody id="dsGridBody"><tr><td colspan="2">No scan yet.</td></tr></tbody></table>
+    <div id="dsDrill"></div><div id="dsPairs"></div><div id="cmpBox"></div>
+    <table class="cov-table"><tbody id="dispBody"></tbody></table>
+    <div id="legacyDispControls"><button type="button" id="dispRunBtn">Analyze day</button><button type="button" id="dispProposeBtn">Propose dispersion</button><input type="time" id="dsFrom" value="07:00"><input type="time" id="dsTo" value="20:00"><input type="time" id="dsInterval" value="13:00"><input type="number" id="dsBorrow" value="0"><input type="checkbox" id="dsOnlyProblems"><button type="button" id="dsRunBtn">Scan whole day</button><button type="button" id="dsDrillBtn">Drill down interval</button></div>
   </div>
 </section>
     
@@ -620,7 +679,6 @@
         <h1 style="margin:0">Schedule Changes</h1>
         <p class="muted" style="margin:4px 0 0">Approved edits and swaps, with who made them and the approval reference. The log is read-only for everyone.</p>
       </div>
-      <div style="margin-bottom:12px"><button type="button" class="secondary" id="chgBackToSchedule">← Schedule Management</button></div>
       <div id="chgFormWrap">
         <div class="sm-note"><strong>Make a change (WFM).</strong> Enter the approval reference from the email, then preview before applying. The change updates the current published schedule and is logged.</div>
         <div class="chg-top">
@@ -3041,8 +3099,6 @@ $("homeNav").onclick=()=>{
 };
   
 $("scheduleNav").onclick=()=>{showView("schedule");};
-$("smBackToSchedule")?.addEventListener("click",()=>showView("schedule"));
-$("chgBackToSchedule")?.addEventListener("click",()=>showView("schedule"));
 $("openScheduleChanges")?.addEventListener("click",()=>showView("scheduleChanges"));
 $("openUpload").onclick=()=>showView("schedule");
 $("openScheduleIngester")?.addEventListener("click",()=>showView("scheduleEngine"));
@@ -6250,9 +6306,7 @@ function publishProgress(message){
 }
 
 window.addEventListener("message",async e=>{
-  if(e.source!==$("scheduleEngineFrame")?.contentWindow) return;
-  if(e.data?.type==="WORKSYNC_BACK_TO_SCHEDULE_MANAGEMENT"){ showView("schedule"); return; }
-  if(e.data?.type!=="WORKSYNC_SCHEDULE_INGEST_READY_TO_PUBLISH") return;
+  if(e.source!==$("scheduleEngineFrame")?.contentWindow || e.data?.type!=="WORKSYNC_SCHEDULE_INGEST_READY_TO_PUBLISH") return;
   const pkg=e.data.payload;
   try{
     if(!pkg?.version?.week_start||!pkg?.version?.week_end||!Array.isArray(pkg.roster)||!Array.isArray(pkg.schedules)||!Array.isArray(pkg.activities)) throw new Error("The ingestion engine returned an incomplete publication package.");
@@ -7018,10 +7072,11 @@ async function runBreakDispersion(){
   const msg=$("dispMsg"), body=$("dispBody"), btn=$("dispRunBtn"), exp=$("dispExportBtn");
   const date=($("dispDate")?.value||"").slice(0,10);
   const minAvail=dsMinOrNull();
-  const voiceTotal=Math.max(1,Number($("dispVoiceTotal")?.value||19));
+  const voiceRaw=String($("dispVoiceTotal")?.value||"").trim();
+  const voiceTotal=voiceRaw===""?null:Math.max(1,Number(voiceRaw));
   const manualOff=Math.max(0,Math.min(50,Number($("dispManualOff")?.value||0)));
-  const win0=dispParseHHMM($("dispFrom")?.value)||0;
-  const win1=dispParseHHMM($("dispTo")?.value)||24*60;
+  const win0=dispParseHHMM($("dispFrom")?.value)??420;
+  const win1=dispParseHHMM($("dispTo")?.value)??1200;
   if(!date){ if(msg) msg.innerHTML='<div class="banner err">Pick a date.</div>'; return; }
   if(win1<=win0){ if(msg) msg.innerHTML='<div class="banner err">Window end must be after start.</div>'; return; }
   if(btn){ btn.disabled=true; btn.textContent="Analyzing…"; }
@@ -7137,7 +7192,7 @@ async function runBreakDispersion(){
       const offN=schedOff+manual;
       const available=Math.max(0, scheduled-offN);
       const trainingShow=trainingN+manual;
-      const need=minAvail==null?0:Math.min(minAvail, scheduled, voiceTotal);
+      const need=minAvail==null?0:Math.min(minAvail, scheduled, voiceTotal==null?scheduled:voiceTotal);
       const maxOff=Math.max(0, scheduled-need);
       const allocatable=Math.floor(maxOff/2)*2;
       const health=minAvail==null?DS_NEUTRAL:dispHealth(available, minAvail);
@@ -7267,7 +7322,7 @@ function dispEngineAgentsFromScan(scanAgents){
 }
 function dispProposalRowsFromEngine(agents){
   return agents.map(a=>({employee_id:a.employee_id,name:a.name,shiftStart:a.shiftStart,shiftEnd:a.shiftEnd,
-    break1:a.activities.break1||null,lunch1:a.activities.lunch1||null,break2:a.activities.break2||null,lunch2:a.activities.lunch2||null,bop:a.bop||null}));
+    break1:a.activities.break1||null,lunch1:a.activities.lunch1||null,break2:a.activities.break2||null,lunch2:a.activities.lunch2||null,bop:a.bop||null,fixed:(a.fixed||[]).map(x=>({...x})),rawProblems:(a.rawProblems||[]).slice()}));
 }
 /* DISP_REDISPERSE_END */
 async function proposeBreakDispersion(){
@@ -7289,9 +7344,9 @@ async function proposeBreakDispersion(){
     dispersionProposal=dispProposalRowsFromEngine(out.agents);
     dispersionProposalOriginal=JSON.parse(JSON.stringify(dispersionProposal));
     window.dispEngineResult={nowMin,pulled,minAvail,summary:out.summary,reverted:out.reverted,before:out.before,after:out.after,flagged:out.flagged,
-      changes:out.changes.map(c=>({employee_id:c.employee_id,activity:c.activity,from:c.from.start,to:c.to.start}))};
+      changes:out.changes.map(c=>({employee_id:c.employee_id,name:c.name,activity:c.activity,from:{start:c.from.start,end:c.from.end},to:{start:c.to.start,end:c.to.end},movedMin:c.movedMin}))};
     const panel=$("dispProposePanel"), sum=$("dispProposeSummary");
-    if(panel) panel.style.display="";
+    if(panel) panel.style.display="none";
     const at=covFmtMin(nowMin), sm=out.summary;
     const cov=(m)=>`lowest available ${m.lowestAvailable==null?"--":m.lowestAvailable}${minAvail!=null?`, ${m.bucketsBelowMinAvail} slot(s) below the minimum of ${minAvail}`:""}`;
     if(sum) sum.textContent=`Re-dispersed from ${at} for ${sm.agentsConsidered} agent(s) on ${date} (v${res.version?.version_number??"?"}). ${sm.activitiesMoved} activit${sm.activitiesMoved===1?"y":"ies"} moved across ${sm.agentsMoved} agent(s). Before: ${cov(out.before)}. After: ${cov(out.after)}.${pulled?` Counting ${pulled} agent(s) pulled for training.`:""}`;
@@ -7309,6 +7364,7 @@ async function proposeBreakDispersion(){
       else msg.innerHTML=`<div class="banner ok"><strong>Re-dispersion ready.</strong> Breaks and lunches starting before ${at} were left as scheduled; ${sm.activitiesMoved} later one(s) were moved (outlined in blue below). BOP, training and each agent's terminal break were not touched. Nothing is written until you validate and apply.${flaggedTxt}</div>`;
     }
     renderStatusCompare();
+    if(typeof window.renderBreakDispersionDashboard==="function") window.renderBreakDispersionDashboard();
     toast("Re-dispersion ready.");
   }catch(err){
     console.error(err);
@@ -7872,8 +7928,8 @@ function renderStatusCompare(){
 async function runWholeDay(){
   if (!WorkSyncModules.isEnabled('break-dispersion')) { toast('Break Dispersion is disabled in this development session.'); return; }
   const btn=$("runWholeDayBtn");
-  if($("dsFrom")) $("dsFrom").value=$("dispFrom")?.value||"06:00";
-  if($("dsTo")) $("dsTo").value=$("dispTo")?.value||"22:00";
+  if($("dsFrom")) $("dsFrom").value=$("dispFrom")?.value||"07:00";
+  if($("dsTo")) $("dsTo").value=$("dispTo")?.value||"20:00";
   if($("dsBorrow")) $("dsBorrow").value=$("dispManualOff")?.value||0;
   if(btn){ btn.disabled=true; btn.textContent="Running…"; }
   try{
@@ -7881,6 +7937,7 @@ async function runWholeDay(){
     try{ await runBreakDispersion(); }catch(e){ console.error(e); }
     try{ await proposeBreakDispersion(); }catch(e){ console.error(e); }
     renderStatusCompare();
+    if(typeof window.renderBreakDispersionDashboard==="function") window.renderBreakDispersionDashboard();
     const ex=$("dispExportBtn"); if(ex) ex.disabled=false;
   }finally{
     if(btn){ btn.disabled=false; btn.textContent="Run whole day"; }
@@ -8357,7 +8414,7 @@ async function runDaySweep(opts){
   }else{
     const from=dispParseHHMM($("dsFrom")?.value);
     const to=dispParseHHMM($("dsTo")?.value);
-    f0=from==null?360:from; f1=to==null?1320:to;
+    f0=from==null?420:from; f1=to==null?1200:to;
   }
   if(!date){ msg.innerHTML='<div class="banner err">Pick a date above.</div>'; return; }
   if(f1<=f0){ msg.innerHTML='<div class="banner err">Day end must be after day start.</div>'; return; }
@@ -9480,6 +9537,355 @@ if(nav)nav.addEventListener('click',()=>{
   settingsApplyPermissions();
 })();
  
+</script>
+
+<style>
+/* WorkSync Break Dispersion refresh — deliberately scoped to this module only. */
+#breakDispersionView .bd-heading h1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#breakDispersionView .bd-smart-pill{display:inline-flex;align-items:center;padding:5px 10px;border-radius:999px;background:#e8f4ff;color:#1764b5;border:1px solid #c8dff8;font-size:11px;font-weight:800;letter-spacing:.02em}
+#breakDispersionView .bd-toolbar{display:flex;gap:10px;flex-wrap:wrap;padding:14px;background:#fff;border:1px solid #dfe7f0;border-radius:14px;box-shadow:0 5px 18px rgba(17,45,78,.04)}
+#breakDispersionView .bd-toolbar .field{margin:0;min-width:125px;flex:1}
+#breakDispersionView .bd-toolbar .field input{width:100%;min-height:40px}
+#breakDispersionView .bd-explainer{background:#f8fbff;border-color:#dbe8f5}
+#breakDispersionView .bd-summary-card,#breakDispersionView .bd-ladder-card,#breakDispersionView .bd-impact-card,#breakDispersionView .bd-details-card{background:#fff;border:1px solid #dce5ef;border-radius:16px;box-shadow:0 6px 20px rgba(18,45,78,.045)}
+#breakDispersionView .bd-summary-card{margin-top:14px;padding:16px 18px}
+#breakDispersionView .bd-summary-lead{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+#breakDispersionView .bd-summary-check{width:38px;height:38px;flex:0 0 38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#e7f7ef;color:#118457;font-size:22px;font-weight:900}
+#breakDispersionView .bd-summary-check.warn{background:#fff4df;color:#a76806}
+#breakDispersionView .bd-summary-check.neutral{background:#edf4fb;color:#346b9e}
+#breakDispersionView .bd-kicker{font-size:9px;letter-spacing:1.4px;font-weight:900;color:#64809c;text-transform:uppercase}
+#breakDispersionView .bd-summary-copy h2,#breakDispersionView .bd-card-head h2,#breakDispersionView .bd-impact-card h2,#breakDispersionView .bd-details-heading h2{font-size:18px;margin:2px 0 3px;color:#14243b}
+#breakDispersionView .bd-summary-copy p{font-size:12px;color:#61748b;margin:0;line-height:1.5}
+#breakDispersionView .bd-metrics{display:grid;grid-template-columns:repeat(6,minmax(100px,1fr));gap:9px}
+#breakDispersionView .bd-metric{border:1px solid #e1e8f0;border-radius:11px;padding:10px 12px;min-width:0;background:#fbfcfe}
+#breakDispersionView .bd-metric-label{display:block;color:#687d94;font-size:10px;font-weight:800;line-height:1.35;min-height:25px}
+#breakDispersionView .bd-metric strong{display:block;color:#13243b;font-size:23px;line-height:1.15;font-variant-numeric:tabular-nums}
+#breakDispersionView .bd-metric small{display:block;color:#74869a;font-size:9px;margin-top:3px;line-height:1.35}
+#breakDispersionView .bd-target-note{margin-top:10px;padding:8px 10px;border-radius:9px;background:#f5f8fc;color:#586e85;font-size:11px;line-height:1.4}
+#breakDispersionView .bd-target-note.is-warning{background:#fff7e9;border:1px solid #f1dfb9;color:#805a1e}
+#breakDispersionView .bd-main-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;margin-top:12px;align-items:stretch}
+#breakDispersionView .bd-ladder-card,#breakDispersionView .bd-impact-card{padding:14px;min-width:0}
+#breakDispersionView .bd-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+#breakDispersionView .bd-card-head h2{margin:2px 0 0;font-size:16px}
+#breakDispersionView #bdLadderModeLabel{font-size:12px;font-weight:600;color:#667c93}
+#breakDispersionView .bd-view-controls{display:inline-flex;gap:3px;padding:3px;border:1px solid #dbe5ef;border-radius:999px;background:#f7f9fc}
+#breakDispersionView .bd-toggle{border:0;border-radius:999px;background:transparent;padding:6px 11px;color:#536a82;font-size:10px;font-weight:800;cursor:pointer}
+#breakDispersionView .bd-toggle.active{background:#102543;color:#fff;box-shadow:0 2px 6px rgba(10,27,50,.15)}
+#breakDispersionView .bd-ladder-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0 8px}
+#breakDispersionView .bd-legend{display:flex;gap:12px;flex-wrap:wrap;color:#5e7187;font-size:9px;font-weight:700}
+#breakDispersionView .bd-legend span{display:inline-flex;align-items:center;gap:5px}
+#breakDispersionView .bd-swatch{display:inline-block;width:10px;height:10px;border-radius:3px}
+#breakDispersionView .bd-swatch.calls{background:#438fe5}.bd-swatch.paid{background:#f0d24c}.bd-swatch.lunch{background:#efa36e}.bd-swatch.unpaid{background:#c650b0}.bd-swatch.other{background:#8c5ce6}.bd-swatch.off{background:#cbd3dc}
+#breakDispersionView .bd-ladder-wrap{overflow:auto;max-height:440px;border:1px solid #e0e7ef;border-radius:10px;background:#fff}
+#breakDispersionView .bd-ladder-table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:9px}
+#breakDispersionView .bd-ladder-table th{position:sticky;top:0;z-index:2;background:#f2f6fa;color:#475d75;font-size:9px;font-weight:900;white-space:nowrap;padding:7px 4px;border-bottom:1px solid #dce5ee;text-align:center}
+#breakDispersionView .bd-ladder-table th:first-child{left:0;z-index:4;text-align:left;min-width:154px;width:154px;padding-left:9px}
+#breakDispersionView .bd-ladder-table td{padding:3px 2px;border-bottom:1px solid #edf1f5;text-align:center}
+#breakDispersionView .bd-ladder-table td:first-child{position:sticky;left:0;z-index:1;background:#fff;text-align:left;min-width:154px;width:154px;padding:5px 8px;border-right:1px solid #e5ebf2}
+#breakDispersionView .bd-agent-name{font-weight:800;color:#1d2e44;display:block;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
+#breakDispersionView .bd-agent-id{font-size:8px;color:#7b8da0;display:block}
+#breakDispersionView .bd-time-head{min-width:36px;width:36px}
+#breakDispersionView .bd-slot{width:34px;min-width:34px;height:23px;border-radius:3px;border:1px solid rgba(255,255,255,.5);display:block;cursor:help}
+#breakDispersionView .bd-slot.calls{background:#4d95e9}
+#breakDispersionView .bd-slot.paid{background:#f0d24c}
+#breakDispersionView .bd-slot.lunch{background:#efa36e}
+#breakDispersionView .bd-slot.unpaid{background:#c650b0}
+#breakDispersionView .bd-slot.other{background:#8c5ce6}
+#breakDispersionView .bd-slot.off{background:#d5dbe2}
+#breakDispersionView .bd-slot.mixed{background:repeating-linear-gradient(135deg,#4d95e9 0 7px,#f0d24c 7px 14px,#efa36e 14px 21px)}
+#breakDispersionView .bd-slot:hover{outline:2px solid #173a66;outline-offset:-2px}
+#breakDispersionView .bd-empty-cell{padding:22px!important;text-align:center!important;color:#71849a!important;background:#fafcff}
+#breakDispersionView .bd-ladder-foot{margin-top:7px;color:#71849a;font-size:10px}
+#breakDispersionView .bd-impact-card h2{margin:3px 0 12px}
+#breakDispersionView .bd-impact-compare{display:grid;grid-template-columns:1fr 22px 1fr;gap:6px;align-items:center}
+#breakDispersionView .bd-impact-side{padding:11px 10px;border:1px solid #e2e8ef;border-radius:11px;background:#fbfcfe;min-width:0}
+#breakDispersionView .bd-impact-side.proposed{background:#effaf4;border-color:#ccebd9}
+#breakDispersionView .bd-impact-side span{display:block;font-size:10px;font-weight:900;color:#40566e}
+#breakDispersionView .bd-impact-side strong{display:block;font-size:28px;line-height:1.2;color:#b54f21;margin:4px 0}
+#breakDispersionView .bd-impact-side.proposed strong{color:#128054}
+#breakDispersionView .bd-impact-side small{font-size:9px;color:#71849a}
+#breakDispersionView .bd-impact-arrow{text-align:center;color:#70839a;font-size:22px}
+#breakDispersionView .bd-impact-stats{border-top:1px solid #e8edf3;margin-top:12px;padding-top:8px}
+#breakDispersionView .bd-impact-stats div{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:10px;color:#6c7e91}
+#breakDispersionView .bd-impact-stats strong{color:#20344c;font-size:11px;text-align:right}
+#breakDispersionView .bd-recommendation-note{margin-top:10px;padding:11px;border-radius:10px;background:#eef8f2;border:1px solid #d5eddf}
+#breakDispersionView .bd-recommendation-note strong{font-size:11px;color:#176b4c}
+#breakDispersionView .bd-recommendation-note p{margin:4px 0 0;font-size:11px;line-height:1.45;color:#425d52}
+#breakDispersionView .bd-review-button{width:100%;margin-top:10px}
+#breakDispersionView .bd-details-card{margin-top:12px;padding:14px}
+#breakDispersionView .bd-details-heading{margin-bottom:10px}
+#breakDispersionView .bd-details-heading h2{margin:2px 0;font-size:16px}
+#breakDispersionView .bd-details-heading p{margin:0;color:#71849a;font-size:11px}
+#breakDispersionView .bd-tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid #e4eaf1;padding-bottom:9px;margin-bottom:10px}
+#breakDispersionView .bd-tab{display:inline-flex;align-items:center;gap:6px;border:1px solid #dbe5ef;background:#fff;color:#445b73;border-radius:999px;padding:7px 12px;font-size:10px;font-weight:800;cursor:pointer}
+#breakDispersionView .bd-tab span{display:inline-flex;align-items:center;justify-content:center;min-width:18px;padding:1px 5px;border-radius:999px;background:#eef3f8;color:#5e748b;font-size:9px}
+#breakDispersionView .bd-tab.active{background:#102543;color:#fff;border-color:#102543}
+#breakDispersionView .bd-tab.active span{background:rgba(255,255,255,.16);color:#fff}
+#breakDispersionView .bd-panel-intro{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap;margin:2px 0 9px}
+#breakDispersionView .bd-panel-intro strong{font-size:12px;color:#263b53}
+#breakDispersionView .bd-panel-intro span{font-size:10px;color:#73859a}
+#breakDispersionView .bd-table-wrap{overflow:auto;border:1px solid #e0e7ef;border-radius:10px}
+#breakDispersionView .bd-detail-table{width:100%;border-collapse:collapse;font-size:10px;min-width:680px}
+#breakDispersionView .bd-detail-table th{background:#f2f6fa;text-align:left;padding:9px 10px;color:#566d84;font-size:9px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+#breakDispersionView .bd-detail-table td{padding:8px 10px;border-top:1px solid #edf1f5;color:#30465d;vertical-align:top}
+#breakDispersionView .bd-detail-table tbody tr:hover td{background:#f9fbfe}
+#breakDispersionView .bd-status{display:inline-flex;align-items:center;padding:3px 7px;border-radius:999px;font-size:9px;font-weight:900;white-space:nowrap}
+#breakDispersionView .bd-status.amber{background:#fff3dc;color:#986016}
+#breakDispersionView .bd-status.red{background:#ffebeb;color:#a83232}
+#breakDispersionView .bd-status.green{background:#e8f7ef;color:#13784f}
+#breakDispersionView .bd-row-detail{margin-top:5px;color:#71849a;font-size:9px;line-height:1.4}
+#breakDispersionView .bd-drill-btn{border:0;background:transparent;color:#1768b1;font-weight:800;font-size:10px;cursor:pointer;padding:0;text-decoration:underline}
+#breakDispersionView .bd-interval-drill{margin-top:10px;padding:11px;border:1px solid #dce7f1;border-radius:10px;background:#f8fbfe}
+#breakDispersionView .bd-interval-drill strong{font-size:11px}
+#breakDispersionView .bd-interval-drill p{margin:5px 0 0;font-size:10px;line-height:1.5;color:#5e7187}
+#breakDispersionView .bd-editor-launch{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:11px;border:1px solid #dfe8f1;border-radius:10px;background:#f9fbfd}
+#breakDispersionView .bd-editor-launch strong{font-size:11px;color:#263d56}
+#breakDispersionView .bd-editor-launch p{font-size:10px;color:#708297;margin:3px 0 0}
+#breakDispersionView .bd-existing-editor{margin-top:10px;padding:12px;border:1px solid #dfe7ef;border-radius:10px;background:#fff}
+#breakDispersionView .bd-existing-editor h3{margin:0 0 5px;font-size:13px;color:#21354d}
+#breakDispersionView .bd-existing-editor input[type=time]{min-width:86px}
+#breakDispersionView .bd-reason{display:block;color:#71849a;font-size:9px;line-height:1.45;margin-top:2px}
+#breakDispersionView .bd-empty-state{padding:22px;text-align:center;color:#71849a;background:#fafcff;border:1px dashed #dbe5ef;border-radius:10px;font-size:11px}
+#breakDispersionView .bd-legacy-analysis{display:none!important}
+@media(max-width:1150px){#breakDispersionView .bd-main-grid{grid-template-columns:1fr}#breakDispersionView .bd-impact-card{display:grid;grid-template-columns:1fr 1fr;gap:10px}#breakDispersionView .bd-impact-card h2,#breakDispersionView .bd-impact-card .bd-kicker{grid-column:1/-1}#breakDispersionView .bd-impact-stats{margin:0;padding:0;border:0}}
+@media(max-width:850px){#breakDispersionView .bd-metrics{grid-template-columns:repeat(3,minmax(90px,1fr))}#breakDispersionView .bd-impact-card{display:block}}
+@media(max-width:580px){#breakDispersionView .bd-metrics{grid-template-columns:repeat(2,minmax(90px,1fr))}#breakDispersionView .bd-toolbar .field{min-width:calc(50% - 8px)}#breakDispersionView .bd-tab{padding:7px 9px}}
+</style>
+<script>
+/* WorkSync Break Dispersion explainability layer. Additive UI only; the existing scan, optimizer and apply routines remain authoritative. */
+(function(){
+  const bd = {mode:"proposed", step:15, tab:"intervals", proposedBuckets:[]};
+  const $bd = id => document.getElementById(id);
+  const safe = value => (typeof escapeHtml === "function" ? escapeHtml(String(value ?? "")) : String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])));
+  const fmt = m => typeof covFmtMin === "function" ? covFmtMin(m) : "—";
+  const activityLabel = key => ({break1:"Break 1",lunch1:"Lunch 1",break2:"Break 2",lunch2:"Lunch 2",bop:"BOP"}[key] || key || "Activity");
+  function kindFor(label){
+    const t=String(label||"").toLowerCase();
+    if(/unpaid/.test(t)) return "unpaid";
+    if(/lunch/.test(t)) return "lunch";
+    if(/break/.test(t)) return "paid";
+    if(/bop|train|meeting|coach|offline|pull/.test(t)) return "other";
+    return "other";
+  }
+  function planAgentsFromProposal(){
+    return ((typeof dispersionProposal!=="undefined"&&dispersionProposal)||[]).map(a=>{
+      const segs=[];
+      ["break1","lunch1","break2","lunch2","bop"].forEach(k=>{const p=a[k];if(p&&Number.isFinite(p.start)&&Number.isFinite(p.end))segs.push({start:p.start,end:p.end,label:activityLabel(k),kind:typeof dsKind==="function"?dsKind(activityLabel(k)):"break"});});
+      (a.fixed||[]).forEach(f=>{if(Number.isFinite(f.start)&&Number.isFinite(f.end))segs.push({start:f.start,end:f.end,label:f.label||"Other / training",kind:typeof dsKind==="function"?dsKind(f.label||"Other"):"other"});});
+      return {employee_id:a.employee_id,name:a.name,shiftStart:a.shiftStart,shiftEnd:a.shiftEnd,segs};
+    });
+  }
+  function originalAgents(){
+    const scanData=(typeof dsScan!=="undefined"?dsScan:null);
+    const r=(scanData?.results||[]).find(x=>x.lob==="CCAC")||scanData?.results?.[0];
+    return r?.agents||[];
+  }
+  function calculateProposalBuckets(agents){
+    if(typeof dsScan==="undefined"||!dsScan||typeof dsBuildBuckets!=="function")return [];
+    const s=dsScan;
+    const buckets=dsBuildBuckets(agents,s.from,s.to,s.minAvail,s.borrow,s.clashAt);
+    const consecutive=typeof dsConsecutive==="function"?dsConsecutive(agents,s.from,s.to):[];
+    if(typeof dsAssignClashLevels==="function")dsAssignClashLevels(buckets,consecutive);
+    return buckets;
+  }
+  function getCurrentResult(){
+    const currentScan=(typeof dsScan!=="undefined"?dsScan:null);
+    const r=(currentScan?.results||[]).find(x=>x.lob==="CCAC")||currentScan?.results?.[0]||null;
+    const e=window.dispEngineResult||null;
+    return {scan:r,engine:e,original:originalAgents(),proposal:planAgentsFromProposal()};
+  }
+  function actualChangeRows(){
+    const raw=originalAgents();
+    const originals=new Map(raw.map(a=>{
+      const byKey={};
+      (a.segs||[]).forEach(seg=>{const key=typeof dispScanKind==="function"?dispScanKind(seg.label):null;if(key&&key!=="bop"&&!byKey[key])byKey[key]={start:seg.start,end:seg.end};});
+      return [String(a.employee_id),byKey];
+    }));
+    const rows=[];
+    ((typeof dispersionProposal!=="undefined"&&dispersionProposal)||[]).forEach(a=>{
+      const source=originals.get(String(a.employee_id))||{};
+      ["break1","lunch1","break2","lunch2"].forEach(key=>{
+        const from=source[key],to=a[key];
+        if(from&&to&&Number.isFinite(to.start)&&Number.isFinite(to.end)&&(from.start!==to.start||from.end!==to.end)){
+          rows.push({employee_id:a.employee_id,name:a.name,activity:key,from:{start:from.start,end:from.end},to:{start:to.start,end:to.end},movedMin:to.start-from.start});
+        }
+      });
+    });
+    return rows;
+  }
+  function updateSummary(data){
+    const {scan,engine}=data;
+    if(!scan){return;}
+    const buckets=scan.buckets||[];
+    const flagged=buckets.filter(b=>b.clashLevel!=="green");
+    const critical=buckets.filter(b=>b.clashLevel==="red");
+    const lowest=scan.summary?.lowest;
+    const moved=actualChangeRows().length;
+    const excluded=engine?.flagged?.length??0;
+    const agents=scan.agents||[];
+    const set=(id,v)=>{const el=$bd(id);if(el)el.textContent=String(v);};
+    set("bdMetricAgents",agents.length||0);
+    set("bdMetricLowest",lowest?lowest.available:"—");
+    set("bdMetricLowestAt",lowest?`At ${fmt(lowest.t0)}`:"No staffed intervals");
+    set("bdMetricFlagged",flagged.length);
+    set("bdMetricCritical",critical.length);
+    set("bdMetricMoved",moved);
+    set("bdMetricExcluded",excluded);
+    set("bdIntervalCount",flagged.length);
+    set("bdChangeTabCount",moved);
+    set("bdExcludedCount",excluded);
+    const title=$bd("bdSummaryTitle"),sub=$bd("bdSummarySub"),icon=$bd("bdSummaryIcon"),note=$bd("bdTargetNote");
+    if(title){
+      title.textContent=engine?.reverted?"No safer alternative was found.":moved?`${moved} activity change${moved===1?"":"s"} recommended.`:"The existing breaks are already as distributed as the rules allow.";
+    }
+    if(sub){
+      const agentMove=engine?.summary?.agentsMoved??0;
+      sub.textContent=engine?.reverted?"The optimizer tested alternatives but rejected them because they did not improve the measured schedule. The original schedule remains unchanged.":moved?`${moved} break or lunch activit${moved===1?"y":"ies"} across ${agentMove} agent${agentMove===1?"":"s"} can be moved. Locked activities and incomplete records remain untouched.`:"No eligible later breaks needed to move. Review flagged intervals and excluded records before applying anything.";
+    }
+    if(icon){icon.className="bd-summary-check"+(engine?.reverted||excluded?" warn":"");icon.textContent=engine?.reverted||excluded?"!":"✓";}
+    if(note){
+      if(dsScan.minAvail==null){note.className="bd-target-note is-warning";note.textContent="Minimum on-phone target is not set. Availability counts and break-clash flags are shown, but the dashboard will not label coverage as safe or at risk without your staffing threshold.";}
+      else{note.className="bd-target-note";note.textContent=`Coverage is assessed against your minimum-on-phone target of ${dsScan.minAvail}. These are schedule-based estimates, not live attendance.`;}
+    }
+  }
+  function buildCompare(data){
+    const {scan,proposal}=data;
+    if(!scan)return;
+    bd.proposedBuckets=calculateProposalBuckets(proposal);
+    const before=(scan.buckets||[]).filter(b=>b.clashLevel!=="green").length;
+    const after=bd.proposedBuckets.filter(b=>b.clashLevel!=="green").length;
+    const minBefore=scan.summary?.lowest?.available;
+    const minAfter=bd.proposedBuckets.length?Math.min(...bd.proposedBuckets.map(b=>b.available)):null;
+    const set=(id,v)=>{const el=$bd(id);if(el)el.textContent=String(v??"—");};
+    set("bdBeforeFlagged",before);set("bdAfterFlagged",after);
+    set("bdBeforeLowest",minBefore==null?"—":minBefore);set("bdAfterLowest",minAfter==null?"—":minAfter);
+    set("bdChangeCount",actualChangeRows().length);
+    const rec=$bd("bdRecommendationText");
+    if(rec){
+      const moved=window.dispEngineResult?.summary?.activitiesMoved??0;
+      const excluded=window.dispEngineResult?.flagged?.length??0;
+      if(window.dispEngineResult?.reverted)rec.textContent="The proposed arrangement was rejected by the engine's safety checks. Keep the original schedule and review the constraints or source records.";
+      else if(moved)rec.textContent=`The engine proposes ${moved} activity adjustment${moved===1?"":"s"} to reduce clustering in the remaining operating window. ${excluded?`${excluded} agent record${excluded===1?"":"s"} were left unchanged for manual review.`:"All eligible records were considered."}`;
+      else rec.textContent="No further eligible adjustment was identified. Review the flagged intervals and confirm that the current distribution is acceptable.";
+    }
+  }
+  function segmentType(seg){return kindFor(seg?.label||seg?.kind||"");}
+  function makeCell(agent,t0,t1){
+    if(agent.shiftStart==null||agent.shiftEnd==null||t1<=agent.shiftStart||t0>=agent.shiftEnd)return {kind:"off",label:"Off shift"};
+    const hits=(agent.segs||[]).filter(s=>s.end>t0&&s.start<t1);
+    if(!hits.length)return {kind:"calls",label:"On duty"};
+    const kinds=[...new Set(hits.map(segmentType))];
+    const details=hits.map(s=>`${s.label||"Activity"} ${fmt(s.start)}–${fmt(s.end)}`).join("; ");
+    return {kind:kinds.length>1?"mixed":kinds[0],label:details||"Off-phone activity"};
+  }
+  function renderLadder(data){
+    const head=$bd("bdLadderHead"),body=$bd("bdLadderBody"),label=$bd("bdLadderModeLabel"),foot=$bd("bdLadderFoot");
+    if(!head||!body)return;
+    const isProposed=bd.mode==="proposed";
+    const agents=isProposed?data.proposal:data.original;
+    const source=(typeof dsScan!=="undefined"?dsScan:null);
+    if(!source||!agents?.length){head.innerHTML="<tr><th>Agent</th><th>Run whole day to load the ladderized schedule.</th></tr>";body.innerHTML='<tr><td colspan="2" class="bd-empty-cell">No schedule loaded yet.</td></tr>';if(label)label.textContent=isProposed?"(Proposed · Ladderized)":"(Original schedule)";return;}
+    const from=source.from,to=source.to,step=bd.step;
+    const ticks=[];for(let t=from;t<to;t+=step)ticks.push({start:t,end:Math.min(t+step,to)});
+    head.innerHTML=`<tr><th>Agent (${agents.length})</th>${ticks.map(x=>`<th class="bd-time-head">${safe(fmt(x.start))}</th>`).join("")}</tr>`;
+    body.innerHTML=agents.map(a=>`<tr><td><span class="bd-agent-name" title="${safe(a.name)}">${safe(a.name||a.employee_id)}</span><span class="bd-agent-id">${safe(a.employee_id)}</span></td>${ticks.map(x=>{const c=makeCell(a,x.start,x.end);return `<td><span class="bd-slot ${c.kind}" title="${safe(a.name)} · ${safe(fmt(x.start))}–${safe(fmt(x.end))} · ${safe(c.label)}" aria-label="${safe(c.label)}"></span></td>`;}).join("")}</tr>`).join("");
+    if(label)label.textContent=isProposed?"(Proposed · Ladderized)":"(Status quo)";
+    if(foot)foot.textContent=`${agents.length} agents · ${fmt(from)}–${fmt(to)} · ${step}-minute view. The proposed view includes fixed training / other blocks that the engine is not allowed to move.`;
+  }
+  function explainClash(b){
+    const reasons=[];
+    const n=b.breaks?.length||0;
+    if(n>=4)reasons.push(`${n} break / lunch / BOP activities overlap in this interval`);
+    else if(n>=2)reasons.push(`${n} agents are on break, lunch or BOP at the same time`);
+    if(b.clashLevel==="red"&&n<4)reasons.push("a same-agent activity overlap was detected");
+    if((b.breaks||[]).length===1)reasons.push("one scheduled break-type activity is present");
+    if(!reasons.length)reasons.push("a back-to-back activity pattern needs review");
+    return reasons.join("; ");
+  }
+  function renderIntervalTab(data){
+    const body=$bd("bdIntervalRows");if(!body)return;
+    const scan=data.scan;if(!scan){body.innerHTML='<tr><td colspan="6" class="bd-empty-cell">Run the whole-day analysis to populate interval details.</td></tr>';return;}
+    const rows=(scan.buckets||[]).filter(b=>b.clashLevel!=="green");
+    if(!rows.length){body.innerHTML='<tr><td colspan="6" class="bd-empty-cell">No clustering or back-to-back intervals were flagged in this operating window.</td></tr>';return;}
+    const proposedByTime=new Map((bd.proposedBuckets||[]).map(b=>[b.t0,b]));
+    body.innerHTML=rows.map((b,i)=>{
+      const pb=proposedByTime.get(b.t0);
+      const afterText=pb?`${pb.breaks.length} off-phone · ${pb.available} available after proposal`:"Proposal not available";
+      const who=[...(b.breaks||[]),...(b.training||[]),...(b.other||[])].map(x=>`${x.name||x.employee_id} (${x.label||x.kind})`);
+      const status=b.clashLevel==="red"?"red":"amber";
+      return `<tr><td><strong>${safe(fmt(b.t0))}–${safe(fmt(b.t1))}</strong></td><td><span class="bd-status ${status}">${status==="red"?"Critical":"Review"}</span></td><td>${b.scheduled}</td><td>${b.off}</td><td><strong>${b.available}</strong></td><td>${safe(explainClash(b))}<span class="bd-reason">Proposed: ${safe(afterText)}</span><button type="button" class="bd-drill-btn" data-bd-interval="${b.t0}">Who is affected?</button></td></tr>`;
+    }).join("");
+    body.querySelectorAll("[data-bd-interval]").forEach(btn=>btn.addEventListener("click",()=>{
+      const t=Number(btn.dataset.bdInterval),b=rows.find(x=>x.t0===t);const panel=$bd("bdIntervalDrill");if(!panel||!b)return;
+      const list=[...(b.breaks||[]),...(b.training||[]),...(b.other||[])];
+      panel.hidden=false;panel.innerHTML=`<strong>${safe(fmt(b.t0))}–${safe(fmt(b.t1))} · ${list.length} off-phone activity record(s)</strong><p>${list.length?list.map(x=>`${safe(x.name||x.employee_id)} · ${safe(x.label||x.kind)} (${safe(fmt(x.start))}–${safe(fmt(x.end))})`).join("<br>") : "No named off-phone activity found for this interval."}</p>`;
+    }));
+  }
+  function friendlyProblem(code){
+    const s=String(code||"");
+    const parts=s.split("_");
+    if(s.startsWith("MISSING_"))return `Missing ${activityLabel(parts.slice(1).join("").toLowerCase())} entry`;
+    if(s.startsWith("NONSTANDARD_DURATION_"))return `${activityLabel(parts.slice(2).join("").toLowerCase())} duration is not standard`;
+    if(s.startsWith("ORDER_OR_OVERLAP_"))return `${activityLabel(parts.slice(2).join("").toLowerCase())} is out of sequence or overlaps another activity`;
+    if(s.startsWith("OUTSIDE_SHIFT_"))return `${activityLabel(parts.slice(2).join("").toLowerCase())} falls outside the shift`;
+    const map={NO_BREAKS_ON_WORKING_DAY:"No break / lunch entries on a working day",BREAKS_ON_OFF_DAY:"Break entries exist on an OFF day",OVERNIGHT_OR_INVALID_SHIFT:"Shift is overnight or has invalid boundaries",NO_SHIFT:"No usable shift time",UNPARSEABLE_SHIFT:"Shift time could not be read",UNPARSEABLE_BREAK1:"Break 1 time could not be read",UNPARSEABLE_LUNCH1:"Lunch 1 time could not be read",UNPARSEABLE_BREAK2:"Break 2 time could not be read",UNPARSEABLE_LUNCH2:"Lunch 2 time could not be read"};
+    return map[s]||s.toLowerCase().replace(/_/g," ").replace(/^./,c=>c.toUpperCase());
+  }
+  function renderChangeTab(data){
+    const body=$bd("bdChangeRows");if(!body)return;
+    const changes=actualChangeRows();
+    if(!changes.length){body.innerHTML='<tr><td colspan="5" class="bd-empty-cell">No activity changes were recommended. The original schedule remains the reference.</td></tr>';}
+    else body.innerHTML=changes.map(c=>{
+      const dur=(c.from?.end??0)-(c.from?.start??0),oldStart=c.from?.start,newStart=c.to?.start,delta=Number(c.movedMin??(newStart-oldStart));
+      return `<tr><td><strong>${safe(c.name||c.employee_id)}</strong><span class="bd-reason">${safe(c.employee_id)}</span></td><td>${safe(activityLabel(c.activity))}</td><td>${safe(fmt(oldStart))}–${safe(fmt(c.from?.end??(oldStart+dur)))}</td><td><strong>${safe(fmt(newStart))}–${safe(fmt(c.to?.end??(newStart+dur)))}</strong></td><td>${delta>0?"+":""}${delta} min</td></tr>`;
+    }).join("");
+  }
+  function renderExcludedTab(data){
+    const body=$bd("bdExcludedRows");if(!body)return;
+    const flagged=data.engine?.flagged||[];
+    if(!flagged.length){body.innerHTML='<tr><td colspan="4" class="bd-empty-cell">No agents were excluded from the recommendation.</td></tr>';return;}
+    body.innerHTML=flagged.map(f=>{
+      const human=(f.problems||[]).map(friendlyProblem);
+      const next=human.some(x=>/missing/i.test(x))?"Complete the missing activity in the source schedule.":human.some(x=>/duration/i.test(x))?"Correct the activity duration to the standard interval.":human.some(x=>/sequence|overlap/i.test(x))?"Review the order and timing of the agent's activities.":"Verify the shift and activity entries against the scheduler file.";
+      return `<tr><td><strong>${safe(f.name||f.employee_id)}</strong></td><td>${safe(f.employee_id)}</td><td>${human.map(safe).join("<br>")}</td><td>${safe(next)}</td></tr>`;
+    }).join("");
+  }
+  function renderBreakDispersionDashboard(){
+    const data=getCurrentResult();if(!data.scan)return;
+    updateSummary(data);buildCompare(data);renderLadder(data);renderIntervalTab(data);renderChangeTab(data);renderExcludedTab(data);
+    const editorBtn=$bd("bdOpenEditor"),reviewBtn=$bd("bdReviewChanges");
+    if(editorBtn)editorBtn.disabled=!data.engine;
+    if(reviewBtn)reviewBtn.disabled=!data.engine;
+    const tabCount=$bd("bdChangeTabCount");if(tabCount)tabCount.textContent=String(data.engine?.summary?.activitiesMoved??0);
+  }
+  function selectTab(tab){
+    bd.tab=tab;
+    ["intervals","changes","excluded"].forEach(k=>{
+      const btn=$bd(k==="intervals"?"bdTabIntervals":k==="changes"?"bdTabChanges":"bdTabExcluded");
+      const panel=$bd(k==="intervals"?"bdPanelIntervals":k==="changes"?"bdPanelChanges":"bdPanelExcluded");
+      const active=k===tab;
+      if(btn){btn.classList.toggle("active",active);btn.setAttribute("aria-selected",active?"true":"false");}
+      if(panel)panel.hidden=!active;
+    });
+  }
+  document.addEventListener("click",e=>{
+    const tab=e.target.closest?.("[data-bd-tab]");if(tab){selectTab(tab.dataset.bdTab);return;}
+    const mode=e.target.closest?.("[data-bd-mode]");if(mode){bd.mode=mode.dataset.bdMode;document.querySelectorAll("#breakDispersionView [data-bd-mode]").forEach(x=>x.classList.toggle("active",x===mode));renderBreakDispersionDashboard();return;}
+    const step=e.target.closest?.("[data-bd-step]");if(step){bd.step=Number(step.dataset.bdStep)||15;document.querySelectorAll("#breakDispersionView [data-bd-step]").forEach(x=>x.classList.toggle("active",x===step));renderBreakDispersionDashboard();return;}
+    if(e.target.closest?.("#bdReviewChanges")){selectTab("changes");$bd("bdPanelChanges")?.scrollIntoView({behavior:"smooth",block:"nearest"});return;}
+    if(e.target.closest?.("#bdOpenEditor")){
+      const panel=$bd("dispProposePanel");if(panel)panel.style.display="";
+      panel?.scrollIntoView({behavior:"smooth",block:"start"});
+      return;
+    }
+  });
+  // Keep the existing editor / validator authoritative, then refresh the new explainable views.
+  if($bd("dispValidateEdits"))$bd("dispValidateEdits").onclick=()=>{const valid=validateDispersionEdits();if(valid)renderBreakDispersionDashboard();return valid;};
+  if($bd("dispResetEdits"))$bd("dispResetEdits").onclick=()=>{dispersionProposal=JSON.parse(JSON.stringify(dispersionProposalOriginal));renderDispersionProposalEditor();renderBreakDispersionDashboard();toast("Editor reset to the generated recommendation.");};
+  // Export a stable handle for the existing Run Whole Day pipeline.
+  window.renderBreakDispersionDashboard=renderBreakDispersionDashboard;
+  window.selectBreakDispersionTab=selectTab;
+})();
 </script>
 </body>
 </html>
