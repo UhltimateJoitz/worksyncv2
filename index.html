@@ -1627,6 +1627,25 @@
   </main>
 </section>
 
+<script>
+/* Alpha 10 DOM repair: keep every routed workspace inside the authenticated app shell.
+   Some settings-panel closing markup prematurely ends #appView/main in the browser DOM.
+   Re-parent existing nodes without replacing content, IDs, handlers, or data. */
+(function mountWorkSyncViewsInsideAppShell() {
+  const appRoot = document.getElementById('appView');
+  const mainHost = appRoot?.querySelector('main.wrap');
+  const settingsRoot = document.getElementById('settingsView');
+  if (!appRoot || !mainHost) return;
+
+  document.querySelectorAll('.settings-panel[data-settings-panel-view]').forEach(panel => {
+    if (settingsRoot && !settingsRoot.contains(panel)) settingsRoot.appendChild(panel);
+  });
+
+  document.querySelectorAll('.view').forEach(view => {
+    if (!appRoot.contains(view)) mainHost.appendChild(view);
+  });
+})();
+</script>
 <script>  
     window.WorkSyncSandboxFixtures = (() => {
   const pad = n => String(n).padStart(2, '0');
