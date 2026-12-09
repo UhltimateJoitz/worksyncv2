@@ -249,11 +249,14 @@ async function publishSchedule(sql, payload, user) {
 
   const text = `
     WITH new_version AS (
-      INSERT INTO public.schedule_versions (lob, week_start, week_end, version_number, source_file_name, status, uploaded_by)
+      INSERT INTO public.schedule_versions (
+        lob, week_start, week_end, version_number, source_file_name,
+        status, uploaded_by, published_at, published_by
+      )
       VALUES (
         $1, $2::date, $3::date,
         COALESCE((SELECT MAX(version_number) + 1 FROM public.schedule_versions WHERE week_start = $2::date AND week_end = $3::date), 1),
-        $4, 'draft', $5
+        $4, 'published', $5, NOW(), $5
       )
       RETURNING id, version_number
     ), new_schedules AS (
@@ -276,15 +279,10 @@ async function publishSchedule(sql, payload, user) {
         AND old.week_start <= $3::date AND old.week_end >= $2::date
         AND old.id NOT IN (SELECT id FROM new_version)
       RETURNING old.id
-    ), published_version AS (
-      UPDATE public.schedule_versions v
-      SET status = 'published', published_at = NOW(), published_by = $5
-      WHERE v.id IN (SELECT id FROM new_version)
-      RETURNING v.id, v.version_number
     )
     SELECT
-      (SELECT id FROM published_version LIMIT 1) AS version_id,
-      (SELECT version_number FROM published_version LIMIT 1) AS version_number,
+      (SELECT id FROM new_version LIMIT 1) AS version_id,
+      (SELECT version_number FROM new_version LIMIT 1) AS version_number,
       (SELECT COUNT(*) FROM new_schedules)::int AS schedule_count,
       (SELECT COUNT(*) FROM new_activities)::int AS activity_count,
       (SELECT COUNT(*) FROM archived_versions)::int AS archived_count
@@ -292,7 +290,7 @@ async function publishSchedule(sql, payload, user) {
   const result = await sql.query(text, [lob, weekStart, weekEnd, version.source_file_name || 'WorkSync schedule import', user.id, JSON.stringify(schedulePayload), JSON.stringify(activityPayload)]);
   const row = result?.[0] || {};
   if (!row.version_id || Number(row.schedule_count) !== schedules.length || Number(row.activity_count) !== activities.length) {
-    throw new Error(`Atomic Neon publication did not complete the expected records (schedules ${row.schedule_count || 0}/${schedules.length}, activities ${row.activity_count || 0}/${activities.length}).`);
+    throw new Error(`Atomic Neon publication did not return a complete commit acknowledgement (version ${row.version_id || 'missing'}, schedules ${row.schedule_count ?? 0}/${schedules.length}, activities ${row.activity_count ?? 0}/${activities.length}).`);
   }
   return { success: true, versionId: row.version_id, versionNumber: Number(row.version_number), scheduleCount: Number(row.schedule_count), activityCount: Number(row.activity_count), archivedCount: Number(row.archived_count) };
 }
