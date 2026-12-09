@@ -1,0 +1,162 @@
+/* =====================================================================
+   WORKSYNC GLOBAL INTERACTION / HALO SYSTEM
+   Consistent soft Impact Green + cyan halo across every app surface.
+   Visual-only layer: does not alter click handlers, routing, or state.
+   ===================================================================== */
+:root {
+  --ws-halo-green: #A6E936;
+  --ws-halo-green-soft: rgba(166, 233, 54, .18);
+  --ws-halo-green-mid: rgba(166, 233, 54, .30);
+  --ws-halo-cyan: rgba(56, 184, 216, .18);
+  --ws-halo-ring: 0 0 0 2px var(--ws-halo-green-soft),
+                  0 0 18px rgba(166, 233, 54, .20),
+                  0 0 30px var(--ws-halo-cyan),
+                  0 9px 24px rgba(6, 19, 38, .10);
+  --ws-halo-focus: 0 0 0 3px rgba(166, 233, 54, .22),
+                   0 0 20px rgba(166, 233, 54, .22),
+                   0 0 30px rgba(56, 184, 216, .14);
+}
+
+/* Shared motion and tap behavior for controls throughout the sign-in and app UI. */
+:is(#workSyncSplash, #loginView, #appView) :is(
+  button:not(:disabled), a[href], [role="button"], [onclick],
+  [data-action], [data-settings-open], .sm-status-cell,
+  .wfm-upcoming-item, .om-staffing-kpi, .schedule-day-card,
+  .sm-mini-day, .lr-notif-item
+) {
+  -webkit-tap-highlight-color: transparent;
+  transition-property: color, background-color, border-color, box-shadow, filter, transform;
+  transition-duration: .22s;
+  transition-timing-function: ease;
+}
+
+/* Pointer hover: a consistent halo rather than unrelated hover treatments per module. */
+@media (hover: hover) and (pointer: fine) {
+  :is(#workSyncSplash, #loginView, #appView) :is(
+    button:not(:disabled), a[href], [role="button"], [onclick],
+    [data-action], [data-settings-open], .sm-status-cell,
+    .wfm-upcoming-item, .om-staffing-kpi, .schedule-day-card,
+    .sm-mini-day, .lr-notif-item
+  ):not([aria-disabled="true"]):hover {
+    border-color: rgba(166, 233, 54, .62) !important;
+    box-shadow: var(--ws-halo-ring) !important;
+  }
+
+  /* Module cards, launchers and compact interactive tiles. */
+  :is(#workSyncSplash, #loginView, #appView) :is(
+    .settings-menu-card, .sm-hub-card, .brief-card, .access-door,
+    .om-drill, .om-small-action, .wfm-view-schedule,
+    .live-schedule-card-btn, .wfm-branch-btn, .wfm-agent-filter,
+    .role-btn, .seg-btn
+  ):hover {
+    border-color: rgba(166, 233, 54, .66) !important;
+    box-shadow: var(--ws-halo-ring) !important;
+  }
+
+  /* Halo the icon itself when hovering its control, menu item or tile. */
+  :is(#workSyncSplash, #loginView, #appView) :is(
+    button, a[href], [role="button"], [onclick], [data-action],
+    [data-settings-open], .sm-hub-card, .settings-menu-card,
+    .brief-card, .access-door, .om-staffing-kpi,
+    .wfm-upcoming-item, .live-schedule-card-btn
+  ):hover :is(
+    .icon, .settings-menu-icon, .sm-hub-icon, .wfm-kpi-icon,
+    .settings-hero-icon, .wfm-search-icon, svg
+  ) {
+    filter: drop-shadow(0 0 6px rgba(166, 233, 54, .62))
+            drop-shadow(0 0 12px rgba(56, 184, 216, .28));
+    transform: translateY(-1px) scale(1.045);
+  }
+
+  /* Icons inside module cards and dashboard panels glow as the parent is hovered. */
+  :is(#workSyncSplash, #loginView, #appView) :is(
+    .feature, .panel, .agent-card, .om-card, .access-card, .emu-card,
+    .wfm-now-panel, .wfm-upnext-panel, .wfm-map-panel,
+    .settings-card, .settings-hero-card
+  ):hover :is(
+    .icon, .settings-menu-icon, .sm-hub-icon, .wfm-kpi-icon,
+    .settings-hero-icon, .wfm-search-icon, svg
+  ) {
+    filter: drop-shadow(0 0 6px rgba(166, 233, 54, .56))
+            drop-shadow(0 0 12px rgba(56, 184, 216, .24));
+    transform: translateY(-1px) scale(1.04);
+  }
+
+  /* Icon tile halo also works when the pointer is directly over the icon. */
+  :is(#workSyncSplash, #loginView, #appView) :is(
+    .settings-menu-icon, .sm-hub-icon, .wfm-kpi-icon,
+    .settings-hero-icon, .wfm-search-icon
+  ):hover {
+    box-shadow: 0 0 0 4px rgba(166, 233, 54, .13),
+                0 0 17px rgba(166, 233, 54, .34),
+                0 0 26px rgba(56, 184, 216, .20);
+    filter: drop-shadow(0 0 5px rgba(166, 233, 54, .48));
+  }
+
+  :is(#workSyncSplash, #loginView, #appView) .icon:hover {
+    filter: drop-shadow(0 0 7px rgba(166, 233, 54, .72))
+            drop-shadow(0 0 13px rgba(56, 184, 216, .30));
+    transform: translateY(-1px) scale(1.06);
+  }
+
+  /* The small glyphs in the left navigation get the same green halo. */
+  #appView .nav button:hover::first-letter {
+    text-shadow: 0 0 7px rgba(166, 233, 54, .90),
+                 0 0 14px rgba(56, 184, 216, .50);
+  }
+
+  /* Brand marks remain restrained but pick up the same halo when hovered. */
+  :is(#workSyncSplash, #loginView, #appView) :is(.login-logo, .login-worksync-heading img,
+    .worksync-wordmark, .ws-splash-mark, .ws-splash-name img):hover {
+    filter: drop-shadow(0 0 8px rgba(166, 233, 54, .34))
+            drop-shadow(0 0 16px rgba(56, 184, 216, .16));
+  }
+
+  /* Clickable table rows: subtle row halo without changing table geometry. */
+  #appView tr[onclick]:hover td,
+  #appView .wfm-agent-table tbody tr[tabindex]:hover td,
+  #appView .access-table tbody tr[tabindex]:hover td {
+    background-color: rgba(166, 233, 54, .075) !important;
+    box-shadow: inset 0 1px rgba(166, 233, 54, .28),
+                inset 0 -1px rgba(166, 233, 54, .28);
+  }
+}
+
+/* Keyboard focus uses the same halo, ensuring the effect is not mouse-only. */
+:is(#workSyncSplash, #loginView, #appView) :is(
+  button:not(:disabled), a[href], [role="button"], [onclick],
+  [data-action], [data-settings-open], input, select, textarea,
+  .sm-status-cell, .wfm-upcoming-item, .om-staffing-kpi,
+  .schedule-day-card, .sm-mini-day
+):focus-visible {
+  outline: 2px solid rgba(166, 233, 54, .72) !important;
+  outline-offset: 2px;
+  box-shadow: var(--ws-halo-focus) !important;
+}
+
+/* Inputs and search fields share a softer focused halo. */
+:is(#workSyncSplash, #loginView, #appView) :is(input, select, textarea):focus {
+  border-color: rgba(166, 233, 54, .82) !important;
+  box-shadow: 0 0 0 3px rgba(166, 233, 54, .16),
+              0 0 18px rgba(56, 184, 216, .15) !important;
+  outline: none;
+}
+
+/* Disabled controls must never glow or appear interactive. */
+:is(#workSyncSplash, #loginView, #appView) :is(button:disabled, [aria-disabled="true"]) {
+  box-shadow: none !important;
+  filter: none !important;
+  transform: none !important;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(#workSyncSplash, #loginView, #appView) *,
+  :is(#workSyncSplash, #loginView, #appView) *::before,
+  :is(#workSyncSplash, #loginView, #appView) *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
