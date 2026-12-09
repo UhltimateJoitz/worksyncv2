@@ -246,7 +246,7 @@ function validateAndBuild(records,fileName,selectedBranch){
     if(!name) rowErrors.push('Agent name is missing.');
     if(employeeId&&seen.has(employeeId)) rowErrors.push('Duplicate Employee ID in this source file.');
     if(employeeId) seen.add(employeeId);
-    const employeeSchedules=[],employeeActivities=[];
+    const employeeSchedules=[],employeeActivities=[],employeeReviewReasons=[];
     (rec.days||[]).forEach((day,dayIndex)=>{
       const date=dates[dayIndex];
       if(dayIndex>6) return;
@@ -260,6 +260,16 @@ function validateAndBuild(records,fileName,selectedBranch){
         if(raw===null||raw===undefined||cellText(raw)===''||/^OFF$/i.test(cellText(raw))) return;
         const range=parseTimeRange(raw);
         if(!range){rowErrors.push(`${DAYS[dayIndex]} ${label} has an invalid time range: ${cellText(raw)}.`);return;}
+        // Never publish an activity that is outside its employee's scheduled working shift.
+        // Keep the daily schedule row, exclude only the invalid activity, and surface a review item.
+        if(parsedShift.status!=='WORKING'||!parsedShift.start||!parsedShift.end){
+          employeeReviewReasons.push(`${DAYS[dayIndex]} ${label} (${range.start}–${range.end}) is recorded while the employee is ${parsedShift.status||'not scheduled'}; activity excluded from import.`);
+          return;
+        }
+        if(range.start<parsedShift.start||range.end>parsedShift.end){
+          employeeReviewReasons.push(`${DAYS[dayIndex]} ${label} (${range.start}–${range.end}) falls outside shift ${parsedShift.start}–${parsedShift.end}; activity excluded from import.`);
+          return;
+        }
         employeeActivities.push({employee_id:employeeId,schedule_date:date,activity_type:label,start_time:range.start,end_time:range.end});
       });
     });
@@ -267,6 +277,9 @@ function validateAndBuild(records,fileName,selectedBranch){
     if(rowErrors.length){
       blocks.push({employee_id:employeeId||'—',name:name||'Unknown employee',reason:rowErrors.join(' '),source_row:rec.source_row});
       return;
+    }
+    if(employeeReviewReasons.length){
+      reviews.push({employee_id:employeeId||'—',name:name||'Unknown employee',reason:employeeReviewReasons.join(' '),issue_count:employeeReviewReasons.length,source_row:rec.source_row});
     }
     ready.push({employee_id:employeeId,name,agent_name:name,lob:BRANCH_LOB[selectedBranch],branch:selectedBranch,agent_group:rec.agent_group||null});
     schedules.push(...employeeSchedules);
@@ -281,15 +294,22 @@ function validateAndBuild(records,fileName,selectedBranch){
   };
 }
 function render(result,selectedBranch){
+  const reviewIssueCount=(result.reviews||[]).reduce((sum,item)=>sum+Number(item.issue_count||1),0);
   $('rowsN').textContent=result.recordsCount;
   $('passN').textContent=result.ready.length;
-  $('reviewN').textContent=result.reviews.length;
+  $('reviewN').textContent=reviewIssueCount;
   $('blockN').textContent=result.blocks.length;
   const canPublish=result.ready.length>0&&result.blocks.length===0&&result.schedules.length>0;
   $('summaryBanner').innerHTML=result.blocks.length
     ? `<div class="banner err"><strong>Publication blocked.</strong> ${result.blocks.length} employee row(s) need correction. No partial schedule will be published.</div>`
-    : `<div class="banner ok"><strong>Processed.</strong> ${result.ready.length} employees, ${result.schedules.length} daily schedule records and ${result.activities.length} activities are ready for WorkSync publication.</div>`;
-  $('statusText').textContent=canPublish?'All parsed records passed ingestion checks. Ready for WorkSync roster validation and publication.':'Review the Exception Queue before publishing.';
+    : result.reviews.length
+      ? `<div class="banner warn"><strong>Processed with review exceptions.</strong> ${result.ready.length} employees and ${result.schedules.length} daily schedule records are ready. ${reviewIssueCount} out-of-shift or unscheduled activity record(s) across ${result.reviews.length} employee row(s) were excluded from the import and require correction.</div>`
+      : `<div class="banner ok"><strong>Processed.</strong> ${result.ready.length} employees, ${result.schedules.length} daily schedule records and ${result.activities.length} activities are ready for WorkSync publication.</div>`;
+  $('statusText').textContent=result.blocks.length
+    ? 'Review the blocked employee rows before publishing.'
+    : result.reviews.length
+      ? `${reviewIssueCount} activity exception(s) across ${result.reviews.length} employee row(s) need review. Invalid activities were excluded; remaining schedule data is ready for publication.`
+      : 'All parsed records passed ingestion checks. Ready for WorkSync roster validation and publication.';
   $('download').disabled=result.ready.length===0;
   $('publishWorkSync').disabled=!canPublish;
   const tbody=$('issues')?.querySelector('tbody');
