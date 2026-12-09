@@ -18,7 +18,7 @@ html{scroll-behavior:auto}
 /* 2. Login Screen */
 .login{min-height:100vh;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:5vw;padding:60px 7vw;color:#f4f8ff;background:radial-gradient(circle at 15% 15%,rgba(25,155,215,.18),transparent 34%),radial-gradient(circle at 90% 85%,rgba(35,119,216,.16),transparent 35%),linear-gradient(135deg,#030b17,#09213d 55%,#03101f)}
 .hero{max-width:650px}
-.login-logo{width:min(300px,62vw);height:auto;display:block;margin-bottom:28px;filter:none;object-fit:contain}
+.login-logo{width:min(300px,62vw);height:auto;display:block;margin-bottom:28px;filter:drop-shadow(0 8px 20px rgba(0,0,0,.22))}
 .eyebrow{color:#69c9f2;text-transform:uppercase;letter-spacing:3px;font-size:12px;font-weight:700}
 .hero h1{font-size:clamp(42px,5vw,70px);line-height:.98;margin:14px 0 22px;letter-spacing:-2px}
 .hero p{max-width:560px;color:#a9bdd4;font-size:17px;line-height:1.65}
@@ -45,8 +45,7 @@ html{scroll-behavior:auto}
 .ws-splash-content{position:relative;z-index:1;width:min(92vw,460px);padding:34px 26px 28px;text-align:center}
 .ws-splash-mark{width:68px;height:68px;margin:0 auto 20px;border:1px solid rgba(126,205,245,.35);border-radius:21px;display:grid;place-items:center;background:linear-gradient(145deg,rgba(26,173,228,.22),rgba(50,105,210,.12));box-shadow:0 0 0 8px rgba(56,159,220,.045),0 16px 50px rgba(0,0,0,.24);position:relative}
 .ws-splash-mark:before{content:"";position:absolute;inset:-7px;border:1px solid rgba(92,196,241,.12);border-radius:25px;animation:wsMarkPulse 2.5s ease-out infinite}
-.ws-splash-mark span{font-size:30px;font-weight:900;letter-spacing:-2px;color:#ecfaff;text-shadow:0 0 22px rgba(69,191,242,.38)}
-.ws-splash-logo{width:50px;height:50px;object-fit:contain;display:block}
+.ws-splash-mark img{display:block;width:48px;height:48px;object-fit:contain;filter:brightness(0) invert(1)}
 .ws-splash-name{font-size:29px;line-height:1.1;font-weight:850;letter-spacing:-.8px;color:#f4f9ff}
 .ws-splash-name span{color:#4fc4f0}
 .ws-splash-kicker{margin-top:9px;font-size:9px;line-height:1.6;letter-spacing:2.2px;text-transform:uppercase;font-weight:800;color:#86a9c8}
