@@ -7357,12 +7357,10 @@ async function proposeBreakDispersion(){
       document.querySelectorAll(`#dispProposeBody tr[data-disp-row="${i}"] input[data-disp-time="${k}"]`).forEach(inp=>{ inp.style.outline="2px solid #2563eb"; inp.title="Moved from "+covFmtMin(c.from.start)+" to "+covFmtMin(c.to.start); });
     }));
     const applyBtn=$("dispApplyBtn"); if(applyBtn) applyBtn.disabled=true;   // validate first
-    const flaggedTxt=out.flagged.length?` ${out.flagged.length} agent(s) left exactly as scheduled because their rows are incomplete or inconsistent: ${out.flagged.slice(0,6).map(f=>escapeHtml(f.name||f.employee_id)+" ("+f.problems.join(", ")+")").join("; ")}${out.flagged.length>6?"; ...":""}.`:"";
-    if(msg){
-      if(out.reverted) msg.innerHTML=`<div class="banner warn"><strong>No improvement possible from ${at}.</strong> Every arrangement the engine found would leave coverage the same or worse, so the schedule is shown unchanged. Anything starting before ${at} is frozen.${flaggedTxt}</div>`;
-      else if(!sm.activitiesMoved) msg.innerHTML=`<div class="banner info"><strong>Nothing to move.</strong> From ${at} the remaining breaks are already as spread out as the rules allow.${flaggedTxt}</div>`;
-      else msg.innerHTML=`<div class="banner ok"><strong>Re-dispersion ready.</strong> Breaks and lunches starting before ${at} were left as scheduled; ${sm.activitiesMoved} later one(s) were moved (outlined in blue below). BOP, training and each agent's terminal break were not touched. Nothing is written until you validate and apply.${flaggedTxt}</div>`;
-    }
+    // The new summary and drill-down tabs now carry the successful analysis details.
+    // Keep the legacy message area for blocking errors only; do not duplicate the
+    // full optimizer diagnostic paragraph above the dashboard.
+    if(msg) msg.innerHTML="";
     renderStatusCompare();
     if(typeof window.renderBreakDispersionDashboard==="function") window.renderBreakDispersionDashboard();
     toast("Re-dispersion ready.");
@@ -9647,6 +9645,40 @@ if(nav)nav.addEventListener('click',()=>{
 #breakDispersionView .bd-reason{display:block;color:#71849a;font-size:9px;line-height:1.45;margin-top:2px}
 #breakDispersionView .bd-empty-state{padding:22px;text-align:center;color:#71849a;background:#fafcff;border:1px dashed #dbe5ef;border-radius:10px;font-size:11px}
 #breakDispersionView .bd-legacy-analysis{display:none!important}
+/* Final readability pass: keep the approved compact lower-panel layout, enlarge text and give explanations room. */
+#breakDispersionView #dispMsg:empty{display:none}
+#breakDispersionView .bd-details-card{padding:16px 18px}
+#breakDispersionView .bd-details-heading h2{font-size:17px}
+#breakDispersionView .bd-details-heading p{font-size:12px;line-height:1.45}
+#breakDispersionView .bd-tabs{gap:8px;padding-bottom:11px;margin-bottom:12px}
+#breakDispersionView .bd-tab{font-size:11px;padding:8px 14px;min-height:36px}
+#breakDispersionView .bd-tab span{font-size:10px;min-width:20px}
+#breakDispersionView .bd-panel-intro{align-items:flex-start;margin:3px 0 10px}
+#breakDispersionView .bd-panel-intro strong{font-size:13px}
+#breakDispersionView .bd-panel-intro span{font-size:11px;line-height:1.45}
+#breakDispersionView .bd-detail-table{font-size:12px;min-width:780px;table-layout:auto}
+#breakDispersionView .bd-detail-table th{font-size:10px;padding:11px 12px;letter-spacing:.045em}
+#breakDispersionView .bd-detail-table td{font-size:12px;line-height:1.45;padding:11px 12px;overflow-wrap:anywhere}
+#breakDispersionView .bd-detail-table th:first-child,#breakDispersionView .bd-detail-table td:first-child{min-width:150px;white-space:nowrap}
+#breakDispersionView .bd-detail-table th:nth-child(2),#breakDispersionView .bd-detail-table td:nth-child(2){min-width:94px}
+#breakDispersionView .bd-detail-table th:last-child,#breakDispersionView .bd-detail-table td:last-child{min-width:340px;white-space:normal}
+#breakDispersionView .bd-status{font-size:10px;padding:4px 9px}
+#breakDispersionView .bd-reason{font-size:11px;line-height:1.45;margin-top:4px}
+#breakDispersionView .bd-drill-btn{font-size:11px;margin-top:5px;display:inline-block}
+#breakDispersionView .bd-interval-drill{padding:14px}
+#breakDispersionView .bd-interval-drill strong{font-size:12px}
+#breakDispersionView .bd-interval-drill p{font-size:12px;line-height:1.6}
+#breakDispersionView .bd-affected-list{list-style:none;margin:9px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:7px}
+#breakDispersionView .bd-affected-list li{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid #e2eaf2;border-radius:8px;background:#fff}
+#breakDispersionView .bd-affected-list li strong{font-size:11px;color:#243b53}
+#breakDispersionView .bd-affected-list li span{font-size:11px;color:#6b7f94}
+#breakDispersionView .bd-editor-launch strong{font-size:12px}
+#breakDispersionView .bd-editor-launch p{font-size:11px;line-height:1.45}
+@media(max-width:700px){
+  #breakDispersionView .bd-details-card{padding:12px}
+  #breakDispersionView .bd-detail-table{min-width:720px}
+  #breakDispersionView .bd-detail-table th:last-child,#breakDispersionView .bd-detail-table td:last-child{min-width:280px}
+}
 @media(max-width:1150px){#breakDispersionView .bd-main-grid{grid-template-columns:1fr}#breakDispersionView .bd-impact-card{display:grid;grid-template-columns:1fr 1fr;gap:10px}#breakDispersionView .bd-impact-card h2,#breakDispersionView .bd-impact-card .bd-kicker{grid-column:1/-1}#breakDispersionView .bd-impact-stats{margin:0;padding:0;border:0}}
 @media(max-width:850px){#breakDispersionView .bd-metrics{grid-template-columns:repeat(3,minmax(90px,1fr))}#breakDispersionView .bd-impact-card{display:block}}
 @media(max-width:580px){#breakDispersionView .bd-metrics{grid-template-columns:repeat(2,minmax(90px,1fr))}#breakDispersionView .bd-toolbar .field{min-width:calc(50% - 8px)}#breakDispersionView .bd-tab{padding:7px 9px}}
@@ -9818,7 +9850,8 @@ if(nav)nav.addEventListener('click',()=>{
     body.querySelectorAll("[data-bd-interval]").forEach(btn=>btn.addEventListener("click",()=>{
       const t=Number(btn.dataset.bdInterval),b=rows.find(x=>x.t0===t);const panel=$bd("bdIntervalDrill");if(!panel||!b)return;
       const list=[...(b.breaks||[]),...(b.training||[]),...(b.other||[])];
-      panel.hidden=false;panel.innerHTML=`<strong>${safe(fmt(b.t0))}–${safe(fmt(b.t1))} · ${list.length} off-phone activity record(s)</strong><p>${list.length?list.map(x=>`${safe(x.name||x.employee_id)} · ${safe(x.label||x.kind)} (${safe(fmt(x.start))}–${safe(fmt(x.end))})`).join("<br>") : "No named off-phone activity found for this interval."}</p>`;
+      panel.hidden=false;
+      panel.innerHTML=`<strong>${safe(fmt(b.t0))}–${safe(fmt(b.t1))} · ${list.length} off-phone activity record(s)</strong>${list.length?`<ul class="bd-affected-list">${list.map(x=>`<li><strong>${safe(x.name||x.employee_id)}</strong><span>${safe(x.label||x.kind)} · ${safe(fmt(x.start))}–${safe(fmt(x.end))}</span></li>`).join("")}</ul>`:`<p>No named off-phone activity found for this interval.</p>`}`;
     }));
   }
   function friendlyProblem(code){
