@@ -7010,6 +7010,15 @@ function isCcacVoiceAgent(employeeId){
   return CCAC_VOICE_POOL.has(String(employeeId||"").trim().toUpperCase());
 }
 
+/* Break Dispersion is restricted to the explicitly confirmed CIT Voice roster. */
+const CCAC_BREAK_DISPERSION_VOICE_POOL=new Set([
+  "M151475","M151768","M151994","M152004","M152010","M152227",
+  "M153851","M156986","M158130","M159259","M159261"
+]);
+function isCcacBreakDispersionVoiceAgent(employeeId){
+  return CCAC_BREAK_DISPERSION_VOICE_POOL.has(String(employeeId||"").trim().toUpperCase());
+}
+
 /* ===== Break dispersion (Schedule Management) ===== */
 let dispersionRows=[];
 function dispParseHHMM(v){
@@ -7112,14 +7121,14 @@ async function runBreakDispersion(){
       schedules = data || [];
     }
     const workingAll=(schedules||[]).filter(s=>String(s.schedule_status||"").toUpperCase()==="WORKING");
-    const working=workingAll.filter(s=>isCcacVoiceAgent(s.employee_id));
+    const working=workingAll.filter(s=>isCcacBreakDispersionVoiceAgent(s.employee_id));
     if(!workingAll.length){
       if(msg) msg.innerHTML='<div class="banner warn">No WORKING agents on '+date+'.</div>';
       if(body) body.innerHTML='<tr><td colspan="9" class="muted">No WORKING rows.</td></tr>';
       return;
     }
     if(!working.length){
-      if(msg) msg.innerHTML='<div class="banner warn">No CIT Voice agents are WORKING on '+date+' (pool size '+CCAC_VOICE_POOL.size+').</div>';
+      if(msg) msg.innerHTML='<div class="banner warn">No CIT Voice agents are WORKING on '+date+' (pool size '+CCAC_BREAK_DISPERSION_VOICE_POOL.size+').</div>';
       if(body) body.innerHTML='<tr><td colspan="9" class="muted">No voice WORKING rows.</td></tr>';
       return;
     }
