@@ -16,7 +16,6 @@
 <link rel="stylesheet" href="css/om.css">
 <link rel="stylesheet" href="css/wfm.css">
 <link rel="stylesheet" href="css/admin.css">
-<link rel="stylesheet" href="css/interactions.css">
 </head>
 <body>
 
@@ -206,6 +205,7 @@
     </div>
     <div class="pill">WFM · SCHEDULE VIEW</div>
   </div>
+  <div style="margin-bottom:12px"><button type="button" class="secondary" id="smBackToSchedule">← Schedule Management</button></div>
 
   <div class="sm-toolbar">
     <div class="field">
@@ -619,6 +619,7 @@
         <h1 style="margin:0">Schedule Changes</h1>
         <p class="muted" style="margin:4px 0 0">Approved edits and swaps, with who made them and the approval reference. The log is read-only for everyone.</p>
       </div>
+      <div style="margin-bottom:12px"><button type="button" class="secondary" id="chgBackToSchedule">← Schedule Management</button></div>
       <div id="chgFormWrap">
         <div class="sm-note"><strong>Make a change (WFM).</strong> Enter the approval reference from the email, then preview before applying. The change updates the current published schedule and is logged.</div>
         <div class="chg-top">
@@ -3039,6 +3040,8 @@ $("homeNav").onclick=()=>{
 };
   
 $("scheduleNav").onclick=()=>{showView("schedule");};
+$("smBackToSchedule")?.addEventListener("click",()=>showView("schedule"));
+$("chgBackToSchedule")?.addEventListener("click",()=>showView("schedule"));
 $("openScheduleChanges")?.addEventListener("click",()=>showView("scheduleChanges"));
 $("openUpload").onclick=()=>showView("schedule");
 $("openScheduleIngester")?.addEventListener("click",()=>showView("scheduleEngine"));
@@ -6246,7 +6249,9 @@ function publishProgress(message){
 }
 
 window.addEventListener("message",async e=>{
-  if(e.source!==$("scheduleEngineFrame")?.contentWindow || e.data?.type!=="WORKSYNC_SCHEDULE_INGEST_READY_TO_PUBLISH") return;
+  if(e.source!==$("scheduleEngineFrame")?.contentWindow) return;
+  if(e.data?.type==="WORKSYNC_BACK_TO_SCHEDULE_MANAGEMENT"){ showView("schedule"); return; }
+  if(e.data?.type!=="WORKSYNC_SCHEDULE_INGEST_READY_TO_PUBLISH") return;
   const pkg=e.data.payload;
   try{
     if(!pkg?.version?.week_start||!pkg?.version?.week_end||!Array.isArray(pkg.roster)||!Array.isArray(pkg.schedules)||!Array.isArray(pkg.activities)) throw new Error("The ingestion engine returned an incomplete publication package.");
