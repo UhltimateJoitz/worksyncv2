@@ -399,3 +399,146 @@ html{scroll-behavior:auto}
   }
 }
 
+
+/* ==========================================================================
+   WORKSYNC GLOBAL HALO INTERACTIONS — VISUAL-ONLY ADDITION
+   Baseline protection: appended CSS only. No layout, dimensions, branding,
+   loading-screen, navigation structure, scripts, or workflow changes.
+   ========================================================================== */
+:root {
+  --ws-halo-green-soft: rgba(166, 233, 54, .15);
+  --ws-halo-green-mid: rgba(166, 233, 54, .24);
+  --ws-halo-green-strong: rgba(166, 233, 54, .34);
+  --ws-halo-cyan-soft: rgba(56, 184, 216, .13);
+  --ws-halo-cyan-mid: rgba(56, 184, 216, .22);
+}
+
+/* Smoothly transition visual feedback without changing element geometry. */
+button,
+a[href],
+[role="button"],
+[role="tab"],
+.settings-menu-icon,
+.sm-hub-icon,
+.settings-hero-icon,
+.feature > .icon {
+  transition:
+    box-shadow .20s ease,
+    filter .20s ease,
+    outline-color .20s ease,
+    border-color .20s ease,
+    color .20s ease,
+    background-color .20s ease;
+}
+
+/* Main halo for enabled interactive controls throughout all role views. */
+:is(button, a[href], [role="button"], [role="tab"], [tabindex]):not(:disabled):not([aria-disabled="true"]):hover {
+  box-shadow:
+    0 0 0 2px var(--ws-halo-green-soft),
+    0 0 14px var(--ws-halo-green-mid),
+    0 0 24px var(--ws-halo-cyan-soft);
+}
+
+/* Keyboard users receive the same visual cue with a clear focus ring. */
+:is(button, a[href], [role="button"], [role="tab"], [tabindex]):not(:disabled):not([aria-disabled="true"]):focus-visible {
+  outline: 2px solid rgba(166, 233, 54, .72);
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 4px var(--ws-halo-green-soft),
+    0 0 18px var(--ws-halo-green-mid),
+    0 0 28px var(--ws-halo-cyan-soft);
+}
+
+/* Icon halos — preserve each icon tile's existing size, shape, and fill. */
+.settings-menu-card:is(:hover, :focus-visible) .settings-menu-icon,
+.sm-hub-card:is(:hover, :focus-visible) .sm-hub-icon,
+.settings-hero-card:is(:hover, :focus-visible) .settings-hero-icon,
+.homegrid .feature:is(:hover, :focus-within) > .icon,
+:is(button, a[href], [role="button"]):is(:hover, :focus-visible) :is(
+  .settings-menu-icon,
+  .sm-hub-icon,
+  .settings-hero-icon,
+  .icon,
+  .card-icon,
+  .menu-icon
+) {
+  filter:
+    drop-shadow(0 0 5px rgba(166, 233, 54, .38))
+    drop-shadow(0 0 11px rgba(56, 184, 216, .22));
+  box-shadow:
+    0 0 0 3px rgba(166, 233, 54, .10),
+    0 0 17px rgba(166, 233, 54, .20),
+    0 0 23px rgba(56, 184, 216, .10);
+}
+
+/* Settings cards keep their existing dark/light hover treatment; this adds halo only. */
+.settings-menu-card:is(:hover, :focus-visible),
+.sm-hub-card:is(:hover, :focus-visible),
+.brief-card:is(:hover, :focus-visible) {
+  box-shadow:
+    0 0 0 2px var(--ws-halo-green-soft),
+    0 8px 24px rgba(166, 233, 54, .13),
+    0 0 22px var(--ws-halo-cyan-soft);
+}
+
+/* Form controls glow on focus without changing their border widths or sizing. */
+input:not([type="checkbox"]):not([type="radio"]):focus,
+select:focus,
+textarea:focus,
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  box-shadow:
+    0 0 0 2px rgba(166, 233, 54, .13),
+    0 0 14px rgba(56, 184, 216, .19);
+}
+
+/* Small icon-bearing controls and segmented tabs receive a restrained halo. */
+.nav button:not(:disabled):hover,
+.seg-btn:not(:disabled):hover,
+.role-btn:not(:disabled):hover,
+.filter-chip:not(:disabled):hover,
+button.secondary:not(:disabled):hover,
+button.publish:not(:disabled):hover,
+button.primary:not(:disabled):hover {
+  box-shadow:
+    0 0 0 2px rgba(166, 233, 54, .13),
+    0 0 15px rgba(166, 233, 54, .20),
+    0 0 22px rgba(56, 184, 216, .12);
+}
+
+/* Disabled controls deliberately do not glow. */
+button:disabled,
+[aria-disabled="true"] {
+  box-shadow: none;
+  filter: none;
+}
+
+/* Do not animate or add hover effects on touch-only devices. */
+@media (hover: none) {
+  :is(button, a[href], [role="button"], [role="tab"], [tabindex]):hover {
+    box-shadow: none;
+  }
+
+  .settings-menu-card:hover .settings-menu-icon,
+  .sm-hub-card:hover .sm-hub-icon,
+  .settings-hero-card:hover .settings-hero-icon,
+  .homegrid .feature:hover > .icon {
+    filter: none;
+    box-shadow: none;
+  }
+}
+
+/* Respect accessibility settings. The halo remains static when motion is reduced. */
+@media (prefers-reduced-motion: reduce) {
+  button,
+  a[href],
+  [role="button"],
+  [role="tab"],
+  .settings-menu-icon,
+  .sm-hub-icon,
+  .settings-hero-icon,
+  .feature > .icon {
+    transition: none !important;
+  }
+}
