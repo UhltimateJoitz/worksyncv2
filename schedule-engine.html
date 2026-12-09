@@ -123,16 +123,26 @@ function rowStrings(row){return (row||[]).map(v=>String(v??'').trim())}
 function findHeaderRow(data,required){for(let i=0;i<Math.min(data.length,15);i++){const rs=rowStrings(data[i]);if(required.every(x=>rs.includes(x))) return i;}return -1;}
 function findCol(row,label){const rs=rowStrings(row);return rs.findIndex(x=>x===label)}
 function parseRowsForCCAC(data){
+  // CCAC WS1207 source layout:
+  // A=Agent Group, B=Agent Name, C:I=Mon-Sun shifts,
+  // J:AK=seven 4-column activity blocks (Break 1, Lunch 1, Break 2, Lunch 2).
+  // This source has no BOP column; BOP therefore remains blank/optional.
   const header=findHeaderRow(data,['Agent Group','Agent Name']); if(header<0) throw new Error('Header not found');
   const groupCol=findCol(data[header],'Agent Group'), nameCol=findCol(data[header],'Agent Name');
-  const dayCols=[3,4,5,6,7,8,9]; const blocks={}; for(let d=0;d<7;d++) blocks[d]=11+d*5;
+  const dayCols=[2,3,4,5,6,7,8];
+  const activityKeys=['break1','lunch1','break2','lunch2'];
   const rows=[];
   for(let i=header+1;i<data.length;i++){
     const r=data[i]||[]; if(!r.some(v=>String(v??'').trim())) continue;
-    const raw=String(r[nameCol>=0?nameCol:2]??'').trim(); if(!raw) continue;
+    const raw=String(r[nameCol>=0?nameCol:1]??'').trim(); if(!raw) continue;
     const eid=eidFrom(raw),name=cleanName(raw); if(!eid) continue;
-    const rec={employee_id:eid,agent_name:name,branch:'CCAC CCAC',lob:'CCAC',agent_group:String(r[groupCol>=0?groupCol:1]??'').trim(),days:[],source_row:i+1};
-    for(let d=0;d<7;d++){const base=blocks[d],day={shift:String(r[dayCols[d]]??'').trim()};['break1','lunch1','break2','lunch2','bop'].forEach((key,j)=>day[key]=String(r[base+j]??'').trim());rec.days.push(day);}
+    const rec={employee_id:eid,agent_name:name,branch:'CCAC CCAC',lob:'CCAC',agent_group:String(r[groupCol>=0?groupCol:0]??'').trim(),days:[],source_row:i+1};
+    for(let d=0;d<7;d++){
+      const base=9+d*4;
+      const day={shift:String(r[dayCols[d]]??'').trim(),bop:''};
+      activityKeys.forEach((key,j)=>day[key]=String(r[base+j]??'').trim());
+      rec.days.push(day);
+    }
     rows.push(rec);
   }
   return rows;
