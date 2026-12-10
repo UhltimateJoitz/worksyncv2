@@ -9979,5 +9979,81 @@ if(nav)nav.addEventListener('click',()=>{
   window.selectBreakDispersionTab=selectTab;
 })();
 </script>
+<script id="worksync-view-containment-guard">
+/*
+ * WorkSync Alpha 10 — DOM containment recovery.
+ * Required workspace views belong after settingsView inside #appView > main.wrap.
+ * This preserves the original view nodes (and their event handlers) while restoring
+ * their expected order if another runtime operation detaches or reorders them.
+ */
+(function keepWorkSyncWorkspaceViewsInApp() {
+  "use strict";
+
+  const app = document.getElementById("appView");
+  const content = app && app.querySelector(":scope > main.wrap");
+  const anchor = content && content.querySelector(":scope > #settingsView");
+
+  if (!content || !anchor) {
+    console.error("WorkSync layout recovery: expected app content wrapper or Settings anchor is missing.");
+    return;
+  }
+
+  // Canonical Alpha 10 order following Settings. Keep these modules intact.
+  const viewIds = [
+    "accessView",
+    "accessEmulationView",
+    "requestsHubView",
+    "agentRequestsView",
+    "viewRequestsView",
+    "tlHomeView",
+    "tlRequestsView",
+    "tlViewRequestsView",
+    "omHomeView",
+    "omDailyStaffingView",
+    "omMyTLsView",
+    "omRequestsView",
+    "omViewRequestsView",
+    "wfmRequestsView",
+    "myTeamView",
+    "tlScheduleView",
+    "tlRosterView"
+  ];
+
+  // Hold references so a detached view can be restored without recreating its DOM.
+  const originalViews = new Map(
+    viewIds.map(id => [id, document.getElementById(id)]).filter(([, node]) => !!node)
+  );
+
+  let repairing = false;
+  function restoreExpectedViewOrder() {
+    if (repairing) return;
+    repairing = true;
+    try {
+      let previous = anchor;
+      for (const id of viewIds) {
+        const original = originalViews.get(id);
+        const current = document.getElementById(id);
+        const view = current || original;
+        if (!view) continue;
+
+        // Insert/move only when needed; no innerHTML replacement or workflow changes.
+        if (view.parentElement !== content || view.previousElementSibling !== previous) {
+          previous.insertAdjacentElement("afterend", view);
+        }
+        previous = view;
+      }
+    } finally {
+      repairing = false;
+    }
+  }
+
+  // Repair any drift that happened before this guard was initialized.
+  restoreExpectedViewOrder();
+
+  // If a later script detaches/reorders a workspace view, restore it automatically.
+  const observer = new MutationObserver(() => restoreExpectedViewOrder());
+  observer.observe(content, { childList: true });
+})();
+</script>
 </body>
 </html>
