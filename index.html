@@ -1179,7 +1179,6 @@
 </div>
 </div>
 </div>
-</div>
   </section>
 
   <section class="settings-panel" data-settings-panel-view="roles" hidden>
@@ -1625,27 +1624,8 @@
     </section>
 
   </main>
-</section>
+</div>
 
-<script>
-/* Alpha 10 DOM repair: keep every routed workspace inside the authenticated app shell.
-   Some settings-panel closing markup prematurely ends #appView/main in the browser DOM.
-   Re-parent existing nodes without replacing content, IDs, handlers, or data. */
-(function mountWorkSyncViewsInsideAppShell() {
-  const appRoot = document.getElementById('appView');
-  const mainHost = appRoot?.querySelector('main.wrap');
-  const settingsRoot = document.getElementById('settingsView');
-  if (!appRoot || !mainHost) return;
-
-  document.querySelectorAll('.settings-panel[data-settings-panel-view]').forEach(panel => {
-    if (settingsRoot && !settingsRoot.contains(panel)) settingsRoot.appendChild(panel);
-  });
-
-  document.querySelectorAll('.view').forEach(view => {
-    if (!appRoot.contains(view)) mainHost.appendChild(view);
-  });
-})();
-</script>
 <script>  
     window.WorkSyncSandboxFixtures = (() => {
   const pad = n => String(n).padStart(2, '0');
@@ -6327,12 +6307,13 @@ function publishProgress(message){
   $("scheduleEngineFrame")?.contentWindow?.postMessage({type:"WORKSYNC_SCHEDULE_PUBLISH_PROGRESS",message},"*");
 }
 
-// Handle navigation requests from the same-origin Schedule Ingestion iframe.
-// The iframe posts this message when its "← Schedule Management" button is clicked.
-window.addEventListener("message",e=>{
-  const frame=$("scheduleEngineFrame");
-  if(!frame || e.source!==frame.contentWindow || e.origin!==window.location.origin) return;
-  if(e.data?.type==="WORKSYNC_BACK_TO_SCHEDULE_MANAGEMENT") showView("schedule");
+// Schedule Ingestion iframe -> parent Schedule Management navigation.
+// Source-window validation prevents unrelated frames from triggering navigation.
+window.addEventListener("message", event => {
+  const frame = $("scheduleEngineFrame");
+  if (!frame || event.source !== frame.contentWindow) return;
+  if (event.data?.type !== "WORKSYNC_BACK_TO_SCHEDULE_MANAGEMENT") return;
+  showView("schedule");
 });
 
 window.addEventListener("message",async e=>{
