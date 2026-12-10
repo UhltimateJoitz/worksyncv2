@@ -112,9 +112,27 @@ function syncWeekEndFromStart(){
 }
 initializeWorkforceWeekFromPC();
 $('weekStart')?.addEventListener('change',syncWeekEndFromStart);
-$("scheduleEngineBack").addEventListener("click",()=>{
-  window.parent.postMessage({type:"WORKSYNC_BACK_TO_SCHEDULE_MANAGEMENT"}, window.location.origin);
-});
+const scheduleEngineBackButton = $("scheduleEngineBack");
+if (scheduleEngineBackButton) {
+  scheduleEngineBackButton.type = "button";
+  scheduleEngineBackButton.addEventListener("click", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    try {
+      if (window.parent && typeof window.parent.showView === "function") {
+        window.parent.showView("schedule");
+        return;
+      }
+    } catch (error) {
+      console.warn("Direct Schedule Management navigation unavailable; using parent message.", error);
+    }
+    try {
+      window.parent.postMessage({ type: "WORKSYNC_BACK_TO_SCHEDULE_MANAGEMENT" }, "*");
+    } catch (error) {
+      console.error("Unable to return to Schedule Management.", error);
+    }
+  });
+}
 let currentFile=null,currentResult=null;
 function norm(s){return String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ')}
 function eidFrom(s){const m=String(s??'').match(/M\d{5,7}/i);return m?m[0].toUpperCase():'';}
