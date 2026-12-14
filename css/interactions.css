@@ -1,13 +1,16 @@
-/* WorkSync global halo interactions — additive visual-only layer.
-   Loaded after all existing stylesheets. Does not modify layout, dimensions,
-   positioning, colors, markup, animation, or application behavior. */
+/* WorkSync global halo interactions — visual-only layer.
+   Keeps the existing green/cyan halo. Hover surfaces are defined separately below. */
 :root {
   --ws-halo-green: rgba(166, 233, 54, .48);
   --ws-halo-green-soft: rgba(166, 233, 54, .30);
   --ws-halo-cyan: rgba(56, 184, 216, .26);
+  --ws-hover-navy: #071a31;
+  --ws-hover-muted: #b8cadc;
+  --ws-hover-icon-tile: #123e63;
+  --ws-hover-icon: #65c6ef;
 }
 
-/* Only add a glow to enabled interactive controls; preserve their native hover styling. */
+/* Existing halo for enabled interactive controls; sidebar styling is not changed here. */
 :where(
   button:not(:disabled):not([aria-disabled="true"]),
   a[href],
@@ -22,7 +25,7 @@
   transition: filter .18s ease;
 }
 
-/* Icon tiles glow when their parent control is hovered or keyboard-focused. */
+/* Icon glow when its parent control is hovered or keyboard-focused. */
 :where(button, a[href], [role="button"], [role="tab"]):is(:hover, :focus-visible)
   :where(.icon, .settings-menu-icon, .sm-hub-icon, .settings-hero-icon, .card-icon, .menu-icon, svg) {
   filter:
@@ -31,7 +34,7 @@
   transition: filter .18s ease;
 }
 
-/* Standalone interactive module cards retain their own transforms and surfaces. */
+/* Standalone interactive module cards retain the same halo. */
 :where(.settings-menu-card, .sm-hub-card, .brief-card, [data-settings-open]):is(:hover, :focus-visible) {
   filter:
     drop-shadow(0 0 4px var(--ws-halo-green-soft))
@@ -52,16 +55,163 @@
   filter: none !important;
 }
 
-/* No hover glow on touch-only devices; keyboard focus remains available. */
+/* =========================================================
+   SCHEDULE MANAGEMENT HUB
+   All four cards are WHITE at rest.
+   Any hovered card mimics the former primary-card appearance.
+   ========================================================= */
+
+/* Explicit resting state, including View & Manage Schedule. */
+.sm-hub-grid > .sm-hub-card,
+.sm-hub-grid > #openScheduleManager {
+  background: #fff !important;
+  color: var(--ink) !important;
+  border-color: var(--line) !important;
+}
+
+.sm-hub-grid > .sm-hub-card small,
+.sm-hub-grid > #openScheduleManager small {
+  color: var(--muted) !important;
+}
+
+.sm-hub-grid > .sm-hub-card .sm-hub-icon,
+.sm-hub-grid > #openScheduleManager .sm-hub-icon {
+  background: #eaf5fb !important;
+  color: #127bb0 !important;
+}
+
+.sm-hub-grid > .sm-hub-card .sm-hub-arrow,
+.sm-hub-grid > #openScheduleManager .sm-hub-arrow {
+  color: #6c7d91 !important;
+}
+
+/* Pointer hover only: exact existing primary-card colors. */
+@media (hover: hover) and (pointer: fine) {
+  .sm-hub-grid > .sm-hub-card:hover {
+    background: var(--ws-hover-navy) !important;
+    border-color: var(--ws-hover-navy) !important;
+    color: #fff !important;
+  }
+
+  .sm-hub-grid > .sm-hub-card:hover strong {
+    color: #fff !important;
+  }
+
+  .sm-hub-grid > .sm-hub-card:hover small {
+    color: var(--ws-hover-muted) !important;
+  }
+
+  .sm-hub-grid > .sm-hub-card:hover .sm-hub-icon {
+    background: var(--ws-hover-icon-tile) !important;
+    color: var(--ws-hover-icon) !important;
+    filter: none !important;
+  }
+
+  .sm-hub-grid > .sm-hub-card:hover .sm-hub-arrow {
+    color: #fff !important;
+  }
+}
+
+/* =========================================================
+   BRIEFS HUB
+   Two brief cards: white at rest, navy on pointer hover.
+   ========================================================= */
+
+#briefsHubView .briefs-grid > .brief-card {
+  background: #fff;
+  color: var(--ink);
+}
+
+#briefsHubView .briefs-grid > .brief-card strong {
+  color: var(--ink);
+}
+
+#briefsHubView .briefs-grid > .brief-card span {
+  color: var(--muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #briefsHubView .briefs-grid > .brief-card:hover {
+    background: var(--ws-hover-navy) !important;
+    border-color: var(--ws-hover-navy) !important;
+    color: #fff !important;
+  }
+
+  #briefsHubView .briefs-grid > .brief-card:hover strong {
+    color: #fff !important;
+  }
+
+  #briefsHubView .briefs-grid > .brief-card:hover span {
+    color: var(--ws-hover-muted) !important;
+  }
+}
+
+/* =========================================================
+   SETTINGS HUB
+   White at rest; same navy, blue icon tile and cyan icon on hover.
+   ========================================================= */
+
+#settingsMenu > .settings-menu-card {
+  background: #fff;
+  color: var(--ink);
+}
+
+#settingsMenu > .settings-menu-card .settings-menu-copy strong {
+  color: var(--ink);
+}
+
+#settingsMenu > .settings-menu-card .settings-menu-copy > span {
+  color: var(--muted);
+}
+
+#settingsMenu > .settings-menu-card .settings-menu-icon {
+  background: #eaf5fb;
+  color: #127bb0;
+}
+
+#settingsMenu > .settings-menu-card .settings-menu-arrow {
+  color: #6c7d91;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #settingsMenu > .settings-menu-card:hover {
+    background: var(--ws-hover-navy) !important;
+    border-color: var(--ws-hover-navy) !important;
+    color: #fff !important;
+  }
+
+  #settingsMenu > .settings-menu-card:hover .settings-menu-copy strong {
+    color: #fff !important;
+  }
+
+  #settingsMenu > .settings-menu-card:hover .settings-menu-copy > span {
+    color: var(--ws-hover-muted) !important;
+  }
+
+  #settingsMenu > .settings-menu-card:hover .settings-menu-icon {
+    background: var(--ws-hover-icon-tile) !important;
+    color: var(--ws-hover-icon) !important;
+    filter: none !important;
+  }
+
+  #settingsMenu > .settings-menu-card:hover .settings-menu-arrow {
+    color: #fff !important;
+  }
+}
+
+/* Touch-only devices: no simulated hover fill. */
 @media (hover: none) {
-  :where(
-    button:not(:disabled), a[href], [role="button"], [role="tab"],
-    summary, label[for], .settings-menu-card, .sm-hub-card, .brief-card, [data-settings-open]
-  ):hover {
+  .sm-hub-grid > .sm-hub-card:hover,
+  #briefsHubView .briefs-grid > .brief-card:hover,
+  #settingsMenu > .settings-menu-card:hover {
+    background: #fff !important;
+    color: var(--ink) !important;
+    border-color: var(--line) !important;
     filter: none;
   }
 }
 
+/* Respect reduced-motion preferences. */
 @media (prefers-reduced-motion: reduce) {
   :where(
     button, a[href], [role="button"], [role="tab"], summary, label[for],
@@ -70,54 +220,4 @@
   ) {
     transition: none !important;
   }
-}
-
-/* =========================================================
-   WORKSYNC BRIEFS — NAVY HOVER
-   ========================================================= */
-
-.briefs-grid > .brief-card:hover {
-  background: #071a31 !important;
-  border-color: #071a31 !important;
-  color: #ffffff !important;
-}
-
-.briefs-grid > .brief-card:hover strong {
-  color: #ffffff !important;
-}
-
-.briefs-grid > .brief-card:hover span {
-  color: #b8cadc !important;
-}
-
-
-/* =========================================================
-   WORKSYNC SETTINGS — NAVY HOVER
-   ========================================================= */
-
-#settingsMenu > .settings-menu-card:hover {
-  background: #071a31 !important;
-  border-color: #071a31 !important;
-  color: #ffffff !important;
-}
-
-/* Settings card title */
-#settingsMenu > .settings-menu-card:hover .settings-menu-copy strong {
-  color: #ffffff !important;
-}
-
-/* Settings card description */
-#settingsMenu > .settings-menu-card:hover .settings-menu-copy > span {
-  color: #b8cadc !important;
-}
-
-/* Inner icon tile */
-#settingsMenu > .settings-menu-card:hover .settings-menu-icon {
-  background: #123e63 !important;
-  color: #65c6ef !important;
-}
-
-/* Arrow */
-#settingsMenu > .settings-menu-card:hover .settings-menu-arrow {
-  color: #ffffff !important;
 }
