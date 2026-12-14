@@ -72,36 +72,25 @@
   }
 }
 
-/* WorkSync global hover surface */
-:root {
-  --ws-hover-navy: #0C182F;
-  --ws-hover-text: #FFFFFF;
+/* Schedule Management cards: mimic primary card on hover */
+.sm-hub-card:not(.sm-hub-card-primary):hover {
+  background: #071a31 !important;
+  border-color: #071a31 !important;
+  color: #ffffff !important;
 }
 
-:where(
-  button:not(:disabled):not([aria-disabled="true"]),
-  [role="button"]:not([aria-disabled="true"]),
-  [role="tab"]:not([aria-disabled="true"]),
-  .sm-hub-card,
-  .settings-menu-card,
-  .brief-card,
-  [data-settings-open]
-):not(.nav button):is(:hover, :focus-visible) {
-  background-color: var(--ws-hover-navy) !important;
-  color: var(--ws-hover-text) !important;
-  border-color: var(--ws-hover-navy) !important;
+/* Match the primary card's description color */
+.sm-hub-card:not(.sm-hub-card-primary):hover small {
+  color: #b8cadc !important;
 }
 
-/* Keep icons visible against the navy background */
-:where(
-  button,
-  [role="button"],
-  [role="tab"],
-  .sm-hub-card,
-  .settings-menu-card,
-  .brief-card,
-  [data-settings-open]
-):not(.nav button):is(:hover, :focus-visible)
-:where(svg, i, .icon, [class*="icon"]) {
-  color: var(--ws-hover-text) !important;
+/* Match the primary card's inner icon tile */
+.sm-hub-card:not(.sm-hub-card-primary):hover .sm-hub-icon {
+  background: #123e63 !important;
+  color: #65c6ef !important;
+}
+
+/* Match the primary card's arrow */
+.sm-hub-card:not(.sm-hub-card-primary):hover .sm-hub-arrow {
+  color: #ffffff !important;
 }
