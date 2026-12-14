@@ -32,7 +32,7 @@
 }
 
 /* Standalone interactive module cards retain their own transforms and surfaces. */
-:where(.settings-menu-card, .sm-hub-card, .brief-card, [data-settings-open]):is(:hover, :focus-visible) {
+:where(.settings-menu-card, .sm--card, .brief-card, [data-settings-open]):is(:hover, :focus-visible) {
   filter:
     drop-shadow(0 0 4px var(--ws-halo-green-soft))
     drop-shadow(0 0 12px var(--ws-halo-cyan));
@@ -95,55 +95,46 @@
   color: #ffffff !important;
 }
 
-/* =========================================================
-   WORKSYNC SCHEDULE MANAGEMENT HUB
-   All cards white at rest; primary-card styling on hover.
-   ========================================================= */
-
-/* Normalize the primary card's resting state */
-.sm-hub-card-primary {
-  background: #ffffff !important;
+/* Schedule Management — normal resting state */
+#openScheduleManager:not(:hover) {
+  background: #fff !important;
   color: var(--ink) !important;
   border-color: var(--line) !important;
 }
 
-.sm-hub-card-primary small {
+#openScheduleManager:not(:hover) small {
   color: var(--muted) !important;
 }
 
-.sm-hub-card-primary .sm-hub-icon {
+#openScheduleManager:not(:hover) .sm-hub-icon {
   background: #eaf5fb !important;
   color: #127bb0 !important;
 }
 
-.sm-hub-card-primary .sm-hub-arrow {
+#openScheduleManager:not(:hover) .sm-hub-arrow {
   color: #6c7d91 !important;
 }
 
-/* All Schedule Management cards mimic the primary card on hover */
-.sm-hub-card:hover {
+/* All Schedule Management cards — matching hover state */
+.sm-hub-grid > .sm-hub-card:hover {
   background: #071a31 !important;
   border-color: #071a31 !important;
-  color: #ffffff !important;
+  color: #fff !important;
 }
 
-/* Hovered card title */
-.sm-hub-card:hover strong {
-  color: #ffffff !important;
+.sm-hub-grid > .sm-hub-card:hover strong {
+  color: #fff !important;
 }
 
-/* Hovered card description */
-.sm-hub-card:hover small {
+.sm-hub-grid > .sm-hub-card:hover small {
   color: #b8cadc !important;
 }
 
-/* Hovered card inner icon tile */
-.sm-hub-card:hover .sm-hub-icon {
+.sm-hub-grid > .sm-hub-card:hover .sm-hub-icon {
   background: #123e63 !important;
   color: #65c6ef !important;
 }
 
-/* Hovered card arrow */
-.sm-hub-card:hover .sm-hub-arrow {
-  color: #ffffff !important;
+.sm-hub-grid > .sm-hub-card:hover .sm-hub-arrow {
+  color: #fff !important;
 }
