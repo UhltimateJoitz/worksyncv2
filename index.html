@@ -2460,6 +2460,35 @@ function branchKeyFromLabel(value){
 }
 function allBranchKeys(){ return WORKSYNC_BRANCHES.map(x=>x.key); }
 
+// Shared agent-list standard: active roster membership, LOB order, then A–Z by name.
+// Callers that query the roster for selection must filter active=true at the source.
+function wsAgentBranchKey(row){
+  const key=branchKeyFromLabel(row?.lob || row?.branch || row?.schedule_lob || "");
+  return allBranchKeys().includes(key) ? key : "UNMAPPED";
+}
+function wsSortAgentRows(rows){
+  const branchOrder=allBranchKeys();
+  const agentOf=value=>value?.row||value;
+  return (rows||[]).slice().sort((a,b)=>{
+    a=agentOf(a); b=agentOf(b);
+    const ab=wsAgentBranchKey(a), bb=wsAgentBranchKey(b);
+    const ai=branchOrder.indexOf(ab), bi=branchOrder.indexOf(bb);
+    const branchCompare=(ai<0?branchOrder.length:ai)-(bi<0?branchOrder.length:bi);
+    if(branchCompare) return branchCompare;
+    const nameCompare=String(a?.name||"").localeCompare(String(b?.name||""),"en",{sensitivity:"base"});
+    if(nameCompare) return nameCompare;
+    return String(a?.employee_id||"").localeCompare(String(b?.employee_id||""),"en",{numeric:true,sensitivity:"base"});
+  });
+}
+function wsActiveAgentRows(rows){
+  return (rows||[]).filter(row=>row?.active===true);
+}
+function wsAgentPickerLabel(row){
+  const name=String(row?.name||"Unnamed agent").trim();
+  const id=String(row?.employee_id||"").trim();
+  return `${wsAgentBranchKey(row)} — ${name} · ${id}`;
+}
+
 // Alpha 5 access scope: Ops OM visibility is branch-restricted by profile.
 // Bienvenido/Bien is CCAC-only; Vic Diamzon is CMIP/CDI-only.
 let currentBranches = [];
@@ -2573,18 +2602,20 @@ function chgTime(t){ return t ? String(t).slice(0,5) : ""; }
 let chgRosterRows=[];
 async function loadChangeRoster(){
   if(!chgIsWfm()) return;
-  const {data,error}=await sb.from("roster").select("employee_id,name,lob,team_leader").order("name",{ascending:true});
+  const {data,error}=await sb.from("roster").select("employee_id,name,lob,team_leader,active").eq("active",true);
   if(error){ console.error("Roster list failed:",error); return; }
-  chgRosterRows=data||[];
-  $("chgRoster").innerHTML=chgRosterRows.map(r=>`<option value="${escapeHtml((r.name||"")+" · "+r.employee_id)}"></option>`).join("");
+  chgRosterRows=wsSortAgentRows(wsActiveAgentRows(data||[]));
+  $("chgRoster").innerHTML=chgRosterRows.map(r=>`<option value="${escapeHtml(wsAgentPickerLabel(r))}"></option>`).join("");
 }
 function chgResolve(side){
   const txt=($(`chg${side}Input`).value||"").trim().toLowerCase();
   const out=$(`chg${side}Name`);
   if(!txt){ $(`chg${side}Eid`).value=""; out.textContent=""; return; }
   const hits=chgRosterRows.filter(r=>{
-    const name=(r.name||"").trim().toLowerCase();
-    return name===txt || (name+" · "+String(r.employee_id).toLowerCase())===txt;
+    const name=String(r.name||"").trim().toLowerCase();
+    const id=String(r.employee_id||"").trim().toLowerCase();
+    const legacyLabel=(name+" · "+id);
+    return name===txt || id===txt || legacyLabel===txt || wsAgentPickerLabel(r).toLowerCase()===txt;
   });
   if(hits.length===1){
     const r=hits[0];
@@ -3111,14 +3142,14 @@ function accessRoleFromProfile(p){
 }
 function accessScopeRows(){
   const b=accessState.scopeBranch,t=accessState.scopeTL,g=accessState.scopeTeam,a=accessState.scopeAgent,q=accessNorm(accessState.search);
-  return accessState.rows.filter(r=>{
+  return wsSortAgentRows(accessState.rows.filter(r=>{
     const branchOk=b==="ALL"||r.branch===b;
     const tlOk=t==="ALL"||r.team_leader===t;
     const teamOk=g==="ALL"||r.team===g;
     const agentOk=a==="ALL"||r.employee_id===a;
     const searchOk=!q||accessNorm(r.name).includes(q)||accessNorm(r.employee_id).includes(q);
     return branchOk&&tlOk&&teamOk&&agentOk&&searchOk;
-  });
+  }));
 }
 function accessSetOptions(select,items,allLabel){
   select.innerHTML=`<option value="ALL">${escapeHtml(allLabel)}</option>`+items.map(x=>`<option value="${escapeHtml(x.value)}">${escapeHtml(x.label)}</option>`).join("");
@@ -3136,8 +3167,8 @@ function accessRebuildFilters(){
   if(!teams.includes(accessState.scopeTeam))accessState.scopeTeam="ALL";
   $("accessTeam").value=accessState.scopeTeam;
   const abase=tbase.filter(r=>accessState.scopeTeam==="ALL"||r.team===accessState.scopeTeam);
-  const agents=abase.slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")).localeCompare ? String(a.name||"").localeCompare(String(b.name||"")) : 0);
-  accessSetOptions($("accessAgent"),agents.map(x=>({value:x.employee_id,label:`${x.name} · ${x.employee_id}`})),"All Agents");
+  const agents=wsSortAgentRows(wsActiveAgentRows(abase));
+  accessSetOptions($("accessAgent"),agents.map(x=>({value:x.employee_id,label:wsAgentPickerLabel(x)})),"All Agents");
   if(!agents.some(x=>x.employee_id===accessState.scopeAgent))accessState.scopeAgent="ALL";
   $("accessAgent").value=accessState.scopeAgent;
 }
@@ -3532,7 +3563,7 @@ function teamShiftText(row){
 function renderTLTeam(targetId,filter){
   const body=$(targetId);
   if(!body) return;
-  const rows=tlTeamRows.filter(x=>teamFilterMatch(x.status,filter));
+  const rows=wsSortAgentRows(tlTeamRows.filter(x=>teamFilterMatch(x.status,filter)));
   if(!rows.length){
     body.innerHTML='<tr><td colspan="6" style="text-align:center;color:#7a899c;padding:18px">No team members match this status.</td></tr>';
     return;
@@ -3610,11 +3641,11 @@ async function loadTLHome(){
     if(!se)schedules=s||[];
   }
   const map=new Map(schedules.map(x=>[x.employee_id,x]));
-  tlTeamRows=members.map(m=>({
-    name:m.name,employee_id:m.employee_id,group_name:m.group_name,subgroup:m.subgroup,lob:m.lob,
+  tlTeamRows=wsSortAgentRows(members.map(m=>({
+    name:m.name,employee_id:m.employee_id,group_name:m.group_name,subgroup:m.subgroup,lob:m.lob,active:true,
     status:normalizeTeamStatus(map.get(m.employee_id)?.schedule_status||"NO SCHEDULE"),
     schedule:map.get(m.employee_id)||null
-  }));
+  })));
 
   $("tlTeamTitle").textContent=members.length?`${currentProfile.display_name}'s Team`:"No team members assigned";
   const weekText=tlTeamVersions.map(v=>`${branchLabel(v.lob)} ${v.week_start||"—"} to ${v.week_end||"—"}`).join(" · ");
@@ -3744,9 +3775,9 @@ async function loadTLTeamSchedule(){
   }
 
   const selectedBranch=tlSelectedScheduleBranch;
-  const members=tlTeamRows
+  const members=wsSortAgentRows(tlTeamRows
     .filter(x=>branchKeyFromLabel(x.lob)===selectedBranch)
-    .map(x=>({name:x.name,employee_id:x.employee_id,group_name:x.group_name,subgroup:x.subgroup,branch:selectedBranch}));
+    .map(x=>({name:x.name,employee_id:x.employee_id,group_name:x.group_name,subgroup:x.subgroup,branch:selectedBranch,lob:selectedBranch,active:true})));
 
   const version=tlTeamVersions
     .filter(v=>branchKeyFromLabel(v.lob)===selectedBranch)
@@ -3792,7 +3823,7 @@ async function loadTLTeamSchedule(){
   });
 
   select.innerHTML=rosterOrder.length
-    ?rosterOrder.map(m=>`<option value="${escapeHtml(m.employee_id)}">${escapeHtml(m.name)} · ${escapeHtml(m.employee_id)}</option>`).join("")
+    ?rosterOrder.map(m=>`<option value="${escapeHtml(m.employee_id)}">${escapeHtml(wsAgentPickerLabel({...m,lob:selectedBranch}))}</option>`).join("")
     :'<option>No agents mapped to this branch</option>';
   $("tlScheduleWeekPill").textContent=version
     ?`${branchLabel(selectedBranch)} · ${version.week_start||"—"} → ${version.week_end||"—"}`
@@ -5010,7 +5041,7 @@ function wfmRenderAgentRoster(){
   if(query)list=list.filter(item=>[
     item.row.name,item.row.employee_id,item.row.branch,item.row.lob,item.row.group_name,item.row.subgroup,item.row.team_leader
   ].some(value=>String(value||"").toLocaleLowerCase().includes(query)));
-  list.sort((a,b)=>String(a.row.name||"").localeCompare(String(b.row.name||"")));
+  list=wsSortAgentRows(list);
   const totalScheduled=wfmAgentItemsCache.filter(item=>!wfmIsOffStatus(item.status)).length;
   const allCounts={ALL:totalScheduled,CALL:0,BREAK:0,LUNCH:0,OTHER:0};
   wfmAgentItemsCache.filter(item=>!wfmIsOffStatus(item.status)).forEach(item=>{allCounts[wfmAgentBucket(item.status)]++;});
@@ -5121,7 +5152,7 @@ function wfmRenderTimeline(){
   head.innerHTML=`<tr><th>Employee</th>${intervals.map(start=>`<th>${wfmMinutesToTime(start)}</th>`).join("")}</tr>`;
   if(!rows.length){body.innerHTML=`<tr><td colspan="${intervals.length+1}" style="padding:24px;color:#667a91;text-align:center">No roster/schedule rows were found for ${escapeHtml(wfmBranchLabel(wfmCommandState.selectedBranch))} today.</td></tr>`;return;}
   const now=wfmCurrentMinutes();
-  body.innerHTML=rows.slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""))).map(r=>{
+  body.innerHTML=wsSortAgentRows(rows).map(r=>{
     const cells=intervals.map(start=>{
       const x=wfmRowStatusForInterval(r,start), cls=wfmStatusClass(x.status); 
       const current=wfmIntervalContains(start,now);
