@@ -71,3 +71,53 @@
     transition: none !important;
   }
 }
+
+/* =========================================================
+   WORKSYNC BRIEFS — NAVY HOVER
+   ========================================================= */
+
+.briefs-grid > .brief-card:hover {
+  background: #071a31 !important;
+  border-color: #071a31 !important;
+  color: #ffffff !important;
+}
+
+.briefs-grid > .brief-card:hover strong {
+  color: #ffffff !important;
+}
+
+.briefs-grid > .brief-card:hover span {
+  color: #b8cadc !important;
+}
+
+
+/* =========================================================
+   WORKSYNC SETTINGS — NAVY HOVER
+   ========================================================= */
+
+#settingsMenu > .settings-menu-card:hover {
+  background: #071a31 !important;
+  border-color: #071a31 !important;
+  color: #ffffff !important;
+}
+
+/* Settings card title */
+#settingsMenu > .settings-menu-card:hover .settings-menu-copy strong {
+  color: #ffffff !important;
+}
+
+/* Settings card description */
+#settingsMenu > .settings-menu-card:hover .settings-menu-copy > span {
+  color: #b8cadc !important;
+}
+
+/* Inner icon tile */
+#settingsMenu > .settings-menu-card:hover .settings-menu-icon {
+  background: #123e63 !important;
+  color: #65c6ef !important;
+}
+
+/* Arrow */
+#settingsMenu > .settings-menu-card:hover .settings-menu-arrow {
+  color: #ffffff !important;
+}
