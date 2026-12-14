@@ -10070,86 +10070,124 @@ if(nav)nav.addEventListener('click',()=>{
 </script>
 
 <style id="worksync-card-hover-final">
-/* WorkSync hub-card hover system: white at rest, navy on pointer hover. */
-@media (hover: hover) and (pointer: fine) {
-  /* Schedule Management: normalize every card, including the former primary card. */
-  #scheduleView .sm-hub-grid > button.sm-hub-card {
-    background: #ffffff !important;
-    color: #17324f !important;
-    border-color: #d9e4ee !important;
-  }
-  #scheduleView .sm-hub-grid > button.sm-hub-card .sm-hub-icon {
-    background: #eaf5fb !important;
-    color: #127bb0 !important;
-  }
-  #scheduleView .sm-hub-grid > button.sm-hub-card .sm-hub-arrow {
-    color: #6c7d91 !important;
-  }
-  #scheduleView .sm-hub-grid > button.sm-hub-card:hover {
-    background: #071a31 !important;
-    color: #ffffff !important;
-    border-color: #071a31 !important;
-  }
-  #scheduleView .sm-hub-grid > button.sm-hub-card:hover strong {
-    color: #ffffff !important;
-  }
-  #scheduleView .sm-hub-grid > button.sm-hub-card:hover small {
-    color: #b8cadc !important;
-  }
-  #scheduleView .sm-hub-grid > button.sm-hub-card:hover .sm-hub-icon {
-    background: #123e63 !important;
-    color: #65c6ef !important;
-    filter: none !important;
-  }
-  #scheduleView .sm-hub-grid > button.sm-hub-card:hover .sm-hub-arrow {
-    color: #ffffff !important;
-  }
+/*
+  Alpha 10 card hover correction.
+  Resting surfaces remain white. Pointer hover mimics the former
+  View & Manage Schedule primary-card appearance, including its icon tile.
+  This is intentionally explicit and outside a media query so the hover
+  declarations are not skipped by an unexpected pointer capability report.
+*/
 
-  /* Briefs: both cards get the same navy surface and readable text. */
-  #briefsHubView .briefs-grid > button.brief-card {
-    background: #ffffff !important;
-    color: #17324f !important;
-  }
-  #briefsHubView .briefs-grid > button.brief-card:hover {
-    background: #071a31 !important;
-    color: #ffffff !important;
-    border-color: #071a31 !important;
-  }
-  #briefsHubView .briefs-grid > button.brief-card:hover strong {
-    color: #ffffff !important;
-  }
-  #briefsHubView .briefs-grid > button.brief-card:hover span {
-    color: #b8cadc !important;
-  }
+/* SCHEDULE MANAGEMENT — white resting state */
+#scheduleView .sm-hub-grid > button.sm-hub-card,
+#scheduleView .sm-hub-grid > button#openScheduleManager {
+  background: #ffffff !important;
+  color: #17324f !important;
+  border-color: #d9e4ee !important;
+}
+#scheduleView .sm-hub-grid > button.sm-hub-card small,
+#scheduleView .sm-hub-grid > button#openScheduleManager small {
+  color: #6c7d91 !important;
+}
+#scheduleView .sm-hub-grid > button.sm-hub-card .sm-hub-icon,
+#scheduleView .sm-hub-grid > button#openScheduleManager .sm-hub-icon {
+  background: #eaf5fb !important;
+  color: #127bb0 !important;
+  filter: none !important;
+}
+#scheduleView .sm-hub-grid > button.sm-hub-card .sm-hub-arrow,
+#scheduleView .sm-hub-grid > button#openScheduleManager .sm-hub-arrow {
+  color: #6c7d91 !important;
+}
 
-  /* Settings: preserve the existing blue icon tile and cyan glyph treatment. */
-  #settingsView #settingsMenu > button.settings-menu-card {
-    background: #ffffff !important;
-    color: #17324f !important;
-  }
-  #settingsView #settingsMenu > button.settings-menu-card .settings-menu-icon {
-    background: #eaf5fb !important;
-    color: #127bb0 !important;
-  }
-  #settingsView #settingsMenu > button.settings-menu-card:hover {
-    background: #071a31 !important;
-    color: #ffffff !important;
-    border-color: #071a31 !important;
-  }
-  #settingsView #settingsMenu > button.settings-menu-card:hover .settings-menu-copy strong {
-    color: #ffffff !important;
-  }
-  #settingsView #settingsMenu > button.settings-menu-card:hover .settings-menu-copy > span {
-    color: #b8cadc !important;
-  }
-  #settingsView #settingsMenu > button.settings-menu-card:hover .settings-menu-icon {
-    background: #123e63 !important;
-    color: #65c6ef !important;
-    filter: none !important;
-  }
-  #settingsView #settingsMenu > button.settings-menu-card:hover .settings-menu-arrow {
-    color: #ffffff !important;
-  }
+/* Every Schedule Management card gets the primary-card appearance on hover. */
+#scheduleView .sm-hub-grid > button.sm-hub-card:hover,
+#scheduleView .sm-hub-grid > button#openScheduleManager:hover {
+  background: #071a31 !important;
+  color: #ffffff !important;
+  border-color: #071a31 !important;
+}
+#scheduleView .sm-hub-grid > button.sm-hub-card:hover strong,
+#scheduleView .sm-hub-grid > button#openScheduleManager:hover strong {
+  color: #ffffff !important;
+}
+#scheduleView .sm-hub-grid > button.sm-hub-card:hover small,
+#scheduleView .sm-hub-grid > button#openScheduleManager:hover small {
+  color: #b8cadc !important;
+}
+#scheduleView .sm-hub-grid > button.sm-hub-card:hover .sm-hub-icon,
+#scheduleView .sm-hub-grid > button#openScheduleManager:hover .sm-hub-icon {
+  background: #123e63 !important;
+  color: #65c6ef !important;
+  filter: none !important;
+}
+#scheduleView .sm-hub-grid > button.sm-hub-card:hover .sm-hub-arrow,
+#scheduleView .sm-hub-grid > button#openScheduleManager:hover .sm-hub-arrow {
+  color: #ffffff !important;
+}
+
+/* BRIEFS — white at rest, navy with readable copy on hover */
+#briefsHubView .briefs-grid > button.brief-card {
+  background: #ffffff !important;
+  color: #17324f !important;
+  border-color: #d9e4ee !important;
+}
+#briefsHubView .briefs-grid > button.brief-card strong {
+  color: #17324f !important;
+}
+#briefsHubView .briefs-grid > button.brief-card span {
+  color: #6c7d91 !important;
+}
+#briefsHubView .briefs-grid > button.brief-card:hover {
+  background: #071a31 !important;
+  color: #ffffff !important;
+  border-color: #071a31 !important;
+}
+#briefsHubView .briefs-grid > button.brief-card:hover strong {
+  color: #ffffff !important;
+}
+#briefsHubView .briefs-grid > button.brief-card:hover span {
+  color: #b8cadc !important;
+}
+
+/* SETTINGS — white at rest; same navy and icon palette on hover */
+#settingsView #settingsMenu > button.settings-menu-card {
+  background: #ffffff !important;
+  color: #17324f !important;
+  border-color: #d9e4ee !important;
+}
+#settingsView #settingsMenu > button.settings-menu-card .settings-menu-copy strong {
+  color: #17324f !important;
+}
+#settingsView #settingsMenu > button.settings-menu-card .settings-menu-copy > span {
+  color: #6c7d91 !important;
+}
+#settingsView #settingsMenu > button.settings-menu-card .settings-menu-icon {
+  background: #eaf5fb !important;
+  color: #127bb0 !important;
+  filter: none !important;
+}
+#settingsView #settingsMenu > button.settings-menu-card .settings-menu-arrow {
+  color: #6c7d91 !important;
+}
+#settingsView #settingsMenu > button.settings-menu-card:hover {
+  background: #071a31 !important;
+  color: #ffffff !important;
+  border-color: #071a31 !important;
+}
+#settingsView #settingsMenu > button.settings-menu-card:hover .settings-menu-copy strong {
+  color: #ffffff !important;
+}
+#settingsView #settingsMenu > button.settings-menu-card:hover .settings-menu-copy > span {
+  color: #b8cadc !important;
+}
+#settingsView #settingsMenu > button.settings-menu-card:hover .settings-menu-icon {
+  background: #123e63 !important;
+  color: #65c6ef !important;
+  filter: none !important;
+}
+#settingsView #settingsMenu > button.settings-menu-card:hover .settings-menu-arrow {
+  color: #ffffff !important;
 }
 </style>
 </body>
