@@ -59,6 +59,59 @@
   filter: drop-shadow(0 0 4px rgba(33,184,122,.7));
 }
 </style>
+
+  <style id="worksync-card-hover-overrides">
+/* Schedule Management: white at rest */
+#scheduleView .sm-hub-card,
+#settingsMenu .settings-menu-card,
+#briefsHubView .brief-card {
+  background: #fff !important;
+  color: var(--ink) !important;
+}
+
+/* Restore Schedule Management primary card to white */
+#scheduleView .sm-hub-card-primary {
+  background: #fff !important;
+  color: var(--ink) !important;
+  border-color: var(--line) !important;
+}
+
+/* Navy hover */
+#scheduleView .sm-hub-card:hover,
+#settingsMenu .settings-menu-card:hover,
+#briefsHubView .brief-card:hover {
+  background: #071a31 !important;
+  border-color: #071a31 !important;
+  color: #fff !important;
+}
+
+/* Titles and descriptions */
+#scheduleView .sm-hub-card:hover strong,
+#settingsMenu .settings-menu-card:hover strong,
+#briefsHubView .brief-card:hover strong {
+  color: #fff !important;
+}
+
+#scheduleView .sm-hub-card:hover small,
+#settingsMenu .settings-menu-card:hover .settings-menu-copy > span,
+#briefsHubView .brief-card:hover span {
+  color: #b8cadc !important;
+}
+
+/* Blue icon tiles and visible cyan icons */
+#scheduleView .sm-hub-card:hover .sm-hub-icon,
+#settingsMenu .settings-menu-card:hover .settings-menu-icon {
+  background: #123e63 !important;
+  color: #65c6ef !important;
+  filter: none !important;
+}
+
+/* Arrows */
+#scheduleView .sm-hub-card:hover .sm-hub-arrow,
+#settingsMenu .settings-menu-card:hover .settings-menu-arrow {
+  color: #fff !important;
+}
+</style>
 </head>
 <body>
 
