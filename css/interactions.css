@@ -94,3 +94,56 @@
 .sm-hub-card:not(.sm-hub-card-primary):hover .sm-hub-arrow {
   color: #ffffff !important;
 }
+
+/* =========================================================
+   WORKSYNC SCHEDULE MANAGEMENT HUB
+   All cards white at rest; primary-card styling on hover.
+   ========================================================= */
+
+/* Normalize the primary card's resting state */
+.sm-hub-card-primary {
+  background: #ffffff !important;
+  color: var(--ink) !important;
+  border-color: var(--line) !important;
+}
+
+.sm-hub-card-primary small {
+  color: var(--muted) !important;
+}
+
+.sm-hub-card-primary .sm-hub-icon {
+  background: #eaf5fb !important;
+  color: #127bb0 !important;
+}
+
+.sm-hub-card-primary .sm-hub-arrow {
+  color: #6c7d91 !important;
+}
+
+/* All Schedule Management cards mimic the primary card on hover */
+.sm-hub-card:hover {
+  background: #071a31 !important;
+  border-color: #071a31 !important;
+  color: #ffffff !important;
+}
+
+/* Hovered card title */
+.sm-hub-card:hover strong {
+  color: #ffffff !important;
+}
+
+/* Hovered card description */
+.sm-hub-card:hover small {
+  color: #b8cadc !important;
+}
+
+/* Hovered card inner icon tile */
+.sm-hub-card:hover .sm-hub-icon {
+  background: #123e63 !important;
+  color: #65c6ef !important;
+}
+
+/* Hovered card arrow */
+.sm-hub-card:hover .sm-hub-arrow {
+  color: #ffffff !important;
+}
