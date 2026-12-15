@@ -212,7 +212,7 @@
       <section class="feature real admin-card-only">
         <div class="icon">📊</div><h2>Coverage &amp; Allocation</h2>
         <p>Schedule-based interval coverage and off-phone allocation visibility for CCAC.</p>
-        <span class="tag">Reporting</span>
+        <span class="tag">Schedule Visibility</span>
         <div class="subgrid">
           <div class="subcard"><strong>Interval Coverage</strong><span>Scheduled staffing</span></div>
           <div class="subcard"><strong>Off-phone Allocation</strong><span>Breaks and lunches</span></div>
@@ -770,9 +770,9 @@
     <section id="coverageBriefView" class="view">
       <div class="heading">
         <div><h1>Coverage &amp; allocation</h1><p>CCAC · compromised 15-minute intervals · who is on break and which breaks are conflicting</p></div>
-        <div class="pill">BRIEF · CCAC</div>
+        <div class="pill">COVERAGE · CCAC</div>
       </div>
-            <div class="cov-toolbar">
+      <div class="cov-toolbar">
         <div class="field"><label>Date (PHT)</label><input type="date" id="covDate"></div>
         <button type="button" class="publish" id="covRunBtn">Run brief</button>
         <button type="button" class="secondary" id="covExportBtn" disabled>Export CSV</button>
@@ -795,8 +795,7 @@
       </div>
       <div class="sm-note" style="margin-top:12px"><strong>How status is set:</strong> Available = scheduled CIT voice agents minus everyone off-phone in the interval (breaks, lunches, BOPs, training, other). Red is below the team minimum of 2 available. Amber is 2 up to the green level. Green is at or above the green level, so green intervals are not listed. A break is conflicting only when removing it would lift cover to a better level. This brief uses the published schedule, so borrowed or manual off-phone counts are not included.</div>
     </section>
-
-        <section id="agentHomeView" class="view">
+    <section id="agentHomeView" class="view">
       <div class="heading">
         <div><h1>Good day, <span id="agentNameHeading">Agent</span></h1><p id="agentSubheading">CCAC · Agent</p></div>
         <div class="pill" id="agentDatePill">PHT</div>
@@ -8622,9 +8621,7 @@ document.addEventListener("input", e=>{
 
 
 <script>
-/* Login vs Schedule report logic removed per scope. */
-
-
+/* Login vs Schedule removed per scope. */
 const GROUP_ORDER=["CAT","CET","CIT Voice","CIT Digital","Unassigned"];
 function downloadCsv(filename, head, rows){
   const esc=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
@@ -8633,7 +8630,6 @@ function downloadCsv(filename, head, rows){
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=filename;
   document.body.appendChild(a); a.click(); a.remove();
 }
-if($("liRunBtn")) $("liRunBtn").onclick=()=>runLoginBrief();
 if($("liExportBtn")) $("liExportBtn").onclick=()=>exportLoginBriefCsv();
 if($("liDate") && !$("liDate").value) $("liDate").value=(typeof phtDate==="function"?phtDate():"");
 </script>
