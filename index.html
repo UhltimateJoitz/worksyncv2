@@ -210,15 +210,15 @@
         <button id="openCommandCenterHome">Open Command Center</button>
       </section>
       <section class="feature real admin-card-only">
-        <div class="icon">📊</div><h2>Briefs Hub</h2>
-        <p>Executive coverage briefs, morning SOD summaries, and agent login timeliness reports.</p>
-        <span class="tag">Reporting</span>
+        <div class="icon">📊</div><h2>Coverage &amp; Allocation</h2>
+        <p>Schedule-based interval visibility for agent coverage, off-phone activities, available staffing, and potential coverage gaps.</p>
+        <span class="tag">Schedule Visibility</span>
         <div class="subgrid">
-          <div class="subcard"><strong>Coverage Brief</strong><span>Hourly agent dispersion</span></div>
-          <div class="subcard"><strong>Login Brief</strong><span>First activity audit</span></div>
-          <div class="subcard"><strong>Export</strong><span>Excel & CSV</span></div>
+          <div class="subcard"><strong>Interval Coverage</strong><span>15-minute staffing view</span></div>
+          <div class="subcard"><strong>Agent Allocation</strong><span>Breaks and lunches</span></div>
+          <div class="subcard"><strong>Coverage Gaps</strong><span>Visibility indicators</span></div>
         </div>
-        <button id="openBriefsHome">Open Briefs Hub</button>
+        <button id="openCoverageAllocationHome">Open Coverage &amp; Allocation</button>
       </section>
       <section class="feature real admin-card-only">
         <div class="icon">🧪</div><h2>Break Dispersion Engine</h2>
@@ -3331,7 +3331,7 @@ async function loadSession(){
   const saved=sessionStorage.getItem("worksync.activeView");
   if(saved){
     const branch=effectiveBranch();
-    const allowed=branch==="wfm"||branch==="admin"?["home","wfmCommandCenter","wfmRequests","requestsHub","schedule","breakDispersion","briefsHub","coverageBrief","rosterAdmin","access"]:["home","agentHome","agentSchedule","requestsHub","agentRequests","viewRequests","tlHome","tlSchedule","myTeam","tlRoster","tlRequests","tlViewRequests","omHome","omMyTLs","omRequests","omViewRequests"];
+    const allowed=branch==="wfm"||branch==="admin"?["home","wfmCommandCenter","wfmRequests","requestsHub","schedule","breakDispersion","coverageBrief","rosterAdmin","access"]:["home","agentHome","agentSchedule","requestsHub","agentRequests","viewRequests","tlHome","tlSchedule","myTeam","tlRoster","tlRequests","tlViewRequests","omHome","omMyTLs","omRequests","omViewRequests"];
     if(allowed.includes(saved)) showView(saved);
   }
 }
@@ -8104,7 +8104,7 @@ $("settingsNav")?.addEventListener("click", () => showView("settings"));
 $("databaseSettingsNav")?.addEventListener("click", () => showView("settings"));
 $("openSettingsHome")?.addEventListener("click", () => showView("settings"));
 $("openCommandCenterHome")?.addEventListener("click", () => showView("verintWorkspace"));
-$("openBriefsHome")?.addEventListener("click", () => showView("coverageBrief"));
+$("openCoverageAllocationHome")?.addEventListener("click", () => showView("coverageBrief"));
 $("openBreakDispersionHome")?.addEventListener("click", () => showView("breakDispersion"));
 
 // Diagnostics Actions
@@ -9517,9 +9517,4 @@ if(nav)nav.addEventListener('click',()=>{
   restoreExpectedViewOrder();
 
   // If a later script detaches/reorders a workspace view, restore it automatically.
-  const observer = new MutationObserver(() => restoreExpectedViewOrder());
-  observer.observe(content, { childList: true });
-})();
-</script>
-</body>
-</html>
+  const observer = new MutationObserver((
