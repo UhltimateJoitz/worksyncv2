@@ -141,7 +141,7 @@
   <nav class="nav">
     <button class="active" id="homeNav">⌂ Home</button>
     <button class="admin-only" id="scheduleNav">▣ Schedule Management</button>
-    <button class="admin-only" id="briefsNav">▤ Coverage &amp; Allocation</button>
+    <button class="admin-only" id="briefsNav">▦ Coverage &amp; Allocation</button>
     <button class="admin-only" id="verintWorkspaceNav">▦ Command Center</button>
     <button class="roster-access" id="rosterNav">♙ Roster</button>
     <button class="admin-only" id="requestsNav">✎ Requests</button>
@@ -211,14 +211,14 @@
       </section>
       <section class="feature real admin-card-only">
         <div class="icon">📊</div><h2>Coverage &amp; Allocation</h2>
-        <p>Schedule-based interval visibility for agent coverage, off-phone activities, available staffing, and potential coverage gaps.</p>
-        <span class="tag">Schedule Visibility</span>
+        <p>Schedule-based interval coverage and off-phone allocation visibility for CCAC.</p>
+        <span class="tag">Reporting</span>
         <div class="subgrid">
-          <div class="subcard"><strong>Interval Coverage</strong><span>15-minute staffing view</span></div>
-          <div class="subcard"><strong>Agent Allocation</strong><span>Breaks and lunches</span></div>
-          <div class="subcard"><strong>Coverage Gaps</strong><span>Visibility indicators</span></div>
+          <div class="subcard"><strong>Interval Coverage</strong><span>Scheduled staffing</span></div>
+          <div class="subcard"><strong>Off-phone Allocation</strong><span>Breaks and lunches</span></div>
+          <div class="subcard"><strong>Coverage Export</strong><span>CSV visibility</span></div>
         </div>
-        <button id="openCoverageAllocationHome">Open Coverage &amp; Allocation</button>
+        <button id="openBriefsHome">Open Coverage &amp; Allocation</button>
       </section>
       <section class="feature real admin-card-only">
         <div class="icon">🧪</div><h2>Break Dispersion Engine</h2>
@@ -241,9 +241,6 @@
 
 <!-- Weekly schedule browser / day detail surface -->
 <section id="scheduleManageView" class="view">
-  <div style="margin-bottom:12px">
-    <button type="button" class="secondary" id="scheduleManageBackBtn">← Back to Schedule Management</button>
-  </div>
   <div class="heading">
     <div>
       <h1>View &amp; Manage Schedule</h1>
@@ -722,18 +719,16 @@
     </section>
     <section id="scheduleChangesView" class="view">
       <div style="margin-bottom:12px">
-        <button type="button" class="secondary" id="scheduleChangesBackBtn">← Back to Schedule Management</button>
-      </div>
-      <div style="margin-bottom:12px">
         <h1 style="margin:0">Schedule Changes</h1>
-        <p class="muted" style="margin:4px 0 0">Future-date Swap In and Swap Off requests, with approval references and an audit log.</p>
+        <p class="muted" style="margin:4px 0 0">Approved edits and swaps, with who made them and the approval reference. The log is read-only for everyone.</p>
       </div>
       <div id="chgFormWrap">
-        <div class="sm-note"><strong>WFM schedule swaps.</strong> Swaps can only be made for future dates. Same-day and past-date swaps are not allowed. Select two agents on the same target date, enter the approval reference and reason, then preview before applying.</div>
+        <div class="sm-note"><strong>Make a change (WFM).</strong> Enter the approval reference from the email, then preview before applying. The change updates the current published schedule and is logged.</div>
         <div class="chg-top">
-          <div class="field"><label>Swap type</label> <select id="chgType">
-  <option value="SWAP_IN">Swap In — exchange two working shifts</option>
-  <option value="SWAP_OFF">Swap Off — exchange a working shift with an off-day</option>
+          <div class="field"><label>Type</label> <select id="chgType">
+  <option value="EDIT">Edit one shift</option>
+  <option value="SHIFT_SWAP">Same-day shift exchange</option>
+  <option value="OFFDAY_SWAP">Off-day exchange (two dates)</option>
 </select> </div>
           <div class="field" style="flex:2"><label>Approval ref (email subject, date, approver)</label><input id="chgRef" placeholder="e.g. Swap request · 20 Oct · approved by J. Par"></div>
           <div class="field" style="flex:2"><label>Reason</label><input id="chgReason" placeholder="Short reason"></div>
@@ -743,20 +738,19 @@
           <div class="chg-side">
             <div class="lst-head">Agent A</div>
             <div class="field"><label>Agent name</label><input id="chgAInput" list="chgRoster" placeholder="Start typing a name"><input type="hidden" id="chgAEid"><div id="chgAName" class="chg-name"></div></div>
-            <div class="field"><label>Target date</label><input type="date" id="chgADate"></div>
-            <div class="field" style="display:none"><label>Published status</label><select id="chgAStatus"><option value="WORKING">WORKING</option><option value="OFF">OFF</option><option value="VL">VL</option><option value="ML">ML</option><option value="SL">SL</option></select></div>
-            <div class="chg-times" style="display:none"><div class="field"><label>Start</label><input type="time" id="chgAStart"></div><div class="field"><label>End</label><input type="time" id="chgAEnd"></div></div>
+            <div class="field"><label>Date</label><input type="date" id="chgADate"></div>
+            <div class="field"><label>New status</label><select id="chgAStatus"><option value="WORKING">WORKING</option><option value="OFF">OFF</option><option value="VL">VL</option><option value="ML">ML</option><option value="SL">SL</option></select></div>
+            <div class="chg-times"><div class="field"><label>Start</label><input type="time" id="chgAStart"></div><div class="field"><label>End</label><input type="time" id="chgAEnd"></div></div>
           </div>
-          <div class="chg-side" id="chgBWrap">
+          <div class="chg-side" id="chgBWrap" style="display:none">
             <div class="lst-head">Agent B</div>
             <div class="field"><label>Agent name</label><input id="chgBInput" list="chgRoster" placeholder="Start typing a name"><input type="hidden" id="chgBEid"><div id="chgBName" class="chg-name"></div></div>
-            <div class="field"><label>Same target date</label><input type="date" id="chgBDate" disabled></div>
-            <div class="field" style="display:none"><label>Published status</label><select id="chgBStatus"><option value="WORKING">WORKING</option><option value="OFF">OFF</option><option value="VL">VL</option><option value="ML">ML</option><option value="SL">SL</option></select></div>
-            <div class="chg-times" style="display:none"><div class="field"><label>Start</label><input type="time" id="chgBStart"></div><div class="field"><label>End</label><input type="time" id="chgBEnd"></div></div>
+            <div class="field"><label>Date</label><input type="date" id="chgBDate"></div>
+            <div class="field"><label>New status</label><select id="chgBStatus"><option value="WORKING">WORKING</option><option value="OFF">OFF</option><option value="VL">VL</option><option value="ML">ML</option><option value="SL">SL</option></select></div>
+            <div class="chg-times"><div class="field"><label>Start</label><input type="time" id="chgBStart"></div><div class="field"><label>End</label><input type="time" id="chgBEnd"></div></div>
           </div>
         </div>
-        <div class="chg-actions"><button class="secondary" id="chgPreviewBtn">Preview swap</button><button id="chgApplyBtn">Apply swap</button></div>
-        <div id="chgBackendNote" class="sm-note" style="display:none"></div>
+        <div class="chg-actions"><button class="secondary" id="chgPreviewBtn">Preview</button><button id="chgApplyBtn">Apply change</button></div>
         <div id="chgPreview"></div>
         <div id="chgResult"></div>
       </div>
@@ -775,11 +769,10 @@
     </section>
     <section id="coverageBriefView" class="view">
       <div class="heading">
-        <div><h1>Coverage &amp; Allocation</h1><p>CCAC · schedule visibility across 15-minute intervals · available coverage and off-phone allocation</p></div>
-        <div class="pill">SCHEDULE VISIBILITY · CCAC</div>
+        <div><h1>Coverage &amp; allocation</h1><p>CCAC · compromised 15-minute intervals · who is on break and which breaks are conflicting</p></div>
+        <div class="pill">BRIEF · CCAC</div>
       </div>
-      
-      <div class="cov-toolbar">
+            <div class="cov-toolbar">
         <div class="field"><label>Date (PHT)</label><input type="date" id="covDate"></div>
         <button type="button" class="publish" id="covRunBtn">Run brief</button>
         <button type="button" class="secondary" id="covExportBtn" disabled>Export CSV</button>
@@ -1551,7 +1544,7 @@
     </section>
 
   </main>
-</div>
+</section>
 
 <script>  
     window.WorkSyncSandboxFixtures = (() => {
@@ -2516,70 +2509,50 @@ function chgResolve(side){
     out.textContent = hits.length>1 ? "More than one match. Pick the exact entry from the list." : "No roster match. Pick a name from the list.";
   }
 }
-/* WorkSync V2 — Future-date Swap In / Swap Off workflow. */
-function chgTodayManila(){
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit"
-  }).formatToParts(new Date());
-  const p = Object.fromEntries(parts.filter(x => x.type !== "literal").map(x => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}`;
-}
-function chgTomorrowManila(){
-  const d = new Date(`${chgTodayManila()}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0,10);
-}
-function chgActiveEnvironment(){
-  return window.WorkSyncDB?.getEnvironment?.() || localStorage.getItem("worksync.active_db_env") || "production";
-}
-function chgRefreshBackendNotice(){
-  const env = chgActiveEnvironment();
-  const button = $("chgApplyBtn");
-  const note = $("chgBackendNote");
-  const sandbox = env === "sandbox";
-  if (button) {
-    button.disabled = sandbox;
-    button.title = sandbox ? "Neon Sandbox is preview-only for Schedule Changes until its dedicated apply route is implemented." : "Apply the reviewed swap to the published schedule.";
-  }
-  if (note) {
-    note.style.display = "";
-    note.textContent = sandbox
-      ? "Neon Sandbox is currently preview-only for Schedule Changes. Apply is disabled here because Sandbox blocks schedule RPC writes; no Production write will be sent."
-      : "Production Apply uses apply_schedule_swap_v2. Install the accompanying SQL migration in Supabase before applying swaps.";
-  }
-}
+/* WorkSync V2 — Schedule Changes exchange modes
+   Replace the existing block from `async function chgCurrent(eid,date){`
+   through the closing brace of `async function chgApply(){`.
+   Keep the existing `loadChangeLog()` function immediately after this block.
+*/
 
 async function chgLoadPublishedRows(employeeIds, dates) {
   const ids = [...new Set(employeeIds.map(x => String(x || "").trim()).filter(Boolean))];
   const dayList = [...new Set(dates.map(x => String(x || "").slice(0, 10)).filter(Boolean))];
-  if (ids.length !== 2 || dayList.length !== 1) throw new Error("Select two agents and one shared target date.");
-  const date = dayList[0];
+  if (!ids.length || !dayList.length) throw new Error("Select both agents and all required dates.");
+
+  const dateFrom = [...dayList].sort()[0];
+  const dateTo = [...dayList].sort().at(-1);
   const { data: versions, error: versionError } = await sb.from("schedule_versions")
     .select("id,week_start,week_end,version_number,published_at,lob")
     .eq("status", "published")
     .eq("lob", "CCAC")
-    .lte("week_start", date)
-    .gte("week_end", date)
+    .lte("week_start", dateFrom)
+    .gte("week_end", dateTo)
     .order("published_at", { ascending: false, nullsFirst: false })
     .order("version_number", { ascending: false })
     .limit(1);
   if (versionError) throw versionError;
   const version = versions?.[0];
-  if (!version) throw new Error("No published CCAC schedule version covers the selected date.");
+  if (!version) throw new Error("No single published CCAC schedule version covers the selected date(s).");
 
   const { data: rows, error: rowsError } = await sb.from("schedules")
     .select("id,employee_id,schedule_date,schedule_status,shift_start,shift_end,schedule_version_id")
     .eq("schedule_version_id", version.id)
     .in("employee_id", ids)
-    .eq("schedule_date", date);
+    .in("schedule_date", dayList);
   if (rowsError) throw rowsError;
-  const rowMap = new Map((rows || []).map(r => [
-    `${String(r.employee_id).trim()}|${String(r.schedule_date).slice(0, 10)}`, r
-  ]));
-  const missing = ids.filter(eid => !rowMap.has(`${eid}|${date}`));
-  if (missing.length) throw new Error(`Published schedule row missing for ${missing.join(" and ")} on ${date}. Nothing was changed.`);
 
-  const scheduleIds = (rows || []).map(r => r.id);
+  const rowMap = new Map((rows || []).map(r => [
+    `${String(r.employee_id).trim()}|${String(r.schedule_date).slice(0, 10)}`,
+    r
+  ]));
+  const missing = [];
+  ids.forEach(eid => dayList.forEach(date => {
+    if (!rowMap.has(`${eid}|${date}`)) missing.push(`${eid} on ${date}`);
+  }));
+  if (missing.length) throw new Error(`Published schedule row missing: ${missing.join("; ")}. Nothing can be previewed or applied.`);
+
+  const scheduleIds = rows.map(r => r.id);
   let activities = [];
   if (scheduleIds.length) {
     const { data, error } = await sb.from("schedule_activities")
@@ -2592,9 +2565,32 @@ async function chgLoadPublishedRows(employeeIds, dates) {
   return { version, rows: rows || [], rowMap, activities };
 }
 
+async function chgCurrent(eid, date) {
+  // Keep Edit preview aligned with the existing apply_schedule_change RPC:
+  // inspect published versions newest-first and use the newest version that has this row.
+  const { data: versions, error: versionError } = await sb.from("schedule_versions")
+    .select("id,published_at")
+    .eq("status", "published")
+    .order("published_at", { ascending: false, nullsFirst: false });
+  if (versionError) throw versionError;
+  for (const version of (versions || [])) {
+    const { data: rows, error } = await sb.from("schedules")
+      .select("id,employee_id,schedule_date,schedule_status,shift_start,shift_end,schedule_version_id")
+      .eq("schedule_version_id", version.id)
+      .eq("employee_id", eid)
+      .eq("schedule_date", date)
+      .order("id", { ascending: false })
+      .limit(1);
+    if (error) throw error;
+    if (rows?.[0]) return rows[0];
+  }
+  return null;
+}
+
 function chgReadSide(p) {
+  const eid = ($(`chg${p}Eid`)?.value || "").trim();
   return {
-    employee_id: ($(`chg${p}Eid`)?.value || "").trim(),
+    employee_id: eid,
     schedule_date: $(`chg${p}Date`)?.value || "",
     schedule_status: $(`chg${p}Status`)?.value || "",
     shift_start: $(`chg${p}Start`)?.value || null,
@@ -2603,16 +2599,24 @@ function chgReadSide(p) {
 }
 
 function chgValidate() {
-  const type = $("chgType")?.value || "";
+  const type = $("chgType")?.value || "EDIT";
   const a = chgReadSide("A");
   const b = chgReadSide("B");
-  if (!["SWAP_IN", "SWAP_OFF"].includes(type)) return "Choose Swap In or Swap Off.";
   if (!a.employee_id) return "Pick Agent A from the roster list.";
-  if (!b.employee_id) return "Pick Agent B from the roster list.";
-  if (a.employee_id === b.employee_id) return "A swap requires two different agents.";
-  if (!a.schedule_date) return "Select the target date.";
-  if (a.schedule_date <= chgTodayManila()) return "Schedule swaps are only allowed for future dates. Same-day and past-date swaps are not permitted.";
-  if (b.schedule_date !== a.schedule_date) return "Both agents must use the same target date.";
+  if (!a.schedule_date) return "Select the required date.";
+  if (type !== "EDIT" && !b.employee_id) return "Pick Agent B from the roster list.";
+  if (type !== "EDIT" && a.employee_id === b.employee_id) return "A schedule exchange requires two different agents.";
+  if (type === "EDIT" && a.schedule_status === "WORKING") {
+    if (!a.shift_start || !a.shift_end) return "WORKING needs a start and end time.";
+    if (a.shift_end <= a.shift_start) return "Shift end must be later than shift start.";
+  }
+  if (type === "SHIFT_SWAP" && a.schedule_date !== b.schedule_date) {
+    return "A same-day shift exchange requires the same date for both agents.";
+  }
+  if (type === "OFFDAY_SWAP") {
+    if (!b.schedule_date) return "Select the second date for the off-day exchange.";
+    if (a.schedule_date === b.schedule_date) return "An off-day exchange requires two different dates.";
+  }
   if (!String($("chgRef")?.value || "").trim()) return "Approval reference is required.";
   if (!String($("chgReason")?.value || "").trim()) return "Reason is required.";
   return "";
@@ -2631,99 +2635,74 @@ function chgPortableActivityCheck(activities) {
     .map(a => String(a.activity_type || "").trim())
     .filter(name => !allowed.has(name.toLowerCase())))];
   if (unsupported.length) {
-    throw new Error(`Swap blocked: these activities are not currently transferable automatically: ${unsupported.join(", ")}. Have WFM review them first.`);
+    throw new Error(`Exchange blocked: these scheduled activities are not automatically transferable: ${unsupported.join(", ")}. Have WFM review them first.`);
   }
-}
-
-function chgExpectedRows(rows){
-  return rows.map(r => ({
-    id: String(r.id),
-    employee_id: String(r.employee_id),
-    schedule_date: String(r.schedule_date).slice(0,10),
-    schedule_status: r.schedule_status,
-    shift_start: r.shift_start,
-    shift_end: r.shift_end
-  }));
-}
-
-function chgActivitySignature(activities){
-  return (activities || []).map(a => [
-    String(a.activity_type || "").trim().toLowerCase(),
-    String(a.start_time || "").slice(0,8),
-    String(a.end_time || "").slice(0,8)
-  ].join("|" )).sort().join(";" );
 }
 
 async function chgBuildSwapPreview(type, a, b) {
-  const date = a.schedule_date;
-  const loaded = await chgLoadPublishedRows([a.employee_id, b.employee_id], [date]);
-  const aRow = loaded.rowMap.get(`${a.employee_id}|${date}`);
-  const bRow = loaded.rowMap.get(`${b.employee_id}|${date}`);
-  const status = r => String(r.schedule_status || "").trim().toUpperCase();
-  const activitiesA = loaded.activities.filter(x => String(x.schedule_id) === String(aRow.id));
-  const activitiesB = loaded.activities.filter(x => String(x.schedule_id) === String(bRow.id));
-  let html = "";
-  let activityCount = 0;
+  const dateA = a.schedule_date;
+  const dateB = type === "SHIFT_SWAP" ? dateA : b.schedule_date;
+  const loaded = await chgLoadPublishedRows([a.employee_id, b.employee_id], [dateA, dateB]);
+  const get = (eid, date) => loaded.rowMap.get(`${eid}|${date}`);
+  const a1 = get(a.employee_id, dateA);
+  const b1 = get(b.employee_id, dateA);
 
-  if (type === "SWAP_IN") {
-    if (status(aRow) !== "WORKING" || status(bRow) !== "WORKING") {
-      throw new Error("Swap In requires both agents to be WORKING on the selected future date.");
+  if (type === "SHIFT_SWAP") {
+    if (String(a1.schedule_status).toUpperCase() !== "WORKING" || String(b1.schedule_status).toUpperCase() !== "WORKING") {
+      throw new Error("Same-day shift exchange requires both agents to be WORKING on the selected date.");
     }
-    if (!aRow.shift_start || !aRow.shift_end || !bRow.shift_start || !bRow.shift_end) {
-      throw new Error("Both published WORKING rows must have valid start and end times.");
+    if (!a1.shift_start || !a1.shift_end || !b1.shift_start || !b1.shift_end) {
+      throw new Error("Both published WORKING rows must have valid shift start and end times.");
     }
-    chgPortableActivityCheck([...activitiesA, ...activitiesB]);
-    const sameShift = chgTime(aRow.shift_start) === chgTime(bRow.shift_start) && chgTime(aRow.shift_end) === chgTime(bRow.shift_end);
-    const sameActivities = chgActivitySignature(activitiesA) === chgActivitySignature(activitiesB);
-    if (sameShift && sameActivities) throw new Error("These agents already have identical shifts and activities; there is nothing to exchange.");
-    activityCount = activitiesA.length + activitiesB.length;
-    html = [
-      `<div><strong>${escapeHtml(aRow.employee_id)}</strong> · ${escapeHtml(date)} — ${escapeHtml(chgDisplayShift(aRow))} → <strong>${escapeHtml(chgDisplayShift({ ...aRow, shift_start: bRow.shift_start, shift_end: bRow.shift_end }))}</strong>. ${activitiesB.length} break/lunch/BOP record(s) received from Agent B.</div>`,
-      `<div><strong>${escapeHtml(bRow.employee_id)}</strong> · ${escapeHtml(date)} — ${escapeHtml(chgDisplayShift(bRow))} → <strong>${escapeHtml(chgDisplayShift({ ...bRow, shift_start: aRow.shift_start, shift_end: aRow.shift_end }))}</strong>. ${activitiesA.length} break/lunch/BOP record(s) received from Agent A.</div>`,
-      `<div class="muted" style="margin-top:6px">Both agents remain WORKING. Their start times, end times, and compatible break/lunch/BOP activities will be exchanged as one shift package.</div>`
+    if (String(a1.shift_start).slice(0, 5) === String(b1.shift_start).slice(0, 5) &&
+        String(a1.shift_end).slice(0, 5) === String(b1.shift_end).slice(0, 5)) {
+      throw new Error("These agents already have identical shift times; there is nothing to exchange.");
+    }
+    const rowIds = new Set([a1.id, b1.id]);
+    const relevant = loaded.activities.filter(x => rowIds.has(x.schedule_id));
+    chgPortableActivityCheck(relevant);
+    const actsA = relevant.filter(x => x.schedule_id === a1.id).length;
+    const actsB = relevant.filter(x => x.schedule_id === b1.id).length;
+    const html = [
+      `<div><strong>${escapeHtml(a1.employee_id)}</strong> · ${escapeHtml(dateA)} — ${escapeHtml(chgDisplayShift(a1))} → <strong>${escapeHtml(chgDisplayShift({ ...a1, shift_start: b1.shift_start, shift_end: b1.shift_end }))}</strong> · ${actsA} activity record(s) move with the exchanged shift.</div>`,
+      `<div><strong>${escapeHtml(b1.employee_id)}</strong> · ${escapeHtml(dateA)} — ${escapeHtml(chgDisplayShift(b1))} → <strong>${escapeHtml(chgDisplayShift({ ...b1, shift_start: a1.shift_start, shift_end: a1.shift_end }))}</strong> · ${actsB} activity record(s) move with the exchanged shift.</div>`
     ].join("");
-  } else if (type === "SWAP_OFF") {
-    const aWorking = status(aRow) === "WORKING";
-    const bWorking = status(bRow) === "WORKING";
-    const aOff = status(aRow) === "OFF";
-    const bOff = status(bRow) === "OFF";
-    if (!((aWorking && bOff) || (aOff && bWorking))) {
-      throw new Error("Swap Off requires exactly one agent to be WORKING and the other to be OFF on the selected future date. VL, ML, SL, or two matching statuses are not eligible.");
-    }
-    const workingRow = aWorking ? aRow : bRow;
-    const offRow = aOff ? aRow : bRow;
-    const workingActivities = aWorking ? activitiesA : activitiesB;
-    const offActivities = aOff ? activitiesA : activitiesB;
-    if (!workingRow.shift_start || !workingRow.shift_end) throw new Error("The agent currently WORKING must have a valid published shift start and end time.");
-    if (offActivities.length) throw new Error("Swap Off blocked: the OFF schedule row already contains activity records. Have WFM review that row first.");
-    chgPortableActivityCheck(workingActivities);
-    activityCount = workingActivities.length;
-    const nextA = aWorking
-      ? { ...aRow, schedule_status: "OFF", shift_start: null, shift_end: null }
-      : { ...aRow, schedule_status: "WORKING", shift_start: workingRow.shift_start, shift_end: workingRow.shift_end };
-    const nextB = bWorking
-      ? { ...bRow, schedule_status: "OFF", shift_start: null, shift_end: null }
-      : { ...bRow, schedule_status: "WORKING", shift_start: workingRow.shift_start, shift_end: workingRow.shift_end };
-    html = [
-      `<div><strong>${escapeHtml(aRow.employee_id)}</strong> · ${escapeHtml(date)} — ${escapeHtml(chgDisplayShift(aRow))} → <strong>${escapeHtml(chgDisplayShift(nextA))}</strong></div>`,
-      `<div><strong>${escapeHtml(bRow.employee_id)}</strong> · ${escapeHtml(date)} — ${escapeHtml(chgDisplayShift(bRow))} → <strong>${escapeHtml(chgDisplayShift(nextB))}</strong></div>`,
-      `<div class="muted" style="margin-top:6px">The current working agent becomes OFF. The current OFF agent takes over the full published shift, including ${activityCount} compatible break/lunch/BOP activity record(s).</div>`
-    ].join("");
-  } else {
-    throw new Error("Unsupported swap type.");
+    return { mode: type, employeeA: a.employee_id, employeeB: b.employee_id, dateA, dateB, versionId: loaded.version.id, expectedRows: loaded.rows.map(r => ({ employee_id: r.employee_id, schedule_date: String(r.schedule_date).slice(0, 10), schedule_status: r.schedule_status, shift_start: r.shift_start, shift_end: r.shift_end })), activityCount: relevant.length, html };
   }
 
-  return {
-    mode: type,
-    employeeA: a.employee_id,
-    employeeB: b.employee_id,
-    dateA: date,
-    dateB: date,
-    versionId: loaded.version.id,
-    expectedRows: chgExpectedRows([aRow, bRow]),
-    activityCount,
-    html
-  };
+  const a2 = get(a.employee_id, dateB);
+  const b2 = get(b.employee_id, dateB);
+  const status = r => String(r.schedule_status || "").trim().toUpperCase();
+  const patternOne = status(a1) === "WORKING" && status(a2) === "OFF" &&
+                     status(b1) === "OFF" && status(b2) === "WORKING";
+  const patternTwo = status(a1) === "OFF" && status(a2) === "WORKING" &&
+                     status(b1) === "WORKING" && status(b2) === "OFF";
+  if (!patternOne && !patternTwo) {
+    throw new Error("Off-day exchange requires a reciprocal pattern across the two dates: one agent WORKING then OFF, and the other OFF then WORKING.");
+  }
+
+  const offRows = [a1, a2, b1, b2].filter(r => status(r) === "OFF");
+  const offIds = new Set(offRows.map(r => r.id));
+  const workingIds = new Set([a1, a2, b1, b2].filter(r => status(r) === "WORKING").map(r => r.id));
+  const relevant = loaded.activities.filter(x => [...offIds, ...workingIds].includes(x.schedule_id));
+  if (relevant.some(x => offIds.has(x.schedule_id))) {
+    throw new Error("Off-day exchange blocked: an OFF row already contains activity records. Review that schedule row first.");
+  }
+  chgPortableActivityCheck(relevant);
+  const html = [
+    `<div><strong>${escapeHtml(a1.employee_id)}</strong> · ${escapeHtml(dateA)} — ${escapeHtml(chgDisplayShift(a1))} → <strong>${escapeHtml(chgDisplayShift(b1))}</strong></div>`,
+    `<div><strong>${escapeHtml(b1.employee_id)}</strong> · ${escapeHtml(dateA)} — ${escapeHtml(chgDisplayShift(b1))} → <strong>${escapeHtml(chgDisplayShift(a1))}</strong></div>`,
+    `<div><strong>${escapeHtml(a2.employee_id)}</strong> · ${escapeHtml(dateB)} — ${escapeHtml(chgDisplayShift(a2))} → <strong>${escapeHtml(chgDisplayShift(b2))}</strong></div>`,
+    `<div><strong>${escapeHtml(b2.employee_id)}</strong> · ${escapeHtml(dateB)} — ${escapeHtml(chgDisplayShift(b2))} → <strong>${escapeHtml(chgDisplayShift(a2))}</strong></div>`,
+    `<div class="muted" style="margin-top:6px">${relevant.length} break/lunch/BOP record(s) will move with the working shifts. Both agents' WORKING/OFF patterns will exchange across the two dates.</div>`
+  ].join("");
+  return { mode: type, employeeA: a.employee_id, employeeB: b.employee_id, dateA, dateB, versionId: loaded.version.id, expectedRows: loaded.rows.map(r => ({ employee_id: r.employee_id, schedule_date: String(r.schedule_date).slice(0, 10), schedule_status: r.schedule_status, shift_start: r.shift_start, shift_end: r.shift_end })), activityCount: relevant.length, html };
+}
+
+function chgSummaryLine(x, cur) {
+  const now = x.schedule_status + (x.shift_start && x.shift_end ? " " + x.shift_start + "–" + x.shift_end : "");
+  const was = cur ? cur.schedule_status + (cur.shift_start && cur.shift_end ? " " + chgTime(cur.shift_start) + "–" + chgTime(cur.shift_end) : "") : "no published row";
+  return `<div><strong>${escapeHtml(x.employee_id)}</strong> · ${escapeHtml(x.schedule_date)} — ${escapeHtml(was)} → <strong>${escapeHtml(now)}</strong></div>`;
 }
 
 async function chgPreview() {
@@ -2734,56 +2713,80 @@ async function chgPreview() {
   }
   const type = $("chgType").value;
   try {
+    if (type === "EDIT") {
+      const side = chgReadSide("A");
+      const current = await chgCurrent(side.employee_id, side.schedule_date);
+      if (!current) throw new Error(`No published schedule row for ${side.employee_id} on ${side.schedule_date}.`);
+      const html = `<div class="chg-preview"><div style="font-weight:800;margin-bottom:6px">Edit preview</div>${chgSummaryLine(side, current)}<div class="muted" style="margin-top:8px;font-size:12px">Ref: ${escapeHtml($("chgRef").value.trim())}</div></div>`;
+      $("chgPreview").innerHTML = html;
+      return { mode: "EDIT", sides: [side] };
+    }
     const plan = await chgBuildSwapPreview(type, chgReadSide("A"), chgReadSide("B"));
-    const heading = type === "SWAP_IN" ? "Swap In preview" : "Swap Off preview";
-    $("chgPreview").innerHTML = `<div class="chg-preview"><div style="font-weight:800;margin-bottom:6px">${heading}</div>${plan.html}<div class="muted" style="margin-top:8px;font-size:12px">Approval ref: ${escapeHtml($("chgRef").value.trim())}</div></div>`;
+    $("chgPreview").innerHTML = `<div class="chg-preview"><div style="font-weight:800;margin-bottom:6px">${type === "SHIFT_SWAP" ? "Same-day shift exchange preview" : "Off-day exchange preview"}</div>${plan.html}<div class="muted" style="margin-top:8px;font-size:12px">Ref: ${escapeHtml($("chgRef").value.trim())}</div></div>`;
     return plan;
   } catch (error) {
-    console.error("Schedule swap preview failed:", error);
+    console.error("Schedule change preview failed:", error);
     $("chgPreview").innerHTML = '<div class="banner warn">Preview blocked: ' + escapeHtml(error.message || String(error)) + '</div>';
     return null;
   }
 }
 
 async function chgApply() {
-  if (chgActiveEnvironment() === "sandbox") {
-    $("chgResult").innerHTML = '<div class="banner warn">Apply is disabled in Neon Sandbox. Preview only; no Production write was sent.</div>';
-    return;
-  }
   const plan = await chgPreview();
   if (!plan) return;
   const type = $("chgType").value;
-  const swapLabel = type === "SWAP_IN" ? "Swap In" : "Swap Off";
-  if (!confirm(`Apply this ${swapLabel} for ${plan.dateA}? The published schedules, compatible activities, change log, and notifications will be updated together.`)) return;
+  const confirmation = type === "EDIT"
+    ? "Apply this approved schedule edit? The published schedule and change log will be updated."
+    : `Apply this ${type === "SHIFT_SWAP" ? "same-day shift exchange" : "two-date off-day exchange"}? The affected shift activities, published schedule rows, audit log, and notifications will be updated together.`;
+  if (!confirm(confirmation)) return;
 
   const button = $("chgApplyBtn");
   button.disabled = true;
   try {
-    const result = await sb.rpc("apply_schedule_swap_v2", {
-      p_swap_type: type,
-      p_employee_a: plan.employeeA,
-      p_employee_b: plan.employeeB,
-      p_date_a: plan.dateA,
-      p_date_b: plan.dateB,
-      p_expected_version_id: String(plan.versionId),
-      p_expected_rows: plan.expectedRows,
-      p_approval_ref: $("chgRef").value.trim(),
-      p_reason: $("chgReason").value.trim()
-    });
-    if (result.error) throw result.error;
-    const data = result.data;
+    let data;
+    if (type === "EDIT") {
+      const side = plan.sides[0];
+      const result = await sb.rpc("apply_schedule_change", {
+        p_change_type: "EDIT",
+        p_approval_ref: $("chgRef").value.trim(),
+        p_reason: $("chgReason").value.trim(),
+        p_edits: [{
+          employee_id: side.employee_id,
+          schedule_date: side.schedule_date,
+          schedule_status: side.schedule_status,
+          shift_start: side.shift_start,
+          shift_end: side.shift_end
+        }]
+      });
+      if (result.error) throw result.error;
+      data = result.data;
+    } else {
+      const result = await sb.rpc("apply_schedule_swap", {
+        p_swap_type: type,
+        p_employee_a: plan.employeeA,
+        p_employee_b: plan.employeeB,
+        p_date_a: plan.dateA,
+        p_date_b: plan.dateB,
+        p_expected_version_id: plan.versionId,
+        p_expected_rows: plan.expectedRows,
+        p_approval_ref: $("chgRef").value.trim(),
+        p_reason: $("chgReason").value.trim()
+      });
+      if (result.error) throw result.error;
+      data = result.data;
+    }
+
     $("chgResult").innerHTML = '<div class="banner ok"><strong>Saved.</strong> ' +
       escapeHtml(String(data?.rows_changed || 0)) + ' schedule row(s) changed and logged.' +
-      (data?.activities_transferred ? ' ' + escapeHtml(String(data.activities_transferred)) + ' break/lunch/BOP record(s) moved with the shift.' : '') +
+      (data?.activities_transferred ? ' ' + escapeHtml(String(data.activities_transferred)) + ' break/lunch/BOP record(s) moved with the shifts.' : '') +
       '</div>';
     $("chgPreview").innerHTML = "";
     await loadChangeLog();
   } catch (error) {
-    console.error("Schedule swap failed:", error);
+    console.error("Schedule change failed:", error);
     $("chgResult").innerHTML = '<div class="banner err">Not saved: ' + escapeHtml(error.message || String(error)) + '</div>';
   } finally {
     button.disabled = false;
-    chgRefreshBackendNotice();
   }
 }
 
@@ -2814,54 +2817,71 @@ async function loadChangeLog(){
   }).join("");
 }
 function chgSetSwapFields() {
+  const type = $("chgType")?.value || "EDIT";
+  const isEdit = type === "EDIT";
+  const isShiftSwap = type === "SHIFT_SWAP";
+  const isOffdaySwap = type === "OFFDAY_SWAP";
+  const bWrap = $("chgBWrap");
+
+  if (bWrap) bWrap.style.display = isEdit ? "none" : "";
+
+ ["A", "B"].forEach(function(side) {
+  var statusEl = document.getElementById("chg" + side + "Status");
+  var startEl = document.getElementById("chg" + side + "Start");
+
+  var statusField = statusEl ? statusEl.parentElement : null;
+  var timesField = startEl && startEl.parentElement
+    ? startEl.parentElement.parentElement
+    : null;
+
+  if (statusField) {
+    statusField.style.display = isEdit ? "" : "none";
+  }
+
+  if (timesField) {
+    timesField.style.display = isEdit ? "" : "none";
+  }
+});
+
   const dateA = $("chgADate");
   const dateB = $("chgBDate");
-  const minDate = chgTomorrowManila();
-  if (dateA) dateA.min = minDate;
-  if (dateB) {
-    dateB.min = minDate;
-    dateB.disabled = true;
-    if (dateA) dateB.value = dateA.value;
-  }
   const labelA = dateA?.closest(".field")?.querySelector("label");
   const labelB = dateB?.closest(".field")?.querySelector("label");
-  if (labelA) labelA.textContent = "Target date";
-  if (labelB) labelB.textContent = "Same target date";
+
+  if (dateA && !dateA.dataset.swapSyncBound) {
+    dateA.addEventListener("change", () => {
+      if ($("chgType")?.value === "SHIFT_SWAP" && dateB) {
+        dateB.value = dateA.value;
+      }
+    });
+    dateA.dataset.swapSyncBound = "1";
+  }
+
+  if (dateB) {
+    dateB.disabled = isShiftSwap;
+    if (isShiftSwap && dateA) dateB.value = dateA.value;
+  }
+
+  if (labelA) {
+    labelA.textContent = isShiftSwap ? "Exchange date" : isOffdaySwap ? "Date 1" : "Date";
+  }
+  if (labelB) {
+    labelB.textContent = isShiftSwap ? "Same date" : "Date 2";
+  }
+
   const note = $("chgFormWrap")?.querySelector(".sm-note");
+
   if (note) {
-    if ($("chgType")?.value === "SWAP_IN") {
-      note.innerHTML = '<strong>Swap In (WFM).</strong> Both agents must be WORKING on the same future date. Their start time, end time, and compatible Break 1, Lunch 1, Break 2, Lunch 2, and BOP activities are exchanged.';
+    if (isShiftSwap) {
+      note.innerHTML = '<strong>Same-day shift exchange (WFM).</strong> Choose two agents who are both WORKING on the same date. WorkSync exchanges their shift times and moves their Break 1, Lunch 1, Break 2, Lunch 2, and BOP records with the shifts. Special activities block the exchange for manual review.';
+    } else if (isOffdaySwap) {
+      note.innerHTML = '<strong>Off-day exchange (WFM).</strong> Choose two agents and two dates. Their published pattern must be reciprocal: one WORKING then OFF, the other OFF then WORKING. WorkSync exchanges both dates and moves compatible break/lunch/BOP records with the working shifts. Special activities block the exchange for manual review.';
     } else {
-      note.innerHTML = '<strong>Swap Off (WFM).</strong> One agent must be WORKING and the other must be OFF on the same future date. The working agent becomes OFF; the agent who was OFF takes over the full working shift and its compatible breaks/lunch/BOP activities.';
+      note.innerHTML = '<strong>Make a change (WFM).</strong> Enter the approval reference from the email, then preview before applying. The change updates the current published schedule and is logged.';
     }
   }
-  chgRefreshBackendNotice();
 }
 
-function bindScheduleChangeControls(){
-  const bindOnce = (id, eventName, handler, marker) => {
-    const el = $(id);
-    if (!el || el.dataset[marker]) return;
-    el.addEventListener(eventName, handler);
-    el.dataset[marker] = "1";
-  };
-  bindOnce("chgType", "change", () => {
-    $("chgPreview").innerHTML = "";
-    $("chgResult").innerHTML = "";
-    chgSetSwapFields();
-  }, "swapTypeBound");
-  bindOnce("chgADate", "change", () => {
-    if ($("chgBDate")) $("chgBDate").value = $("chgADate").value;
-    $("chgPreview").innerHTML = "";
-  }, "swapDateBound");
-  bindOnce("chgAInput", "change", () => { chgResolve("A"); $("chgPreview").innerHTML = ""; }, "swapNameBound");
-  bindOnce("chgBInput", "change", () => { chgResolve("B"); $("chgPreview").innerHTML = ""; }, "swapNameBound");
-  bindOnce("chgPreviewBtn", "click", () => { $("chgResult").innerHTML = ""; chgPreview(); }, "swapPreviewBound");
-  bindOnce("chgApplyBtn", "click", () => chgApply(), "swapApplyBound");
-  bindOnce("chgLoadBtn", "click", () => loadChangeLog(), "swapLogBound");
-}
-
-bindScheduleChangeControls();
 chgSetSwapFields();
   function showView(name) {
     const branch=effectiveBranch();
@@ -2908,7 +2928,7 @@ chgSetSwapFields();
   const pair=map[name]; if(pair){$(pair[0]).classList.add("active");$(pair[1]).classList.add("active");}
   updateScheduleChangesNav();
   sessionStorage.setItem("worksync.activeView",name);
-  if(name==="scheduleChanges"){ if($("chgFormWrap")) $("chgFormWrap").style.display=chgIsWfm()?"":"none"; chgSetSwapFields(); loadChangeLog(); loadChangeRoster(); }
+  if(name==="scheduleChanges"){ if($("chgFormWrap")) $("chgFormWrap").style.display=chgIsWfm()?"":"none"; loadChangeLog(); loadChangeRoster(); }
   window.scrollTo({top:0,behavior:"smooth"});
   loadViewData(name);
 }
@@ -2999,9 +3019,6 @@ $("homeNav").onclick=()=>{
 };
   
 $("scheduleNav").onclick=()=>{showView("schedule");};
-// Page-local return controls: these two Schedule Management subpages return to their parent hub.
-$("scheduleManageBackBtn")?.addEventListener("click",()=>showView("schedule"));
-$("scheduleChangesBackBtn")?.addEventListener("click",()=>showView("schedule"));
 $("openScheduleChanges")?.addEventListener("click",()=>showView("scheduleChanges"));
 $("openUpload").onclick=()=>showView("schedule");
 $("openScheduleIngester")?.addEventListener("click",()=>showView("scheduleEngine"));
@@ -6208,13 +6225,16 @@ function publishProgress(message){
   $("scheduleEngineFrame")?.contentWindow?.postMessage({type:"WORKSYNC_SCHEDULE_PUBLISH_PROGRESS",message},"*");
 }
 
-// Schedule Ingestion iframe -> parent Schedule Management navigation.
-// Source-window validation prevents unrelated frames from triggering navigation.
-window.addEventListener("message", event => {
+// Handle navigation requests from the same-origin Schedule Ingestion iframe.
+// The iframe posts this message when its "← Schedule Management" button is clicked.
+window.addEventListener("message", e => {
   const frame = $("scheduleEngineFrame");
-  if (!frame || event.source !== frame.contentWindow) return;
-  if (event.data?.type !== "WORKSYNC_BACK_TO_SCHEDULE_MANAGEMENT") return;
-  showView("schedule");
+  // Accept navigation only from the exact schedule-ingestion iframe.
+  if (!frame || e.source !== frame.contentWindow) return;
+  if (e.data?.type !== "WORKSYNC_BACK_TO_SCHEDULE_MANAGEMENT") return;
+  const scheduleNav = $("scheduleNav");
+  if (scheduleNav) scheduleNav.click();
+  else showView("schedule");
 });
 
 window.addEventListener("message",async e=>{
@@ -8104,7 +8124,7 @@ $("settingsNav")?.addEventListener("click", () => showView("settings"));
 $("databaseSettingsNav")?.addEventListener("click", () => showView("settings"));
 $("openSettingsHome")?.addEventListener("click", () => showView("settings"));
 $("openCommandCenterHome")?.addEventListener("click", () => showView("verintWorkspace"));
-$("openCoverageAllocationHome")?.addEventListener("click", () => showView("coverageBrief"));
+$("openBriefsHome")?.addEventListener("click", () => showView("coverageBrief"));
 $("openBreakDispersionHome")?.addEventListener("click", () => showView("breakDispersion"));
 
 // Diagnostics Actions
@@ -8602,6 +8622,9 @@ document.addEventListener("input", e=>{
 
 
 <script>
+/* Login vs Schedule report logic removed per scope. */
+
+
 const GROUP_ORDER=["CAT","CET","CIT Voice","CIT Digital","Unassigned"];
 function downloadCsv(filename, head, rows){
   const esc=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
@@ -8610,6 +8633,9 @@ function downloadCsv(filename, head, rows){
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=filename;
   document.body.appendChild(a); a.click(); a.remove();
 }
+if($("liRunBtn")) $("liRunBtn").onclick=()=>runLoginBrief();
+if($("liExportBtn")) $("liExportBtn").onclick=()=>exportLoginBriefCsv();
+if($("liDate") && !$("liDate").value) $("liDate").value=(typeof phtDate==="function"?phtDate():"");
 </script>
 <script>(()=>{const root=document.getElementById('verintScheduleWorkspace');if(!root||root.dataset.initialized)return;root.dataset.initialized='1';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -9445,76 +9471,5 @@ if(nav)nav.addEventListener('click',()=>{
   window.selectBreakDispersionTab=selectTab;
 })();
 </script>
-<script id="worksync-view-containment-guard">
-/*
- * WorkSync Alpha 10 — DOM containment recovery.
- * Required workspace views belong after settingsView inside #appView > main.wrap.
- * This preserves the original view nodes (and their event handlers) while restoring
- * their expected order if another runtime operation detaches or reorders them.
- */
-(function keepWorkSyncWorkspaceViewsInApp() {
-  "use strict";
-
-  const app = document.getElementById("appView");
-  const content = app && app.querySelector(":scope > main.wrap");
-  const anchor = content && content.querySelector(":scope > #settingsView");
-
-  if (!content || !anchor) {
-    console.error("WorkSync layout recovery: expected app content wrapper or Settings anchor is missing.");
-    return;
-  }
-
-  // Canonical Alpha 10 order following Settings. Keep these modules intact.
-  const viewIds = [
-    "accessView",
-    "accessEmulationView",
-    "requestsHubView",
-    "agentRequestsView",
-    "viewRequestsView",
-    "tlHomeView",
-    "tlRequestsView",
-    "tlViewRequestsView",
-    "omHomeView",
-    "omDailyStaffingView",
-    "omMyTLsView",
-    "omRequestsView",
-    "omViewRequestsView",
-    "wfmRequestsView",
-    "myTeamView",
-    "tlScheduleView",
-    "tlRosterView"
-  ];
-
-  // Hold references so a detached view can be restored without recreating its DOM.
-  const originalViews = new Map(
-    viewIds.map(id => [id, document.getElementById(id)]).filter(([, node]) => !!node)
-  );
-
-  let repairing = false;
-  function restoreExpectedViewOrder() {
-    if (repairing) return;
-    repairing = true;
-    try {
-      let previous = anchor;
-      for (const id of viewIds) {
-        const original = originalViews.get(id);
-        const current = document.getElementById(id);
-        const view = current || original;
-        if (!view) continue;
-
-        // Insert/move only when needed; no innerHTML replacement or workflow changes.
-        if (view.parentElement !== content || view.previousElementSibling !== previous) {
-          previous.insertAdjacentElement("afterend", view);
-        }
-        previous = view;
-      }
-    } finally {
-      repairing = false;
-    }
-  }
-
-  // Repair any drift that happened before this guard was initialized.
-  restoreExpectedViewOrder();
-
-  // If a later script detaches/reorders a workspace view, restore it automatically.
-  const observer = new MutationObserver((
+</body>
+</html>
