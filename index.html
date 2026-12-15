@@ -59,6 +59,39 @@
   filter: drop-shadow(0 0 4px rgba(33,184,122,.7));
 }
 </style>
+
+<style id="worksync-settings-schedule-hover-fix">
+/* Targeted restoration: Settings and Schedule Management cards stay white at rest and turn navy on hover/focus. */
+#scheduleView .sm-hub-grid > button.sm-hub-card,
+#scheduleView .sm-hub-grid > button#openScheduleManager { background:#fff !important; color:#17324f !important; border-color:#d9e4ee !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card small,
+#scheduleView .sm-hub-grid > button#openScheduleManager small { color:#6c7d91 !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card .sm-hub-icon,
+#scheduleView .sm-hub-grid > button#openScheduleManager .sm-hub-icon { background:#eaf5fb !important; color:#127bb0 !important; filter:none !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card .sm-hub-arrow,
+#scheduleView .sm-hub-grid > button#openScheduleManager .sm-hub-arrow { color:#6c7d91 !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card:is(:hover,:focus-visible),
+#scheduleView .sm-hub-grid > button#openScheduleManager:is(:hover,:focus-visible) { background:#071a31 !important; color:#fff !important; border-color:#071a31 !important; box-shadow:0 0 0 3px rgba(33,184,122,.18),0 0 15px rgba(33,184,122,.34) !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card:is(:hover,:focus-visible) strong,
+#scheduleView .sm-hub-grid > button#openScheduleManager:is(:hover,:focus-visible) strong { color:#fff !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card:is(:hover,:focus-visible) small,
+#scheduleView .sm-hub-grid > button#openScheduleManager:is(:hover,:focus-visible) small { color:#b8cadc !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card:is(:hover,:focus-visible) .sm-hub-icon,
+#scheduleView .sm-hub-grid > button#openScheduleManager:is(:hover,:focus-visible) .sm-hub-icon { background:#123e63 !important; color:#65c6ef !important; filter:none !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card:is(:hover,:focus-visible) .sm-hub-arrow,
+#scheduleView .sm-hub-grid > button#openScheduleManager:is(:hover,:focus-visible) .sm-hub-arrow { color:#fff !important; }
+#settingsView #settingsMenu > button.settings-menu-card { background:#fff !important; color:#17324f !important; border-color:#d9e4ee !important; }
+#settingsView #settingsMenu > button.settings-menu-card .settings-menu-copy strong { color:#17324f !important; }
+#settingsView #settingsMenu > button.settings-menu-card .settings-menu-copy > span { color:#6c7d91 !important; }
+#settingsView #settingsMenu > button.settings-menu-card .settings-menu-icon { background:#eaf5fb !important; color:#127bb0 !important; filter:none !important; }
+#settingsView #settingsMenu > button.settings-menu-card .settings-menu-arrow { color:#6c7d91 !important; }
+#settingsView #settingsMenu > button.settings-menu-card:is(:hover,:focus-visible) { background:#071a31 !important; color:#fff !important; border-color:#071a31 !important; box-shadow:0 0 0 3px rgba(33,184,122,.18),0 0 15px rgba(33,184,122,.34) !important; }
+#settingsView #settingsMenu > button.settings-menu-card:is(:hover,:focus-visible) .settings-menu-copy strong { color:#fff !important; }
+#settingsView #settingsMenu > button.settings-menu-card:is(:hover,:focus-visible) .settings-menu-copy > span { color:#b8cadc !important; }
+#settingsView #settingsMenu > button.settings-menu-card:is(:hover,:focus-visible) .settings-menu-icon { background:#123e63 !important; color:#65c6ef !important; opacity:1 !important; filter:none !important; }
+#settingsView #settingsMenu > button.settings-menu-card:is(:hover,:focus-visible) .settings-menu-arrow { color:#fff !important; }
+</style>
+
 </head>
 <body>
 
