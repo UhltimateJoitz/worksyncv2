@@ -3480,6 +3480,10 @@ function teamFilterMatch(status,filter){
 function teamShiftText(row){
   return row?.shift_start ? `${fmtTime(row.shift_start)} – ${fmtTime(row.shift_end)}` : "—";
 }
+function renderTLHomeTeam(filter){
+  // TL Home has its own tbody; reuse the same roster/status rendering logic.
+  renderTLTeam("tlTeamBody",filter||"ALL");
+}
 function renderTLTeam(targetId,filter){
   const body=$(targetId);
   if(!body) return;
