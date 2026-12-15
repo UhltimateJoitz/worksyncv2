@@ -8050,17 +8050,51 @@ function renderStatusCompare(){
 async function runWholeDay(){
   if (!WorkSyncModules.isEnabled('break-dispersion')) { toast('Break Dispersion is disabled in this development session.'); return; }
   const btn=$("runWholeDayBtn");
+  const date=($("dispDate")?.value||"").slice(0,10);
   if($("dsFrom")) $("dsFrom").value=$("dispFrom")?.value||"07:00";
   if($("dsTo")) $("dsTo").value=$("dispTo")?.value||"20:00";
   if($("dsBorrow")) $("dsBorrow").value=$("dispManualOff")?.value||0;
+
+  // Never allow a previous scan/proposal to masquerade as today's result.
+  dsScan=null;
+  dsOpenKey=null;
+  dispersionRows=[];
+  dispersionProposal=[];
+  dispersionProposalOriginal=[];
+  window.dispEngineResult=null;
+  const msg=$("dispMsg");
+  const exportBtn=$("dispExportBtn"); if(exportBtn) exportBtn.disabled=true;
+  if(msg) msg.innerHTML='<div class="banner info">Loading the selected date from '+String(WorkSyncEnvironment.current()).toUpperCase()+'…</div>';
   if(btn){ btn.disabled=true; btn.textContent="Running…"; }
+
   try{
-    try{ await runDaySweep(); }catch(e){ console.error(e); }
-    try{ await runBreakDispersion(); }catch(e){ console.error(e); }
-    try{ await proposeBreakDispersion(); }catch(e){ console.error(e); }
+    await runDaySweep();
+
+    const scan=dsScan?.date===date?dsScan:null;
+    const ccac=scan?.results?.find(r=>r.lob==="CCAC")||scan?.results?.[0]||null;
+    if(!ccac || !ccac.version || !ccac.agents?.length){
+      const env=String(WorkSyncEnvironment.current()||"unknown").toUpperCase();
+      const detail=!scan
+        ? "The day scan did not return a usable result."
+        : !ccac?.version
+          ? "No published CCAC schedule version covers this date in the selected database."
+          : "A schedule version was found, but no WORKING employees matched the confirmed CIT Voice pool.";
+      if(msg) msg.innerHTML=`<div class="banner err"><strong>Optimization stopped.</strong> ${escapeHtml(detail)} Database: ${escapeHtml(env)}. No proposal was generated.</div>`;
+      if(typeof window.renderBreakDispersionDashboard==="function") window.renderBreakDispersionDashboard();
+      return;
+    }
+
+    // Both the day scan and optimizer now use the same selected DB/date and
+    // the optimizer consumes the exact agents in dsScan.
+    await runBreakDispersion();
+    await proposeBreakDispersion();
     renderStatusCompare();
     if(typeof window.renderBreakDispersionDashboard==="function") window.renderBreakDispersionDashboard();
     const ex=$("dispExportBtn"); if(ex) ex.disabled=false;
+  }catch(e){
+    console.error(e);
+    if(msg) msg.innerHTML=`<div class="banner err"><strong>Whole-day run failed.</strong> ${escapeHtml(e.message||String(e))}. No proposal was generated.</div>`;
+    if(typeof window.renderBreakDispersionDashboard==="function") window.renderBreakDispersionDashboard();
   }finally{
     if(btn){ btn.disabled=false; btn.textContent="Run whole day"; }
   }
@@ -8498,46 +8532,89 @@ function dsSummarize(buckets){
   };
 }
 async function dsLoadLob(lobKey, date){
-  const {data:versions,error:ve}=await sb.from("schedule_versions")
-    .select("id,lob,version_number,week_start,week_end,status")
-    .eq("status","published").eq("lob",lobKey)
-    .lte("week_start",date).gte("week_end",date)
-    .order("version_number",{ascending:false}).limit(1);
-  if(ve) throw ve;
-  if(!versions?.length) return {lob:lobKey, version:null, agents:[]};
-  const version=versions[0];
-  const {data:schedules,error:se}=await sb.from("schedules")
-    .select("id,employee_id,schedule_status,shift_start,shift_end")
-    .eq("schedule_version_id",version.id).eq("schedule_date",date);
-  if(se) throw se;
-  let working=(schedules||[]).filter(s=>String(s.schedule_status||"").toUpperCase()==="WORKING");
-  // Use the same confirmed CIT Voice population as the Break Dispersion optimizer.
-  // Do not include CET/Back Office rows from the broader CCAC voice-adjacent pool.
-  working=working.filter(s=>isCcacBreakDispersionVoiceAgent(s.employee_id));
-  const sIds=working.map(s=>s.id).filter(Boolean);
+  let version=null, schedules=[], roster=[], activities=[];
+  if(WorkSyncEnvironment.current()==="sandbox"){
+    // Use the same server-side sandbox snapshot endpoint as Break Dispersion.
+    // Do not mix a generic table-query path with the optimizer's dispersion_load path.
+    const snapshot=await WorkSyncEnvironment.sandboxRequest("load",{date});
+    const versions=snapshot?.versions||[];
+    version=versions.find(v=>
+      String(v.lob||"").toUpperCase()===String(lobKey||"").toUpperCase() &&
+      String(v.status||"").toLowerCase()==="published" &&
+      (!v.week_start || String(v.week_start).slice(0,10)<=date) &&
+      (!v.week_end || String(v.week_end).slice(0,10)>=date)
+    ) || versions[0] || null;
+    schedules=snapshot?.schedules||[];
+    roster=snapshot?.roster||[];
+    activities=snapshot?.activities||[];
+  }else{
+    const {data:versions,error:ve}=await sb.from("schedule_versions")
+      .select("id,lob,version_number,week_start,week_end,status")
+      .eq("status","published").eq("lob",lobKey)
+      .lte("week_start",date).gte("week_end",date)
+      .order("version_number",{ascending:false}).limit(1);
+    if(ve) throw ve;
+    version=versions?.[0]||null;
+    if(version){
+      const {data:scheduleRows,error:se}=await sb.from("schedules")
+        .select("id,employee_id,schedule_version_id,schedule_date,schedule_status,shift_start,shift_end")
+        .eq("schedule_version_id",version.id).eq("schedule_date",date);
+      if(se) throw se;
+      schedules=scheduleRows||[];
+    }
+  }
+  if(!version) return {lob:lobKey,version:null,agents:[]};
+
+  // The sandbox endpoint scopes the snapshot to the requested date/version.
+  // When version/date columns are present, still enforce the selected scope.
+  if(WorkSyncEnvironment.current()==="sandbox"){
+    if(schedules.some(s=>s.schedule_version_id!=null)){
+      schedules=schedules.filter(s=>String(s.schedule_version_id)===String(version.id));
+    }
+    if(schedules.some(s=>s.schedule_date!=null)){
+      schedules=schedules.filter(s=>String(s.schedule_date).slice(0,10)===date);
+    }
+  }
+
+  const workingAll=(schedules||[]).filter(s=>String(s.schedule_status||"").toUpperCase()==="WORKING");
+  const working=workingAll.filter(s=>isCcacBreakDispersionVoiceAgent(s.employee_id));
+  if(!working.length) return {lob:lobKey,version,agents:[]};
+
   const eids=[...new Set(working.map(s=>s.employee_id).filter(Boolean))];
-  if(!sIds.length) return {lob:lobKey, version, agents:[]};
-  const [actRes, rosterRes]=await Promise.all([
-    sb.from("schedule_activities").select("schedule_id,activity_type,start_time,end_time")
-      .in("schedule_id",sIds),
-    sb.from("roster").select("employee_id,name").in("employee_id",eids)
-  ]);
-  if(actRes.error) throw actRes.error;
-  if(rosterRes.error) throw rosterRes.error;
+  if(WorkSyncEnvironment.current()!=="sandbox"){
+    const {data:rosterRows,error:re}=await sb.from("roster")
+      .select("employee_id,name").in("employee_id",eids);
+    if(re) throw re;
+    roster=rosterRows||[];
+    const schedIds=working.map(s=>s.id).filter(Boolean);
+    if(schedIds.length){
+      const {data:actRows,error:ae}=await sb.from("schedule_activities")
+        .select("schedule_id,activity_type,start_time,end_time")
+        .in("schedule_id",schedIds);
+      if(ae) throw ae;
+      activities=actRows||[];
+    }else activities=[];
+  }
+
+  const empBySched=new Map(working.map(s=>[String(s.id),String(s.employee_id)]));
   const actsBy=new Map();
-  (actRes.data||[]).forEach(a=>{
-    if(!actsBy.has(a.schedule_id)) actsBy.set(a.schedule_id,[]);
-    actsBy.get(a.schedule_id).push(a);
+  (activities||[]).forEach(a=>{
+    const eid=String(a.employee_id||empBySched.get(String(a.schedule_id))||"");
+    if(!eid) return;
+    if(!actsBy.has(eid)) actsBy.set(eid,[]);
+    actsBy.get(eid).push(a);
   });
-  const nameBy=new Map((rosterRes.data||[]).map(r=>[r.employee_id,r.name]));
+  const rosterBy=new Map((roster||[]).map(r=>[String(r.employee_id),r]));
   const agents=working.map(s=>{
+    const eid=String(s.employee_id||"");
+    const r=rosterBy.get(eid)||{};
     const ss=covParseTimeToMin(s.shift_start), sEnd=covParseTimeToMin(s.shift_end);
     if(ss==null||sEnd==null||sEnd<=ss) return null;
-    const segs=covBuildIntervals(ss,sEnd,actsBy.get(s.id)||[])
-      .map(sg=>Object.assign({}, sg, {kind:dsKind(sg.label)}));
-    return {employee_id:s.employee_id, name:nameBy.get(s.employee_id)||s.employee_id, shiftStart:ss, shiftEnd:sEnd, segs};
+    const segs=covBuildIntervals(ss,sEnd,actsBy.get(eid)||[])
+      .map(sg=>Object.assign({},sg,{kind:dsKind(sg.label)}));
+    return {employee_id:eid,name:r.name||eid,shiftStart:ss,shiftEnd:sEnd,segs};
   }).filter(Boolean);
-  return {lob:lobKey, version, agents};
+  return {lob:lobKey,version,agents};
 }
 async function runDaySweep(opts){
   const single=!!(opts&&opts.single);
@@ -9890,6 +9967,20 @@ if(nav)nav.addEventListener('click',()=>{
   function updateSummary(data){
     const {scan,engine}=data;
     if(!scan){return;}
+    const set=(id,v)=>{const el=$bd(id);if(el)el.textContent=String(v);};
+    if(!Array.isArray(scan.agents)||scan.agents.length===0){
+      set("bdMetricAgents",0);
+      set("bdMetricLowest","—");set("bdMetricLowestAt","No staffed intervals");
+      set("bdMetricFlagged","—");set("bdMetricCritical","—");
+      set("bdMetricMoved","—");set("bdMetricExcluded","—");
+      set("bdIntervalCount","—");set("bdChangeTabCount","—");set("bdExcludedCount","—");
+      const title=$bd("bdSummaryTitle"),sub=$bd("bdSummarySub"),icon=$bd("bdSummaryIcon"),note=$bd("bdTargetNote");
+      if(title)title.textContent="No schedule data loaded — optimization not run.";
+      if(sub)sub.textContent="Zero working CIT Voice agents were returned for the selected date. This is a data-loading or roster-scope issue, not proof that the breaks are dispersed.";
+      if(icon){icon.className="bd-summary-check warn";icon.textContent="!";}
+      if(note){note.className="bd-target-note is-warning";note.textContent=`No coverage or dispersion conclusion is available. Selected database: ${String(WorkSyncEnvironment.current()).toUpperCase()}. Check the published schedule and CIT Voice roster scope.`;}
+      return;
+    }
     const buckets=scan.buckets||[];
     const flagged=buckets.filter(b=>b.clashLevel!=="green");
     const critical=buckets.filter(b=>b.clashLevel==="red");
@@ -9899,7 +9990,6 @@ if(nav)nav.addEventListener('click',()=>{
     // Warnings and exclusions are separate: only records the engine confirms it
     // could not include in the optimization count as excluded.
     const excluded=(engine?.excludedAgents||[]).length;
-    const set=(id,v)=>{const el=$bd(id);if(el)el.textContent=String(v);};
     set("bdMetricAgents",agents.length||0);
     set("bdMetricLowest",lowest?lowest.available:"—");
     set("bdMetricLowestAt",lowest?`At ${fmt(lowest.t0)}`:"No staffed intervals");
@@ -9928,6 +10018,16 @@ if(nav)nav.addEventListener('click',()=>{
   function buildCompare(data){
     const {scan,proposal}=data;
     if(!scan)return;
+    if(!Array.isArray(scan.agents)||scan.agents.length===0){
+      bd.proposedBuckets=[];
+      const set=(id,v)=>{const el=$bd(id);if(el)el.textContent=String(v);};
+      set("bdBeforeFlagged","—");set("bdAfterFlagged","—");
+      set("bdBeforeLowest","—");set("bdAfterLowest","—");
+      set("bdPeakOffCompare","—");set("bdOverlapBurdenCompare","—");set("bdChangeCount","—");
+      const rec=$bd("bdRecommendationText");
+      if(rec)rec.textContent="No valid schedule data was loaded. The engine did not evaluate the roster, so no recommendation can be made.";
+      return;
+    }
     bd.proposedBuckets=calculateProposalBuckets(proposal);
     const before=(scan.buckets||[]).filter(b=>b.clashLevel!=="green").length;
     const after=bd.proposedBuckets.filter(b=>b.clashLevel!=="green").length;
@@ -10040,7 +10140,22 @@ if(nav)nav.addEventListener('click',()=>{
     }).join("");
   }
   function renderBreakDispersionDashboard(){
-    const data=getCurrentResult();if(!data.scan)return;
+    const data=getCurrentResult();
+    if(!data.scan){
+      const set=(id,v)=>{const el=$bd(id);if(el)el.textContent=String(v);};
+      set("bdMetricAgents","—");set("bdMetricLowest","—");set("bdMetricLowestAt","No scan loaded");
+      set("bdMetricFlagged","—");set("bdMetricCritical","—");set("bdMetricMoved","—");set("bdMetricExcluded","—");
+      set("bdIntervalCount","—");set("bdChangeTabCount","—");set("bdExcludedCount","—");
+      set("bdBeforeFlagged","—");set("bdAfterFlagged","—");set("bdBeforeLowest","—");set("bdAfterLowest","—");
+      set("bdPeakOffCompare","—");set("bdOverlapBurdenCompare","—");set("bdChangeCount","—");
+      const title=$bd("bdSummaryTitle"),sub=$bd("bdSummarySub"),icon=$bd("bdSummaryIcon"),note=$bd("bdTargetNote"),rec=$bd("bdRecommendationText");
+      if(title)title.textContent="No scan available — optimization not run.";
+      if(sub)sub.textContent="The selected schedule could not be loaded. No dispersion conclusion or recommendation is available.";
+      if(icon){icon.className="bd-summary-check warn";icon.textContent="!";}
+      if(note){note.className="bd-target-note is-warning";note.textContent=`No schedule-based coverage assessment is available. Selected database: ${String(WorkSyncEnvironment.current()).toUpperCase()}.`;}
+      if(rec)rec.textContent="No valid scan was returned. Check the selected database, published schedule version, and access to schedule records.";
+      return;
+    }
     updateSummary(data);buildCompare(data);renderLadder(data);renderIntervalTab(data);renderChangeTab(data);renderExcludedTab(data);
     const editorBtn=$bd("bdOpenEditor"),reviewBtn=$bd("bdReviewChanges");
     if(editorBtn)editorBtn.disabled=!data.engine;
