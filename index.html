@@ -7,6 +7,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>WorkSync | Alpha 10</title>
+<meta name="worksync-build" content="BD-DEMO-R5-PARTIAL-ACTIVITY-20261215">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -2098,51 +2099,27 @@ window.WorkSyncEnvironment = (() => {
 </script>
 <script>
 /* BEGIN inlined: src/modules/break-dispersion-engine.js (source of truth; keep identical, see tests/test_single_file_build.py) */
-/*
- * WorkSync Break Dispersion Engine (re-dispersion of an EXISTING schedule)
- *
- * Scope: Break 1, Lunch 1, Break 2, Lunch 2 only. BOP is owned by the scheduler:
- * it is never moved, never validated, and is treated as a fixed block that
- * breaks/lunches may not overlap.
- *
- * Guarantees (enforced by construction, verified by tests/test_dispersion_engine.js):
- *  - Nothing is invented or dropped: same activities, same durations, same order.
- *  - Anything starting before (now + lead) is frozen (finished or in progress).
- *  - A terminal activity (ends exactly at end of shift) is anchored and never moved.
- *  - Moved activities stay inside the shift, never overlap each other or BOP,
- *    and never get tighter spacing than min(original gap, minGap).
- *  - Agents with dirty/unusable rows are NOT modified; they are returned in `flagged`.
- *  - Pure + deterministic: same input -> same output. No DOM, no network, no DB.
- */
+/* WorkSync Break Dispersion Engine — partial activity rows are valid. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.WorkSyncDispersionEngine = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-
   const KEYS = ['break1', 'lunch1', 'break2', 'lunch2'];
   const GRID = 15;
   const DEFAULTS = {
     durations: { break1: 15, lunch1: 30, break2: 15, lunch2: 30 },
-    leadMin: 0,          // activities starting before now+lead are frozen
-    maxMoveMin: 60,      // max distance any activity may move from its scheduled start
-    minGapMin: 30,       // spacing floor between consecutive activities (never tighter than original)
-    edgeBufferMin: 15,   // keep moved activities this far from shift start / end (never tighter than original)
-    minAvailable: null,  // optional soft coverage floor: on-shift - pulledOff - off-phone >= minAvailable
-    pulledOff: 0,        // agents pulled off the phone for the whole day (training etc.), subtracted from coverage
-    clashAt: 4,          // a slot with this many break/lunch/BOP off at once counts as a clash; the engine never adds clashes
-    movePenalty: 0.001,  // tiny tie-breaker: prefer staying put
-    maxPasses: 25
+    leadMin: 0, maxMoveMin: 120, minGapMin: 30, edgeBufferMin: 15,
+    minAvailable: null, pulledOff: 0, clashAt: 4, movePenalty: 0.02, maxPasses: 40
   };
-
-  // ---------- parsing helpers (shared with the UI later) ----------
   function parseClock(s) {
     const m = /^\s*(\d{1,2}):(\d{2})\s*(AM|PM)?\s*$/i.exec(String(s == null ? '' : s));
     if (!m) return null;
-    let h = +m[1]; const mi = +m[2]; const ap = (m[3] || '').toUpperCase();
-    if (mi > 59 || h > 24) return null;
+    let h = +m[1]; const mi = +m[2], ap = (m[3] || '').toUpperCase();
+    if (mi > 59 || h > 24 || (h === 24 && mi !== 0)) return null;
     if (ap === 'PM' && h < 12) h += 12;
     if (ap === 'AM' && h === 12) h = 0;
+    if (!ap && h > 23) return null;
     return h * 60 + mi;
   }
   function parseRange(s) {
@@ -2151,7 +2128,7 @@ window.WorkSyncEnvironment = (() => {
     const parts = t.split(/\s+-\s+|-/).map(x => x.trim()).filter(Boolean);
     if (parts.length !== 2) return { bad: true, raw: t };
     const a = parseClock(parts[0]), b = parseClock(parts[1]);
-    if (a == null || b == null) return { bad: true, raw: t };
+    if (a == null || b == null || b <= a) return { bad: true, raw: t };
     return { start: a, end: b };
   }
   function fmt(min) {
@@ -2159,64 +2136,43 @@ window.WorkSyncEnvironment = (() => {
     const m = ((Math.round(min) % 1440) + 1440) % 1440;
     return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   }
-
-  /** Build an engine agent from a raw scheduler row {employee_id,name,shift,cells[5]}. */
   function agentFromRow(row) {
     const out = { employee_id: row.employee_id, name: row.name, group: row.group || null,
-                  shiftStart: null, shiftEnd: null, activities: {}, bop: null, fixed: [], rawProblems: [] };
+      shiftStart: null, shiftEnd: null, activities: {}, bop: null, fixed: [], rawProblems: [] };
     const shift = String(row.shift || '').trim();
-    if (/^off$/i.test(shift) || !shift) { out.off = true; }
+    if (/^off$/i.test(shift) || !shift) out.off = true;
     else {
       const r = parseRange(shift);
       if (r.start == null) out.rawProblems.push('UNPARSEABLE_SHIFT');
       else { out.shiftStart = r.start; out.shiftEnd = r.end; }
     }
-    const cells = row.cells || [];
-    KEYS.forEach((k, i) => {
-      const r = parseRange(cells[i]);
-      if (r.bad) { out.rawProblems.push('UNPARSEABLE_' + k.toUpperCase()); out.activities[k] = null; }
-      else out.activities[k] = r.empty ? null : { start: r.start, end: r.end };
+    (row.cells || []).slice(0, 4).forEach((cell, i) => {
+      const r = parseRange(cell), k = KEYS[i];
+      if (r.bad) out.rawProblems.push('UNPARSEABLE_' + k.toUpperCase());
+      out.activities[k] = r.empty || r.bad ? null : { start: r.start, end: r.end };
     });
-    const b = parseRange(cells[4]);
-    out.bop = (b.start != null) ? { start: b.start, end: b.end } : null; // never validated
+    const b = parseRange((row.cells || [])[4]);
+    out.bop = b.start != null ? { start: b.start, end: b.end } : null;
     return out;
   }
-
-  // ---------- validation (core four only) ----------
-  function validateAgent(a, opts) {
-    const problems = a.rawProblems ? a.rawProblems.slice() : [];
-    const anyCore = KEYS.some(k => a.activities[k]);
-    if (a.off) { if (anyCore) problems.push('BREAKS_ON_OFF_DAY'); return problems; }
-    if (a.shiftStart == null || a.shiftEnd == null) return problems.length ? problems : ['NO_SHIFT'];
-    if (a.shiftEnd <= a.shiftStart) { problems.push('OVERNIGHT_OR_INVALID_SHIFT'); return problems; }
-    if (!anyCore) { problems.push('NO_BREAKS_ON_WORKING_DAY'); return problems; }
-    let prevEnd = -Infinity;
-    for (const k of KEYS) {
-      const p = a.activities[k];
-      if (!p) { problems.push('MISSING_' + k.toUpperCase()); continue; }
-      if (p.end - p.start !== opts.durations[k]) problems.push('NONSTANDARD_DURATION_' + k.toUpperCase());
-      if (p.start < a.shiftStart || p.end > a.shiftEnd) problems.push('OUTSIDE_SHIFT_' + k.toUpperCase());
-      if (p.start < prevEnd) problems.push('ORDER_OR_OVERLAP_' + k.toUpperCase());
-      prevEnd = p.end;
-    }
-    return problems;
-  }
-
-  // ---------- occupancy ----------
   function bucketOf(m) { return Math.floor(m / GRID); }
-  function addOcc(occ, s, e, d) { for (let b = bucketOf(s); b * GRID < e; b++) occ.set(b, (occ.get(b) || 0) + d); }
-
-  function obstaclesOf(a) { // blocks the engine never moves: BOP (scheduler-owned) + training/other off-phone time
-    const o = []; if (a.bop) o.push(a.bop); (a.fixed || []).forEach(f => o.push(f)); return o;
+  function addOcc(occ, s, e, d) {
+    if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) return;
+    for (let b = bucketOf(s); b * GRID < e; b++) occ.set(b, (occ.get(b) || 0) + d);
   }
-  /** Coverage picture for the part of the day still ahead of `now`. */
+  function obstaclesOf(a) {
+    const out = [];
+    if (a.bop) out.push(a.bop);
+    (a.fixed || []).forEach(x => { if (x && Number.isFinite(x.start) && Number.isFinite(x.end) && x.end > x.start) out.push(x); });
+    return out;
+  }
   function metrics(agents, now, minAvail, pulled, clashAt) {
     const occ = new Map(), occB = new Map(), on = new Map();
     agents.forEach(a => {
-      KEYS.forEach(k => { const p = a.activities[k]; if (p) { addOcc(occ, p.start, p.end, 1); addOcc(occB, p.start, p.end, 1); } });
-      obstaclesOf(a).forEach(o => addOcc(occ, o.start, o.end, 1));
+      KEYS.forEach(k => { const p = a.activities && a.activities[k]; if (p) { addOcc(occ, p.start, p.end, 1); addOcc(occB, p.start, p.end, 1); } });
+      obstaclesOf(a).forEach(p => addOcc(occ, p.start, p.end, 1));
       if (a.bop) addOcc(occB, a.bop.start, a.bop.end, 1);
-      if (!a.off && a.shiftStart != null && a.shiftEnd > a.shiftStart) addOcc(on, a.shiftStart, a.shiftEnd, 1);
+      if (!a.off && Number.isFinite(a.shiftStart) && a.shiftEnd > a.shiftStart) addOcc(on, a.shiftStart, a.shiftEnd, 1);
     });
     let C = 0; for (const v of on.values()) C = Math.max(C, v);
     let peakOff = 0, sumCubes = 0, lowest = Infinity, below = 0, clash = 0;
@@ -2228,168 +2184,183 @@ window.WorkSyncEnvironment = (() => {
       const m = (C - cnt) + pulled + n; sumCubes += m * m * m;
       if (minAvail != null && avail < minAvail) below++;
     }
-    return { peakOff, lowestAvailable: lowest === Infinity ? null : lowest, sumCubes, bucketsBelowMinAvail: below, clashBuckets: clash };
+    return { peakOff, lowestAvailable: lowest === Infinity ? null : lowest, sumCubes,
+      bucketsBelowMinAvail: below, clashBuckets: clash };
   }
-
-  // ---------- core ----------
   function disperse(inputAgents, nowMin, userOpts) {
     const opts = Object.assign({}, DEFAULTS, userOpts || {});
     opts.durations = Object.assign({}, DEFAULTS.durations, (userOpts || {}).durations || {});
-    const agents = inputAgents.map(a => JSON.parse(JSON.stringify(a)));
+    opts.maxMoveMin = Math.max(0, Number(opts.maxMoveMin) || DEFAULTS.maxMoveMin);
+    opts.maxPasses = Math.max(1, Math.min(100, Number(opts.maxPasses) || DEFAULTS.maxPasses));
+    const agents = (inputAgents || []).map(a => JSON.parse(JSON.stringify(a)));
+    agents.forEach(a => { a.activities = a.activities || {}; KEYS.forEach(k => { if (!(k in a.activities)) a.activities[k] = null; }); a.fixed = a.fixed || []; });
     const original = JSON.parse(JSON.stringify(agents));
-    const flagged = [], work = [];
+    const flagged = [], work = [], warnings = [];
+    const freezeBefore = Number(nowMin || 0) + Number(opts.leadMin || 0);
 
     agents.forEach(a => {
-      const problems = validateAgent(a, opts);
-      if (a.off && !problems.length) return; // genuinely off: ignore silently
-      if (problems.length) { flagged.push({ employee_id: a.employee_id, name: a.name, problems }); return; }
-      work.push(a);
-    });
-
-    // coverage (on-shift) per bucket, from every agent with a usable shift
-    const on = new Map();
-    agents.forEach(a => { if (!a.off && a.shiftStart != null && a.shiftEnd > a.shiftStart) addOcc(on, a.shiftStart, a.shiftEnd, 1); });
-
-    // occupancy from everything that currently exists (flagged agents + BOP still occupy the phone)
-    const occ = new Map(), occB = new Map();   // occB = breaks/lunches/BOP only (what the clash count measures)
-    agents.forEach(a => {
-      KEYS.forEach(k => { const p = a.activities[k]; if (p) { addOcc(occ, p.start, p.end, 1); addOcc(occB, p.start, p.end, 1); } });
-      obstaclesOf(a).forEach(o => addOcc(occ, o.start, o.end, 1));
-      if (a.bop) addOcc(occB, a.bop.start, a.bop.end, 1);
-    });
-
-    const freezeBefore = nowMin + opts.leadMin;
-    // per-agent plan: which activities are movable
-    work.forEach(a => {
-      const list = KEYS.map(k => ({ key: k, p: a.activities[k] }));
-      const last = list[list.length - 1].p;
-      const terminal = last.end === a.shiftEnd;
-      a._movable = list.filter((x, i) => x.p.start >= freezeBefore && !(terminal && i === list.length - 1)).map(x => x.key);
-      a._terminalStart = terminal ? last.start : null;
-    });
-
-        let C = 0; for (const v of on.values()) C = Math.max(C, v);
-    // Team-wide dispersion objective. Strongly penalize stacking multiple breaks
-    // in the same 15-minute bucket; this is deliberately more important than
-    // keeping an activity close to its original start.
-    function slotCost(s, dur, orig) {
-      let c = 0;
-      for (let b = bucketOf(s); b * GRID < s + dur; b++) {
-        const o = occ.get(b) || 0, cnt = on.get(b) || 0;
-        const m = (C - cnt) + opts.pulledOff + o;
-        // Convex penalty: each additional agent off-phone in an interval costs
-        // substantially more than the previous one, discouraging synchronized breaks.
-        c += 40 * m * m + 20 * m + 1;
-        const clashCount = occB.get(b) || 0;
-        if (clashCount >= opts.clashAt - 1) c += 2500 * (clashCount - opts.clashAt + 2);
+      const problems = (a.rawProblems || []).slice();
+      if (a.off) { if (KEYS.some(k => a.activities[k])) flagged.push({employee_id:a.employee_id,name:a.name,problems:problems.concat('BREAKS_ON_OFF_DAY')}); return; }
+      if (!Number.isFinite(a.shiftStart) || !Number.isFinite(a.shiftEnd) || a.shiftEnd <= a.shiftStart) {
+        flagged.push({employee_id:a.employee_id,name:a.name,problems:problems.concat('NO_USABLE_SHIFT')}); return;
       }
-      return c + opts.movePenalty * Math.abs(s - orig) / GRID;
-    }
-    function violatesFloor(s, dur) {
+      if (problems.length) { flagged.push({employee_id:a.employee_id,name:a.name,problems}); return; }
+      const present = KEYS.filter(k => a.activities[k]);
+      if (!present.length) { flagged.push({employee_id:a.employee_id,name:a.name,problems:['NO_BREAK_ACTIVITIES']}); return; }
+      let previous = null, overlap = false;
+      present.forEach(k => {
+        const p = a.activities[k];
+        if (!Number.isFinite(p.start) || !Number.isFinite(p.end) || p.end <= p.start) overlap = true;
+        if (previous && p.start < previous.end) overlap = true;
+        previous = p;
+      });
+      if (overlap) { flagged.push({employee_id:a.employee_id,name:a.name,problems:['ACTIVITY_ORDER_OR_OVERLAP']}); return; }
+      const lastKey = present[present.length - 1], last = a.activities[lastKey];
+      a._presentKeys = present;
+      a._movableKeys = present.filter(k => {
+        const p = a.activities[k];
+        const durationOK = p.end - p.start === opts.durations[k];
+        const withinShift = p.start >= a.shiftStart && p.end <= a.shiftEnd;
+        const terminal = k === lastKey && p.end === a.shiftEnd;
+        if (!durationOK || !withinShift) warnings.push({employee_id:a.employee_id,key:k,reason:!durationOK?'NONSTANDARD_DURATION':'OUTSIDE_SHIFT'});
+        return durationOK && withinShift && p.start >= freezeBefore && !terminal;
+      });
+      a._lastPresentKey = lastKey;
+      work.push(a); // Missing optional activity keys are not an exclusion.
+    });
+
+    const on = new Map();
+    agents.forEach(a => { if (!a.off && Number.isFinite(a.shiftStart) && a.shiftEnd > a.shiftStart) addOcc(on, a.shiftStart, a.shiftEnd, 1); });
+    const occ = new Map(), occB = new Map();
+    agents.forEach(a => {
+      KEYS.forEach(k => { const p = a.activities[k]; if (p) { addOcc(occ,p.start,p.end,1); addOcc(occB,p.start,p.end,1); } });
+      obstaclesOf(a).forEach(p => addOcc(occ,p.start,p.end,1));
+      if (a.bop) addOcc(occB,a.bop.start,a.bop.end,1);
+    });
+    let C = 0; for (const v of on.values()) C = Math.max(C,v);
+
+    function violatesFloor(start,dur,allowOriginal,originalStart) {
       if (opts.minAvailable == null) return false;
-      for (let b = bucketOf(s); b * GRID < s + dur; b++) {
-        const cnt = on.get(b) || 0, o = occ.get(b) || 0;
-        // A candidate activity removes one additional agent from floor coverage.
-        if (cnt - opts.pulledOff - o - 1 < opts.minAvailable) return true;
+      for (let b=bucketOf(start); b*GRID<start+dur; b++) {
+        const cnt=on.get(b)||0, o=occ.get(b)||0;
+        if (cnt-Number(opts.pulledOff||0)-o-1 < opts.minAvailable && !(allowOriginal && start===originalStart)) return true;
       }
       return false;
     }
-    function overlapsBop(a, s, e) { return obstaclesOf(a).some(o => s < o.end && e > o.start); }
-
-    function optimiseAgent(a) {
-      const mv = a._movable; if (!mv.length) return false;
-      // take own movable activities out of the occupancy
-      mv.forEach(k => { addOcc(occ, a.activities[k].start, a.activities[k].end, -1); addOcc(occB, a.activities[k].start, a.activities[k].end, -1); });
-      const first = KEYS.indexOf(mv[0]);
-      const prevEnd = first > 0 ? a.activities[KEYS[first - 1]].end : a.shiftStart;
-      const orig0 = original.find(x => x.employee_id === a.employee_id && x.shiftStart === a.shiftStart && x.name === a.name);
-      const startBuf = Math.min(opts.edgeBufferMin, orig0.activities[KEYS[0]].start - a.shiftStart);
-      const endBuf = Math.min(opts.edgeBufferMin, a.shiftEnd - orig0.activities[KEYS[KEYS.length - 1]].end);
-      const gapReq = (i) => { // spacing between KEYS[i-1] and KEYS[i]
-        const orig = original.find(o => o.employee_id === a.employee_id && o.shiftStart === a.shiftStart && o.name === a.name);
-        const og = orig.activities[KEYS[i]].start - orig.activities[KEYS[i - 1]].end;
-        return Math.min(opts.minGapMin, og);
-      };
-      const lastIdx = first + mv.length - 1;
-      const endBound = a._terminalStart != null
-        ? a._terminalStart - gapReq(lastIdx + 1)   // keep spacing before the anchored terminal activity
-        : a.shiftEnd - endBuf;                      // a non-terminal activity may not drift onto end of shift
-      // candidates per movable activity
-      const cands = mv.map(k => {
-        const o = original.find(x => x.employee_id === a.employee_id && x.shiftStart === a.shiftStart && x.name === a.name).activities[k];
-        const dur = o.end - o.start, set = new Set([o.start]);
-        const lo = Math.max(freezeBefore, o.start - opts.maxMoveMin, a.shiftStart + (k === KEYS[0] ? startBuf : 0));
-        const hi = Math.min(o.start + opts.maxMoveMin, endBound - dur);
-        for (let t = Math.ceil(lo / GRID) * GRID; t <= hi; t += GRID) set.add(t);
-        return [...set].filter(t => t >= lo && t + dur <= endBound && !overlapsBop(a, t, t + dur) && !violatesFloor(t, dur)).sort((x, y) => x - y)
-                       .map(t => ({ t, dur, cost: slotCost(t, dur, o.start) }));
+    function overlapsObstacle(a,start,end) {
+      return obstaclesOf(a).some(o => start < o.end && end > o.start);
+    }
+    function candidateCost(start,dur,originalStart) {
+      let cost=0;
+      for(let b=bucketOf(start);b*GRID<start+dur;b++) {
+        const cnt=on.get(b)||0, o=occ.get(b)||0;
+        const m=(C-cnt)+Number(opts.pulledOff||0)+o;
+        cost += (m+1)*(m+1)*(m+1)-m*m*m;
+        const clash=occB.get(b)||0;
+        if(clash >= opts.clashAt-1) cost += 100*(clash-opts.clashAt+2);
+      }
+      return cost + Number(opts.movePenalty||0)*Math.abs(start-originalStart)/GRID;
+    }
+    function optimizeAgent(a) {
+      const movable=a._movableKeys||[];
+      if(!movable.length) return false;
+      // Remove the agent's movable intervals so the candidate score is based on all other load.
+      movable.forEach(k=>{const p=a.activities[k];addOcc(occ,p.start,p.end,-1);addOcc(occB,p.start,p.end,-1);});
+      const seq=a._presentKeys;
+      const originalByKey=original.find(x=>String(x.employee_id)===String(a.employee_id) && x.shiftStart===a.shiftStart)?.activities || {};
+      const firstKey=seq[0], lastKey=seq[seq.length-1];
+      const firstOrig=originalByKey[firstKey], lastOrig=originalByKey[lastKey];
+      const startBuffer=Math.min(Number(opts.edgeBufferMin)||0, Math.max(0,firstOrig.start-a.shiftStart));
+      const endBuffer=Math.min(Number(opts.edgeBufferMin)||0, Math.max(0,a.shiftEnd-lastOrig.end));
+      const nodes=seq.map((key,i)=>{
+        const p=originalByKey[key], dur=p.end-p.start, isMovable=movable.includes(key);
+        const prev=i>0?originalByKey[seq[i-1]]:null;
+        const next=i<seq.length-1?originalByKey[seq[i+1]]:null;
+        const prevOriginalGap=prev?p.start-prev.end:0;
+        const nextOriginalGap=next?next.start-p.end:0;
+        const prevMovable=i>0 && movable.includes(seq[i-1]);
+        const nextMovable=i<seq.length-1 && movable.includes(seq[i+1]);
+        const minGap=Math.max(0,Number(opts.minGapMin)||0);
+        const prevGap=prev?(prevOriginalGap<minGap && (prevMovable||isMovable)?minGap:Math.min(minGap,Math.max(0,prevOriginalGap))):0;
+        const nextGap=next?(nextOriginalGap<minGap && (nextMovable||isMovable)?minGap:Math.min(minGap,Math.max(0,nextOriginalGap))):0;
+        let candidates=[];
+        if(!isMovable) candidates=[{t:p.start,dur,cost:0}];
+        else {
+          const lo=Math.max(a.shiftStart+(i===0?startBuffer:0),p.start-opts.maxMoveMin,freezeBefore);
+          const hi=Math.min(a.shiftEnd-(i===seq.length-1?endBuffer:0)-dur,p.start+opts.maxMoveMin);
+          const set=new Set([p.start]);
+          for(let t=Math.ceil(lo/GRID)*GRID;t<=hi;t+=GRID)set.add(t);
+          candidates=[...set].filter(t=>t>=lo && t+dur<=hi+dur && !overlapsObstacle(a,t,t+dur) && !violatesFloor(t,dur,true,p.start))
+            .map(t=>({t,dur,cost:candidateCost(t,dur,p.start)}));
+        }
+        return {key,p,dur,isMovable,prevGap,nextGap,candidates};
       });
-      // exact DP over the ordered chain
-      const dp = cands.map(c => c.map(() => ({ v: Infinity, from: -1 })));
-      cands[0].forEach((c, j) => { const g = first > 0 ? gapReq(first) : 0; if (c.t >= prevEnd + g) dp[0][j] = { v: c.cost, from: -1 }; });
-      for (let i = 1; i < mv.length; i++) {
-        const g = gapReq(first + i);
-        cands[i].forEach((c, j) => {
-          cands[i - 1].forEach((p, pj) => {
-            if (dp[i - 1][pj].v < Infinity && c.t >= p.t + p.dur + g && dp[i - 1][pj].v + c.cost < dp[i][j].v) dp[i][j] = { v: dp[i - 1][pj].v + c.cost, from: pj };
-          });
-        });
+      // Dynamic programming over only the activities that exist; missing keys do not break the chain.
+      const dp=nodes.map(n=>n.candidates.map(()=>({v:Infinity,from:-1})));
+      if(!nodes.length || nodes.some(n=>!n.candidates.length)) {
+        movable.forEach(k=>{const p=a.activities[k];addOcc(occ,p.start,p.end,1);addOcc(occB,p.start,p.end,1);});
+        return false;
       }
-      let bj = -1, bv = Infinity; const L = mv.length - 1;
-      dp[L].forEach((d, j) => { if (d.v < bv) { bv = d.v; bj = j; } });
-      let changed = false;
-      if (bj < 0) { // no feasible placement found: keep the original, add it back unchanged
-        mv.forEach(k => { addOcc(occ, a.activities[k].start, a.activities[k].end, 1); addOcc(occB, a.activities[k].start, a.activities[k].end, 1); }); return false;
+      nodes[0].candidates.forEach((c,j)=>{dp[0][j]={v:c.cost,from:-1};});
+      for(let i=1;i<nodes.length;i++) {
+        const prevNode=nodes[i-1], node=nodes[i], gap=Math.max(prevNode.nextGap,node.prevGap);
+        node.candidates.forEach((c,j)=>prevNode.candidates.forEach((p,pj)=>{
+          if(dp[i-1][pj].v<Infinity && c.t>=p.t+p.dur+gap && dp[i-1][pj].v+c.cost<dp[i][j].v) dp[i][j]={v:dp[i-1][pj].v+c.cost,from:pj};
+        }));
       }
-      const chosen = new Array(mv.length);
-      for (let i = L, j = bj; i >= 0; i--) { chosen[i] = cands[i][j]; j = dp[i][j].from; }
-      mv.forEach((k, i) => {
-        const cur = a.activities[k];
-        if (cur.start !== chosen[i].t) changed = true;
-        a.activities[k] = { start: chosen[i].t, end: chosen[i].t + chosen[i].dur };
-        addOcc(occ, a.activities[k].start, a.activities[k].end, 1); addOcc(occB, a.activities[k].start, a.activities[k].end, 1);
+      const last=nodes.length-1; let best=-1,bestCost=Infinity;
+      dp[last].forEach((x,j)=>{if(x.v<bestCost){bestCost=x.v;best=j;}});
+      if(best<0) {
+        movable.forEach(k=>{const p=a.activities[k];addOcc(occ,p.start,p.end,1);addOcc(occB,p.start,p.end,1);});
+        return false;
+      }
+      const chosen=new Array(nodes.length); let j=best;
+      for(let i=last;i>=0;i--){chosen[i]=nodes[i].candidates[j];j=dp[i][j].from;}
+      let changed=false;
+      nodes.forEach((node,i)=>{
+        if(!node.isMovable) return;
+        const before=a.activities[node.key], after={start:chosen[i].t,end:chosen[i].t+node.dur};
+        if(before.start!==after.start || before.end!==after.end) changed=true;
+        a.activities[node.key]=after;
+        addOcc(occ,after.start,after.end,1);addOcc(occB,after.start,after.end,1);
       });
       return changed;
     }
-
-    const order = work.slice().sort((x, y) => String(x.employee_id).localeCompare(String(y.employee_id)));
-    // keep original lookups stable (strip helper fields from comparison)
-    let passes = 0;
-    for (; passes < opts.maxPasses; passes++) {
-      let any = false;
-      order.forEach(a => { if (optimiseAgent(a)) any = true; });
-      if (!any) break;
+    const order=work.slice().sort((a,b)=>{
+      const ax=Math.min(...(a._movableKeys||[]).map(k=>a.activities[k].start),Infinity);
+      const bx=Math.min(...(b._movableKeys||[]).map(k=>b.activities[k].start),Infinity);
+      return ax-bx || String(a.employee_id).localeCompare(String(b.employee_id));
+    });
+    let passes=0;
+    for(;passes<opts.maxPasses;passes++){
+      let changed=false;
+      order.forEach(a=>{if(optimizeAgent(a))changed=true;});
+      if(!changed)break;
     }
-
-    const changes = [];
-    work.forEach(a => {
-      const o = original.find(x => x.employee_id === a.employee_id && x.shiftStart === a.shiftStart && x.name === a.name);
-      KEYS.forEach(k => {
-        const f = o.activities[k], t = a.activities[k];
-        if (f.start !== t.start) changes.push({ employee_id: a.employee_id, name: a.name, activity: k, from: f, to: t, movedMin: t.start - f.start });
+    const changes=[];
+    work.forEach(a=>{
+      const o=original.find(x=>String(x.employee_id)===String(a.employee_id) && x.shiftStart===a.shiftStart);
+      KEYS.forEach(k=>{
+        const f=o?.activities?.[k],t=a.activities[k];
+        if(f&&t&&f.start!==t.start) changes.push({employee_id:a.employee_id,name:a.name,activity:k,from:{...f},to:{...t},movedMin:t.start-f.start});
       });
     });
-    work.forEach(a => { delete a._movable; delete a._terminalStart; });
-
-    const before = metrics(original, nowMin, opts.minAvailable, opts.pulledOff, opts.clashAt);
-    let after = metrics(agents, nowMin, opts.minAvailable, opts.pulledOff, opts.clashAt);
-    let reverted = false;
-    // Safety net: never hand back a plan that is worse than what the scheduler gave us.
-    const worseFloor = before.lowestAvailable != null && after.lowestAvailable != null && after.lowestAvailable < before.lowestAvailable;
-    const moreBelowMin = after.bucketsBelowMinAvail > before.bucketsBelowMinAvail;
-    const moreClashes = after.clashBuckets > before.clashBuckets;
-    if (worseFloor || moreBelowMin || moreClashes || after.sumCubes > before.sumCubes) {
-      reverted = true;
-      return { agents: original.map(a => JSON.parse(JSON.stringify(a))), original, flagged, changes: [], reverted,
-               passes: passes + 1, opts, nowMin, before, after: before, rejected: after,
-               summary: { agentsConsidered: work.length, flagged: flagged.length, activitiesMoved: 0, agentsMoved: 0 } };
+    const eligibleActivities=work.reduce((n,a)=>n+(a._movableKeys||[]).length,0);
+    work.forEach(a=>{delete a._presentKeys;delete a._movableKeys;delete a._lastPresentKey;});
+    const before=metrics(original,Number(nowMin||0),opts.minAvailable,Number(opts.pulledOff||0),opts.clashAt);
+    const after=metrics(agents,Number(nowMin||0),opts.minAvailable,Number(opts.pulledOff||0),opts.clashAt);
+    const worseFloor=before.lowestAvailable!=null&&after.lowestAvailable!=null&&after.lowestAvailable<before.lowestAvailable;
+    const moreBelow=after.bucketsBelowMinAvail>before.bucketsBelowMinAvail;
+    const moreClash=after.clashBuckets>before.clashBuckets;
+    const worseObjective=after.sumCubes>before.sumCubes;
+    if(worseFloor||moreBelow||moreClash||worseObjective){
+      return {agents:original,original,flagged,changes:[],reverted:true,passes:passes+1,opts,nowMin,before,after:before,rejected:after,warnings,
+        summary:{agentsConsidered:work.length,flagged:flagged.length,activitiesEligible:eligibleActivities,activitiesMoved:0,agentsMoved:0}};
     }
-    const movedAgents = new Set(changes.map(c => c.employee_id)).size;
-    return { agents, original, flagged, changes, reverted, passes: passes + 1, opts, nowMin, before, after,
-             summary: { agentsConsidered: work.length, flagged: flagged.length, activitiesMoved: changes.length, agentsMoved: movedAgents } };
+    return {agents,original,flagged,changes,reverted:false,passes:passes+1,opts,nowMin,before,after,warnings,
+      summary:{agentsConsidered:work.length,flagged:flagged.length,activitiesEligible:eligibleActivities,activitiesMoved:changes.length,agentsMoved:new Set(changes.map(c=>c.employee_id)).size}};
   }
-
-  return { KEYS, GRID, DEFAULTS, parseClock, parseRange, fmt, agentFromRow, validateAgent, disperse };
+  return {KEYS,GRID,DEFAULTS,parseClock,parseRange,fmt,agentFromRow,disperse};
 });
 /* END inlined: src/modules/break-dispersion-engine.js */
 </script>
@@ -7309,22 +7280,39 @@ function dispFmtRange(a,b){
 /* DISP_REDISPERSE_BEGIN -- re-disperse the EXISTING schedule held by the scan; pure compute, no database call */
 function dispScanKind(label){
   const t=String(label||"").trim().toLowerCase().replace(/\s+/g," ");
-  if(/^break ?1$/.test(t)) return "break1";
-  if(/^lunch ?1$/.test(t)) return "lunch1";
-  if(/^break ?2$/.test(t)) return "break2";
-  if(/^lunch ?2$/.test(t)) return "lunch2";
-  if(t==="bop") return "bop";
+  if(/^break\s*1$/.test(t)) return "break1";
+  if(/^lunch\s*1$/.test(t)) return "lunch1";
+  if(/^break\s*2$/.test(t)) return "break2";
+  if(/^lunch\s*2$/.test(t)) return "lunch2";
+  if(/\bbop\b/.test(t)) return "bop";
   return null;
+}
+function dispScanAssignments(segs){
+  const rows=(segs||[]).map((seg,index)=>({seg,index})).sort((a,b)=>a.seg.start-b.seg.start||a.index-b.index);
+  const assigned=new Map(),used=new Set();
+  rows.forEach(({seg,index})=>{const key=dispScanKind(seg.label);if(key&&!used.has(key)){assigned.set(index,key);used.add(key);}});
+  const take=(keys)=>keys.find(k=>!used.has(k))||null;
+  rows.forEach(({seg,index})=>{
+    if(assigned.has(index)) return;
+    const label=String(seg.label||"").toLowerCase();
+    let key=null;
+    if(/\bbop\b/.test(label)) key=take(["bop"]);
+    else if(/lunch|meal/.test(label)) key=take(["lunch1","lunch2"]);
+    else if(/break|rest/.test(label)) key=take(["break1","break2"]);
+    if(key){assigned.set(index,key);used.add(key);}
+  });
+  return assigned;
 }
 function dispEngineAgentsFromScan(scanAgents){
   return (scanAgents||[]).map(a=>{
     const ea={employee_id:a.employee_id,name:a.name,shiftStart:a.shiftStart,shiftEnd:a.shiftEnd,
       activities:{break1:null,lunch1:null,break2:null,lunch2:null},bop:null,fixed:[],rawProblems:[]};
-    (a.segs||[]).forEach(sg=>{
-      const k=dispScanKind(sg.label);
-      if(k==="bop"){ if(!ea.bop) ea.bop={start:sg.start,end:sg.end}; else ea.fixed.push({start:sg.start,end:sg.end,label:"BOP"}); }
-      else if(k){ if(ea.activities[k]) ea.rawProblems.push("DUPLICATE_"+k.toUpperCase()); else ea.activities[k]={start:sg.start,end:sg.end}; }
-      else ea.fixed.push({start:sg.start,end:sg.end,label:sg.label});   // training / other: never moved
+    const segs=a.segs||[],assignments=dispScanAssignments(segs);
+    segs.forEach((sg,index)=>{
+      const k=assignments.get(index);
+      if(k==="bop"){if(!ea.bop)ea.bop={start:sg.start,end:sg.end};else ea.fixed.push({start:sg.start,end:sg.end,label:sg.label||"BOP"});}
+      else if(k){if(ea.activities[k]){ea.rawProblems.push("DUPLICATE_"+k.toUpperCase());ea.fixed.push({start:sg.start,end:sg.end,label:sg.label});}else ea.activities[k]={start:sg.start,end:sg.end};}
+      else ea.fixed.push({start:sg.start,end:sg.end,label:sg.label});
     });
     return ea;
   });
@@ -7429,17 +7417,20 @@ function validateDispersionEdits(){
   const issues=[]; const occ=new Map();
   dispersionProposal.forEach(r=>{
     const blocks=[];
+    const base=dispersionProposalOriginal.find(x=>String(x.employee_id)===String(r.employee_id))||{};
     DISP_ACTIVITY_KEYS.forEach(key=>{
-      const p=r[key],dur=DISP_TEMPLATE.find(x=>x.key===key).duration;
-      if(!p){ if(key!=="bop") issues.push(`${r.employee_id} · ${DISP_ACTIVITY_LABELS[key]} is missing a start or end time.`); return; }
+      const p=r[key],original=base[key],dur=DISP_TEMPLATE.find(x=>x.key===key).duration;
+      if(!p){if(original)issues.push(`${r.employee_id} · ${DISP_ACTIVITY_LABELS[key]} existed in the source schedule and cannot be cleared.`);return;}
+      if(!original){issues.push(`${r.employee_id} · ${DISP_ACTIVITY_LABELS[key]} was not in the source schedule; the optimizer cannot invent it.`);return;}
       if(p.end<=p.start){issues.push(`${r.employee_id} · ${DISP_ACTIVITY_LABELS[key]} ends before or at its start.`);return;}
       if(key!=="bop" && p.end-p.start!==dur) issues.push(`${r.employee_id} · ${DISP_ACTIVITY_LABELS[key]} should be ${dur} minutes; current duration is ${p.end-p.start}.`);
       if(key!=="bop" && (p.start<r.shiftStart||p.end>r.shiftEnd)) issues.push(`${r.employee_id} · ${DISP_ACTIVITY_LABELS[key]} falls outside the shift.`);
       blocks.push({key,...p});
       for(let t=Math.floor(p.start/15)*15;t<p.end;t+=15)occ.set(t,(occ.get(t)||0)+1);
     });
+    (r.fixed||[]).forEach((p,i)=>{if(!p||!Number.isFinite(p.start)||!Number.isFinite(p.end)||p.end<=p.start)return;blocks.push({key:`fixed${i}`,label:p.label||"Fixed activity",start:p.start,end:p.end});for(let t=Math.floor(p.start/15)*15;t<p.end;t+=15)occ.set(t,(occ.get(t)||0)+1);});
     blocks.sort((a,b)=>a.start-b.start);
-    for(let i=1;i<blocks.length;i++) if(blocks[i].start<blocks[i-1].end) issues.push(`${r.employee_id} · ${DISP_ACTIVITY_LABELS[blocks[i-1].key]} overlaps ${DISP_ACTIVITY_LABELS[blocks[i].key]}.`);
+    for(let i=1;i<blocks.length;i++) if(blocks[i].start<blocks[i-1].end) issues.push(`${r.employee_id} · ${(DISP_ACTIVITY_LABELS[blocks[i-1].key]||blocks[i-1].label||blocks[i-1].key)} overlaps ${(DISP_ACTIVITY_LABELS[blocks[i].key]||blocks[i].label||blocks[i].key)}.`);
   });
   const high=[...occ.entries()].filter(([,n])=>n>=4).length;
   const out=$("dispEditValidation");
@@ -7456,7 +7447,7 @@ function exportValidatedDispersionPlan(){
   if(!validateDispersionEdits()) return;
   const date=($("dispDate")?.value||"").slice(0,10),q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
   const lines=[["date","employee_id","name","shift_start","shift_end","activity_type","start_time","end_time"] .join(",")];
-  dispersionProposal.forEach(r=>DISP_ACTIVITY_KEYS.forEach(key=>{const p=r[key];lines.push([date,q(r.employee_id),q(r.name),q(covFmtMin(r.shiftStart)),q(covFmtMin(r.shiftEnd)),q(DISP_ACTIVITY_LABELS[key]),q(covFmtMin(p.start)),q(covFmtMin(p.end))].join(","))}));
+  dispersionProposal.forEach(r=>{DISP_ACTIVITY_KEYS.forEach(key=>{const p=r[key];if(p)lines.push([date,q(r.employee_id),q(r.name),q(covFmtMin(r.shiftStart)),q(covFmtMin(r.shiftEnd)),q(DISP_ACTIVITY_LABELS[key]),q(covFmtMin(p.start)),q(covFmtMin(p.end))].join(","));});(r.fixed||[]).forEach(p=>{if(p&&Number.isFinite(p.start)&&Number.isFinite(p.end))lines.push([date,q(r.employee_id),q(r.name),q(covFmtMin(r.shiftStart)),q(covFmtMin(r.shiftEnd)),q(p.label||"Fixed activity"),q(covFmtMin(p.start)),q(covFmtMin(p.end))].join(","));});});
   const blob=new Blob([lines.join("\n")],{type:"text/csv;charset=utf-8;"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`WorkSync_Validated_Bulk_Break_Plan_${date}.csv`;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(a.href);
   toast("Validated bulk plan exported. No live schedule has been changed.");
 }
@@ -7559,14 +7550,16 @@ async function applyDispersionToSchedule() {
       
       DISP_ACTIVITY_KEYS.forEach(key => {
         const p = r[key];
-        if (p && typeof p.start === "number" && typeof p.end === "number") {
-          activityPayload.push({
-            schedule_id: scheduleId,
-            activity_type: DISP_ACTIVITY_LABELS[key],
-            start_time: minToTimeString(p.start),
-            end_time: minToTimeString(p.end)
-          });
-        }
+        if (p && typeof p.start === "number" && typeof p.end === "number") activityPayload.push({
+          schedule_id: scheduleId, activity_type: DISP_ACTIVITY_LABELS[key],
+          start_time: minToTimeString(p.start), end_time: minToTimeString(p.end)
+        });
+      });
+      (r.fixed||[]).forEach(p=>{
+        if(p&&Number.isFinite(p.start)&&Number.isFinite(p.end)&&p.end>p.start) activityPayload.push({
+          schedule_id:scheduleId, activity_type:String(p.label||"Other activity"),
+          start_time:minToTimeString(p.start), end_time:minToTimeString(p.end)
+        });
       });
     }
     
@@ -7934,18 +7927,39 @@ function renderStatusCompare(){
 }
 async function runWholeDay(){
   if (!WorkSyncModules.isEnabled('break-dispersion')) { toast('Break Dispersion is disabled in this development session.'); return; }
-  const btn=$("runWholeDayBtn");
+  const btn=$("runWholeDayBtn"), date=($("dispDate")?.value||"").slice(0,10), ex=$("dispExportBtn");
   if($("dsFrom")) $("dsFrom").value=$("dispFrom")?.value||"07:00";
   if($("dsTo")) $("dsTo").value=$("dispTo")?.value||"20:00";
   if($("dsBorrow")) $("dsBorrow").value=$("dispManualOff")?.value||0;
+  dsScan=null; dispersionProposal=[]; dispersionProposalOriginal=[]; window.dispEngineResult=null;
+  if(ex) ex.disabled=true;
+  if($("bdChangeRows")) $("bdChangeRows").innerHTML='<tr><td colspan="5" class="bd-empty-cell">Waiting for a fresh analysis.</td></tr>';
+  if($("bdChangeTabCount")) $("bdChangeTabCount").textContent="0";
+  if($("bdSummaryTitle")) $("bdSummaryTitle").textContent="Analyzing the selected published schedule…";
+  if($("bdSummarySub")) $("bdSummarySub").textContent="Previous results have been cleared. The proposal will use the current scan only.";
   if(btn){ btn.disabled=true; btn.textContent="Running…"; }
   try{
-    try{ await runDaySweep(); }catch(e){ console.error(e); }
-    try{ await runBreakDispersion(); }catch(e){ console.error(e); }
-    try{ await proposeBreakDispersion(); }catch(e){ console.error(e); }
+    await WorkSyncEnvironment.ensureReady();
+    const ok=await runDaySweep();
+    if(!ok || !dsScan || dsScan.date!==date) throw new Error("The selected date could not be scanned. No proposal was generated.");
+    const scan=(dsScan.results||[]).find(r=>r.lob==="CCAC")||dsScan.results?.[0];
+    if(!scan?.agents?.length) throw new Error("No matching CIT Voice working schedules were found for this date. Check the roster/date before proceeding.");
+    await proposeBreakDispersion();
+    if(!window.dispEngineResult) throw new Error("The optimizer did not return a result. The original schedule has not been changed.");
     renderStatusCompare();
     if(typeof window.renderBreakDispersionDashboard==="function") window.renderBreakDispersionDashboard();
-    const ex=$("dispExportBtn"); if(ex) ex.disabled=false;
+    if(ex) ex.disabled=false;
+    const configured=Math.max(0,Number($("dispVoiceTotal")?.value||0));
+    if(configured && configured!==scan.agents.length){
+      const msg=$("dispMsg"); if(msg) msg.innerHTML=`<div class="banner warn"><strong>Roster count mismatch.</strong> You entered ${configured} voice agents, but ${scan.agents.length} confirmed CIT Voice working schedules matched the selected date. The optimizer used the ${scan.agents.length} matched records only; it did not invent an agent.</div>`;
+    }
+  }catch(e){
+    console.error("Run whole day failed",e);
+    if($("dispMsg")) $("dispMsg").innerHTML=`<div class="banner err"><strong>Analysis stopped.</strong> ${escapeHtml(e.message||String(e))}</div>`;
+    if($("bdSummaryTitle")) $("bdSummaryTitle").textContent="Analysis incomplete — no recommendation generated.";
+    if($("bdSummarySub")) $("bdSummarySub").textContent="Correct the scan or roster issue, then run the analysis again.";
+    if($("bdSummaryIcon")){ $("bdSummaryIcon").className="bd-summary-check warn"; $("bdSummaryIcon").textContent="!"; }
+    if(typeof window.renderBreakDispersionDashboard==="function") window.renderBreakDispersionDashboard();
   }finally{
     if(btn){ btn.disabled=false; btn.textContent="Run whole day"; }
   }
@@ -7960,9 +7974,9 @@ function exportWholeDayCsv(){
   if(dsScan) dsScan.results.forEach(res=>res.buckets.forEach(b=>lines.push([date,q(res.lob),q(covFmtMin(b.t0)),q(covFmtMin(b.t1)),b.scheduled,b.off,b.available,q(b.health.label)].join(","))));
   lines.push("");
   lines.push("PROPOSED BREAKS");
-  lines.push(["date","employee_id","name","shift_start","shift_end","break_1","lunch_1","break_2","lunch_2","bop"].join(","));
+  lines.push(["date","employee_id","name","shift_start","shift_end","break_1","lunch_1","break_2","lunch_2","bop","fixed_other_activities"].join(","));
   const fmtP=p=>!p?"":(typeof p.start==="number"&&typeof p.end==="number")?`${covFmtMin(p.start)}-${covFmtMin(p.end)}`:String(p.label||"");
-  dispersionProposal.forEach(r=>lines.push([date,q(r.employee_id),q(r.name),q(covFmtMin(r.shiftStart)),q(covFmtMin(r.shiftEnd)),q(fmtP(r.break1)),q(fmtP(r.lunch1)),q(fmtP(r.break2)),q(fmtP(r.lunch2)),q(fmtP(r.bop))].join(",")));
+  dispersionProposal.forEach(r=>lines.push([date,q(r.employee_id),q(r.name),q(covFmtMin(r.shiftStart)),q(covFmtMin(r.shiftEnd)),q(fmtP(r.break1)),q(fmtP(r.lunch1)),q(fmtP(r.break2)),q(fmtP(r.lunch2)),q(fmtP(r.bop)),q((r.fixed||[]).map(x=>`${x.label||"Other"} ${fmtP(x)}`).join("; "))].join(",")));
   const blob=new Blob([lines.join("\n")],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="break_dispersion_"+date+".csv";
   document.body.appendChild(a); a.click(); a.remove();
@@ -8379,7 +8393,7 @@ function dsSummarize(buckets){
     maxScheduled:Math.max(...buckets.map(b=>b.scheduled))
   };
 }
-async function dsLoadLob(lobKey, date){
+async function dsLoadLob(lobKey, date, options={}){
   const {data:versions,error:ve}=await sb.from("schedule_versions")
     .select("id,lob,version_number,week_start,week_end,status")
     .eq("status","published").eq("lob",lobKey)
@@ -8393,7 +8407,7 @@ async function dsLoadLob(lobKey, date){
     .eq("schedule_version_id",version.id).eq("schedule_date",date);
   if(se) throw se;
   let working=(schedules||[]).filter(s=>String(s.schedule_status||"").toUpperCase()==="WORKING");
-  working=working.filter(s=>isCcacVoiceAgent(s.employee_id));
+  working=working.filter(s=>options.breakDispersion ? isCcacBreakDispersionVoiceAgent(s.employee_id) : isCcacVoiceAgent(s.employee_id));
   const sIds=working.map(s=>s.id).filter(Boolean);
   const eids=[...new Set(working.map(s=>s.employee_id).filter(Boolean))];
   if(!sIds.length) return {lob:lobKey, version, agents:[]};
@@ -8436,12 +8450,13 @@ async function runDaySweep(opts){
     const to=dispParseHHMM($("dsTo")?.value);
     f0=from==null?420:from; f1=to==null?1200:to;
   }
-  if(!date){ msg.innerHTML='<div class="banner err">Pick a date above.</div>'; return; }
-  if(f1<=f0){ msg.innerHTML='<div class="banner err">Day end must be after day start.</div>'; return; }
+  if(!single) dsScan=null;
+  if(!date){ msg.innerHTML='<div class="banner err">Pick a date above.</div>'; return false; }
+  if(f1<=f0){ msg.innerHTML='<div class="banner err">Day end must be after day start.</div>'; return false; }
   if(btn){ btn.disabled=true; btn.textContent="Scanning…"; }
   msg.innerHTML='<div class="banner info">Scanning CCAC published schedule for '+escapeHtml(date)+'…</div>';
   try{
-    const loads=await Promise.all(DS_LOBS.map(l=>dsLoadLob(l.key,date)));
+    const loads=await Promise.all(DS_LOBS.map(l=>dsLoadLob(l.key,date,{breakDispersion:true})));
     const borrow=Math.max(0,Math.min(50,Number($("dsBorrow")?.value||0)));
     const clashAt=Math.max(2,Math.min(19,Number($("dispClashAt")?.value||4)));
     const results=loads.map(r=>{
@@ -8473,12 +8488,17 @@ async function runDaySweep(opts){
     const noVoice=results.filter(r=>r.version && !r.agents.length).map(r=>r.lob);
     const note = (missing.length ? ` · no published schedule for ${missing.join(", ")}` : "")
       + (noVoice.length ? ` · no CIT voice agents WORKING for ${noVoice.join(", ")}` : "");
+    const voiceInput=Math.max(0,Number($("dispVoiceTotal")?.value||0));
+    const target=results.find(x=>x.lob==="CCAC")||results[0];
+    const rosterNote=voiceInput&&target&&voiceInput!==target.agents.length?` · entered ${voiceInput} voice agents; matched ${target.agents.length} published CIT Voice schedules`:"";
     msg.innerHTML = hasConflicts
-      ? `<div class="banner warn"><strong>Day scan.</strong> Clashing breaks found. Click a slot to drill down.${note}</div>`
-      : `<div class="banner ok"><strong>Day scan.</strong> No clashing breaks in the window.${note}</div>`;
+      ? `<div class="banner warn"><strong>Day scan.</strong> Clashing breaks found. Click a slot to drill down.${note}${rosterNote}</div>`
+      : `<div class="banner ok"><strong>Day scan.</strong> No clashing breaks in the window.${note}${rosterNote}</div>`;
+    return true;
   }catch(err){
-    console.error(err);
+    console.error(err); dsScan=null;
     msg.innerHTML=`<div class="banner err">Day scan failed: ${escapeHtml(err.message||String(err))}</div>`;
+    return false;
   }finally{
     if(btn){ btn.disabled=false; btn.textContent=btnLabel; }
   }
@@ -9323,7 +9343,7 @@ if(nav)nav.addEventListener('click',()=>{
     const raw=originalAgents();
     const originals=new Map(raw.map(a=>{
       const byKey={};
-      (a.segs||[]).forEach(seg=>{const key=typeof dispScanKind==="function"?dispScanKind(seg.label):null;if(key&&key!=="bop"&&!byKey[key])byKey[key]={start:seg.start,end:seg.end};});
+      const segs=a.segs||[],keyMap=typeof dispScanAssignments==="function"?dispScanAssignments(segs):new Map();segs.forEach((seg,i)=>{const key=keyMap.get(i);if(key&&key!=="bop"&&!byKey[key])byKey[key]={start:seg.start,end:seg.end};});
       return [String(a.employee_id),byKey];
     }));
     const rows=[];
@@ -9360,14 +9380,26 @@ if(nav)nav.addEventListener('click',()=>{
     set("bdChangeTabCount",moved);
     set("bdExcludedCount",excluded);
     const title=$bd("bdSummaryTitle"),sub=$bd("bdSummarySub"),icon=$bd("bdSummaryIcon"),note=$bd("bdTargetNote");
+    const eligible=engine?.summary?.activitiesEligible??0;
+    const hasUnresolved=flagged.length>0;
     if(title){
-      title.textContent=engine?.reverted?"No safer alternative was found.":moved?`${moved} activity change${moved===1?"":"s"} recommended.`:"The existing breaks are already as distributed as the rules allow.";
+      title.textContent=moved?`${moved} activity change${moved===1?"":"s"} recommended.`
+        :engine?.reverted?"No safer alternative was found."
+        :!agents.length?"No working CIT Voice agents were found for this date."
+        :!eligible?"No eligible break activities were recognized for redistribution."
+        :hasUnresolved?"Flagged intervals remain; no safe improvement was found."
+        :"The schedule meets the configured dispersion checks.";
     }
     if(sub){
       const agentMove=engine?.summary?.agentsMoved??0;
-      sub.textContent=engine?.reverted?"The optimizer tested alternatives but rejected them because they did not improve the measured schedule. The original schedule remains unchanged.":moved?`${moved} break or lunch activit${moved===1?"y":"ies"} across ${agentMove} agent${agentMove===1?"":"s"} can be moved. Locked activities and incomplete records remain untouched.`:"No eligible later breaks needed to move. Review flagged intervals and excluded records before applying anything.";
+      sub.textContent=moved?`${moved} break or lunch activit${moved===1?"y":"ies"} across ${agentMove} agent${agentMove===1?"":"s"} can be moved. Missing optional activities were left absent; fixed and special activities were preserved.`
+        :engine?.reverted?"The optimizer tested alternatives but rejected them because they failed the safety or coverage checks. The original schedule remains unchanged."
+        :!agents.length?"No schedule records were available to optimize. This is an incomplete analysis, not a successful result."
+        :!eligible?"No movable core activities were found. Verify activity types and the published schedule records."
+        :hasUnresolved?"The engine found no safe improvement under the current movement, spacing, and coverage constraints. Do not treat the flagged intervals as resolved."
+        :"No clustering or back-to-back patterns remain in the scanned operating window.";
     }
-    if(icon){icon.className="bd-summary-check"+(engine?.reverted||excluded?" warn":"");icon.textContent=engine?.reverted||excluded?"!":"✓";}
+    if(icon){const warn=engine?.reverted||excluded||hasUnresolved||!agents.length||(!moved&&eligible===0);icon.className="bd-summary-check"+(warn?" warn":"");icon.textContent=warn?"!":"✓";}
     if(note){
       if(dsScan.minAvail==null){note.className="bd-target-note is-warning";note.textContent="Minimum on-phone target is not set. Availability counts and break-clash flags are shown, but the dashboard will not label coverage as safe or at risk without your staffing threshold.";}
       else{note.className="bd-target-note";note.textContent=`Coverage is assessed against your minimum-on-phone target of ${dsScan.minAvail}. These are schedule-based estimates, not live attendance.`;}
@@ -9390,8 +9422,10 @@ if(nav)nav.addEventListener('click',()=>{
       const moved=window.dispEngineResult?.summary?.activitiesMoved??0;
       const excluded=window.dispEngineResult?.flagged?.length??0;
       if(window.dispEngineResult?.reverted)rec.textContent="The proposed arrangement was rejected by the engine's safety checks. Keep the original schedule and review the constraints or source records.";
-      else if(moved)rec.textContent=`The engine proposes ${moved} activity adjustment${moved===1?"":"s"} to reduce clustering in the remaining operating window. ${excluded?`${excluded} agent record${excluded===1?"":"s"} were left unchanged for manual review.`:"All eligible records were considered."}`;
-      else rec.textContent="No further eligible adjustment was identified. Review the flagged intervals and confirm that the current distribution is acceptable.";
+      else if(moved)rec.textContent=`The engine proposes ${moved} activity adjustment${moved===1?"":"s"} to reduce clustering in the operating window. ${excluded?`${excluded} invalid agent record${excluded===1?" was":"s were"} left unchanged for manual review.`:"All valid records were considered."}`;
+      else if(!scan.agents?.length)rec.textContent="No matching schedule data was loaded. This run is incomplete; do not accept it as a recommendation.";
+      else if(before>0)rec.textContent="Flagged intervals remain. The optimizer did not find a safe improvement under the current constraints; manual review is still required.";
+      else rec.textContent="No clustering or back-to-back flags remain in the scanned window.";
     }
   }
   function segmentType(seg){return kindFor(seg?.label||seg?.kind||"");}
@@ -9513,5 +9547,7 @@ if(nav)nav.addEventListener('click',()=>{
   window.selectBreakDispersionTab=selectTab;
 })();
 </script>
+
+<script>window.WORKSYNC_BUILD_ID="BD-DEMO-R5-PARTIAL-ACTIVITY-20261215";</script>
 </body>
 </html>
