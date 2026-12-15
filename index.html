@@ -7,7 +7,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>WorkSync | Alpha 10</title>
-<meta name="worksync-build" content="BD-DEMO-R5-PARTIAL-ACTIVITY-20261215">
+<meta name="worksync-build" content="BD-DEMO-R6-OVERLAP-RECOVERY-20261215">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -2207,14 +2207,16 @@ window.WorkSyncEnvironment = (() => {
       if (problems.length) { flagged.push({employee_id:a.employee_id,name:a.name,problems}); return; }
       const present = KEYS.filter(k => a.activities[k]);
       if (!present.length) { flagged.push({employee_id:a.employee_id,name:a.name,problems:['NO_BREAK_ACTIVITIES']}); return; }
-      let previous = null, overlap = false;
-      present.forEach(k => {
+      // Do not exclude an otherwise valid voice agent merely because the source
+      // schedule contains an ordering conflict/overlap. The sequence optimizer
+      // below can resolve conflicts involving eligible movable activities.
+      // Invalid ranges are still rejected explicitly; overlaps among locked
+      // activities are retained as-is rather than guessed or rewritten.
+      const invalidRange = present.some(k => {
         const p = a.activities[k];
-        if (!Number.isFinite(p.start) || !Number.isFinite(p.end) || p.end <= p.start) overlap = true;
-        if (previous && p.start < previous.end) overlap = true;
-        previous = p;
+        return !Number.isFinite(p.start) || !Number.isFinite(p.end) || p.end <= p.start;
       });
-      if (overlap) { flagged.push({employee_id:a.employee_id,name:a.name,problems:['ACTIVITY_ORDER_OR_OVERLAP']}); return; }
+      if (invalidRange) { flagged.push({employee_id:a.employee_id,name:a.name,problems:['ACTIVITY_ORDER_OR_OVERLAP']}); return; }
       const lastKey = present[present.length - 1], last = a.activities[lastKey];
       a._presentKeys = present;
       a._movableKeys = present.filter(k => {
@@ -2264,66 +2266,43 @@ window.WorkSyncEnvironment = (() => {
     function optimizeAgent(a) {
       const movable=a._movableKeys||[];
       if(!movable.length) return false;
-      // Remove the agent's movable intervals so the candidate score is based on all other load.
+      // Greedy water-filling: release this agent's movable intervals, then place
+      // each break into the lowest marginal net-staffing load feasible bucket.
       movable.forEach(k=>{const p=a.activities[k];addOcc(occ,p.start,p.end,-1);addOcc(occB,p.start,p.end,-1);});
       const seq=a._presentKeys;
       const originalByKey=original.find(x=>String(x.employee_id)===String(a.employee_id) && x.shiftStart===a.shiftStart)?.activities || {};
-      const firstKey=seq[0], lastKey=seq[seq.length-1];
-      const firstOrig=originalByKey[firstKey], lastOrig=originalByKey[lastKey];
-      const startBuffer=Math.min(Number(opts.edgeBufferMin)||0, Math.max(0,firstOrig.start-a.shiftStart));
-      const endBuffer=Math.min(Number(opts.edgeBufferMin)||0, Math.max(0,a.shiftEnd-lastOrig.end));
-      const nodes=seq.map((key,i)=>{
-        const p=originalByKey[key], dur=p.end-p.start, isMovable=movable.includes(key);
-        const prev=i>0?originalByKey[seq[i-1]]:null;
-        const next=i<seq.length-1?originalByKey[seq[i+1]]:null;
-        const prevOriginalGap=prev?p.start-prev.end:0;
-        const nextOriginalGap=next?next.start-p.end:0;
-        const prevMovable=i>0 && movable.includes(seq[i-1]);
-        const nextMovable=i<seq.length-1 && movable.includes(seq[i+1]);
-        const minGap=Math.max(0,Number(opts.minGapMin)||0);
-        const prevGap=prev?(prevOriginalGap<minGap && (prevMovable||isMovable)?minGap:Math.min(minGap,Math.max(0,prevOriginalGap))):0;
-        const nextGap=next?(nextOriginalGap<minGap && (nextMovable||isMovable)?minGap:Math.min(minGap,Math.max(0,nextOriginalGap))):0;
-        let candidates=[];
-        if(!isMovable) candidates=[{t:p.start,dur,cost:0}];
-        else {
-          const lo=Math.max(a.shiftStart+(i===0?startBuffer:0),p.start-opts.maxMoveMin,freezeBefore);
-          const hi=Math.min(a.shiftEnd-(i===seq.length-1?endBuffer:0)-dur,p.start+opts.maxMoveMin);
-          const set=new Set([p.start]);
-          for(let t=Math.ceil(lo/GRID)*GRID;t<=hi;t+=GRID)set.add(t);
-          candidates=[...set].filter(t=>t>=lo && t+dur<=hi+dur && !overlapsObstacle(a,t,t+dur) && !violatesFloor(t,dur,true,p.start))
-            .map(t=>({t,dur,cost:candidateCost(t,dur,p.start)}));
+      const minGap=Math.max(0,Number(opts.minGapMin)||0);
+      let changed=false, failed=false;
+      for(let i=0;i<seq.length;i++){
+        const key=seq[i];
+        if(!movable.includes(key)) {
+          const p=a.activities[key]; if(p){addOcc(occ,p.start,p.end,1);addOcc(occB,p.start,p.end,1);}
+          continue;
         }
-        return {key,p,dur,isMovable,prevGap,nextGap,candidates};
-      });
-      // Dynamic programming over only the activities that exist; missing keys do not break the chain.
-      const dp=nodes.map(n=>n.candidates.map(()=>({v:Infinity,from:-1})));
-      if(!nodes.length || nodes.some(n=>!n.candidates.length)) {
-        movable.forEach(k=>{const p=a.activities[k];addOcc(occ,p.start,p.end,1);addOcc(occB,p.start,p.end,1);});
-        return false;
+        const orig=originalByKey[key]||a.activities[key], dur=orig.end-orig.start;
+        const prev=i>0?a.activities[seq[i-1]]:null;
+        const next=i<seq.length-1?a.activities[seq[i+1]]:null;
+        const prevKey=i>0?seq[i-1]:null, nextKey=i<seq.length-1?seq[i+1]:null;
+        const prevMovable=prevKey&&movable.includes(prevKey), nextMovable=nextKey&&movable.includes(nextKey);
+        const prevGap=prev?((prevMovable||movable.includes(key))?minGap:Math.min(minGap,Math.max(0,orig.start-prev.end))):0;
+        const nextGap=next?((nextMovable||movable.includes(key))?minGap:Math.min(minGap,Math.max(0,next.start-orig.end))):0;
+        const lo=Math.max(a.shiftStart,orig.start-opts.maxMoveMin,freezeBefore,prev?prev.end+prevGap:a.shiftStart);
+        const hi=Math.min(a.shiftEnd-dur,orig.start+opts.maxMoveMin,next?next.start-dur-nextGap:a.shiftEnd-dur);
+        const candidates=new Set([orig.start]);
+        for(let t=Math.ceil(lo/GRID)*GRID;t<=hi;t+=GRID)candidates.add(t);
+        let best=null,bestCost=Infinity;
+        for(const t of candidates){
+          if(t<lo||t+dur>hi+dur||overlapsObstacle(a,t,t+dur)||violatesFloor(t,dur,true,orig.start))continue;
+          const cost=candidateCost(t,dur,orig.start);
+          if(cost<bestCost || (cost===bestCost && best!=null && Math.abs(t-orig.start)<Math.abs(best-orig.start))){best=t;bestCost=cost;}
+        }
+        if(best==null){failed=true;const p=orig;addOcc(occ,p.start,p.end,1);addOcc(occB,p.start,p.end,1);a.activities[key]={start:p.start,end:p.end};continue;}
+        const after={start:best,end:best+dur};
+        if(a.activities[key].start!==after.start)changed=true;
+        a.activities[key]=after;addOcc(occ,after.start,after.end,1);addOcc(occB,after.start,after.end,1);
       }
-      nodes[0].candidates.forEach((c,j)=>{dp[0][j]={v:c.cost,from:-1};});
-      for(let i=1;i<nodes.length;i++) {
-        const prevNode=nodes[i-1], node=nodes[i], gap=Math.max(prevNode.nextGap,node.prevGap);
-        node.candidates.forEach((c,j)=>prevNode.candidates.forEach((p,pj)=>{
-          if(dp[i-1][pj].v<Infinity && c.t>=p.t+p.dur+gap && dp[i-1][pj].v+c.cost<dp[i][j].v) dp[i][j]={v:dp[i-1][pj].v+c.cost,from:pj};
-        }));
-      }
-      const last=nodes.length-1; let best=-1,bestCost=Infinity;
-      dp[last].forEach((x,j)=>{if(x.v<bestCost){bestCost=x.v;best=j;}});
-      if(best<0) {
-        movable.forEach(k=>{const p=a.activities[k];addOcc(occ,p.start,p.end,1);addOcc(occB,p.start,p.end,1);});
-        return false;
-      }
-      const chosen=new Array(nodes.length); let j=best;
-      for(let i=last;i>=0;i--){chosen[i]=nodes[i].candidates[j];j=dp[i][j].from;}
-      let changed=false;
-      nodes.forEach((node,i)=>{
-        if(!node.isMovable) return;
-        const before=a.activities[node.key], after={start:chosen[i].t,end:chosen[i].t+node.dur};
-        if(before.start!==after.start || before.end!==after.end) changed=true;
-        a.activities[node.key]=after;
-        addOcc(occ,after.start,after.end,1);addOcc(occB,after.start,after.end,1);
-      });
+      // Failure to place one item is not a reason to exclude the agent; preserve
+      // the original item and allow the remaining feasible items to be dispersed.
       return changed;
     }
     const order=work.slice().sort((a,b)=>{
