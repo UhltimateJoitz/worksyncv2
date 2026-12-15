@@ -2286,10 +2286,18 @@ window.WorkSyncEnvironment = (() => {
     const agents = inputAgents.map(a => JSON.parse(JSON.stringify(a)));
     const original = JSON.parse(JSON.stringify(agents));
     const flagged = [], work = [];
+    // Explicit CIT Voice priority population supplied by WFM. Other LOBs and
+    // Back Office agents remain in staffing/occupancy context but are not optimizer targets.
+    const CIT_VOICE_PRIORITY_IDS = new Set([
+      "M159259", "M151994", "M151768", "M152227", "M159261",
+      "M151475", "M152010", "M158130", "M156986", "M152004", "M153851"
+    ]);
 
     // Activity-level eligibility: flag malformed/incomplete agent records for review,
     // but allow individually valid standard-duration activities to be moved.
     agents.forEach(a => {
+      const employeeId = String(a.employee_id || "").trim().toUpperCase();
+      if (!CIT_VOICE_PRIORITY_IDS.has(employeeId)) return;
       const problems = validateAgent(a, opts);
       if (a.off && !problems.length) return;
       if (problems.length) flagged.push({ employee_id: a.employee_id, name: a.name, problems });
@@ -9828,7 +9836,11 @@ if(nav)nav.addEventListener('click',()=>{
     // Break Dispersion is scoped to the CIT Voice roster passed into the engine.
     // "Flagged for review" is not synonymous with "excluded from optimization":
     // count only in-scope CIT Voice agents actually absent from the engine output.
-    const citVoiceIds=new Set(agents.map(a=>String(a.employee_id||"").trim().toUpperCase()).filter(Boolean));
+    const citVoiceIds=new Set([
+      "M159259", "M151994", "M151768", "M152227", "M159261",
+      "M151475", "M152010", "M158130", "M156986", "M152004", "M153851"
+    ].filter(id=>agents.some(a=>String(a.employee_id||"").trim().toUpperCase()===id)));
+    // Melissa Laurente (M156262) is Back Office and is outside the CIT Voice target set.
     const optimizedIds=new Set(((typeof dispersionProposal!=="undefined"&&dispersionProposal)||[])
       .map(a=>String(a.employee_id||"").trim().toUpperCase()).filter(Boolean));
     const excludedIds=new Set((engine?.flagged||[])
