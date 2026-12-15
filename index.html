@@ -2252,6 +2252,21 @@ window.WorkSyncEnvironment = (() => {
     function overlapsObstacle(a,start,end) {
       return obstaclesOf(a).some(o => start < o.end && end > o.start);
     }
+    // Independent per-agent overlap guard. Global staffing occupancy is not
+    // sufficient: it counts breaks across agents, not whether this agent has
+    // two simultaneous activities. Future movable items are temporarily
+    // released; already placed movable items and all locked/non-movable items
+    // remain hard obstacles for this candidate.
+    function overlapsAgentActivity(a, currentKey, start, end, movable, seq, currentIndex) {
+      for (let j = 0; j < seq.length; j++) {
+        const otherKey = seq[j];
+        if (otherKey === currentKey) continue;
+        if (movable.includes(otherKey) && j > currentIndex) continue;
+        const other = a.activities[otherKey];
+        if (other && start < other.end && end > other.start) return true;
+      }
+      return false;
+    }
     function candidateCost(start,dur,originalStart) {
       let cost=0;
       for(let b=bucketOf(start);b*GRID<start+dur;b++) {
@@ -2286,13 +2301,18 @@ window.WorkSyncEnvironment = (() => {
         const prevMovable=prevKey&&movable.includes(prevKey), nextMovable=nextKey&&movable.includes(nextKey);
         const prevGap=prev?((prevMovable||movable.includes(key))?minGap:Math.min(minGap,Math.max(0,orig.start-prev.end))):0;
         const nextGap=next?((nextMovable||movable.includes(key))?minGap:Math.min(minGap,Math.max(0,next.start-orig.end))):0;
-        const lo=Math.max(a.shiftStart,orig.start-opts.maxMoveMin,freezeBefore,prev?prev.end+prevGap:a.shiftStart);
-        const hi=Math.min(a.shiftEnd-dur,orig.start+opts.maxMoveMin,next?next.start-dur-nextGap:a.shiftEnd-dur);
+        // Do not use stale neighbor timestamps as candidate bounds: later
+        // movable activities may be redistributed during this same pass.
+        // Validate ordering/spacing against the live placed schedule below.
+        const lo=Math.max(a.shiftStart,orig.start-opts.maxMoveMin,freezeBefore);
+        const hi=Math.min(a.shiftEnd-dur,orig.start+opts.maxMoveMin);
         const candidates=new Set([orig.start]);
         for(let t=Math.ceil(lo/GRID)*GRID;t<=hi;t+=GRID)candidates.add(t);
         let best=null,bestCost=Infinity;
         for(const t of candidates){
-          if(t<lo||t+dur>hi+dur||overlapsObstacle(a,t,t+dur)||violatesFloor(t,dur,true,orig.start))continue;
+          if(t<lo||t>hi||t+dur>a.shiftEnd||overlapsObstacle(a,t,t+dur)||
+             overlapsAgentActivity(a,key,t,t+dur,movable,seq,i)||
+             violatesFloor(t,dur,true,orig.start))continue;
           const cost=candidateCost(t,dur,orig.start);
           if(cost<bestCost || (cost===bestCost && best!=null && Math.abs(t-orig.start)<Math.abs(best-orig.start))){best=t;bestCost=cost;}
         }
