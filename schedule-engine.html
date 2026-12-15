@@ -523,7 +523,7 @@
       </div>
     </div>
     <div class="bd-tab-panel" id="bdPanelExcluded" role="tabpanel" hidden>
-      <div class="bd-panel-intro"><strong>Agents not automatically adjusted</strong><span>The engine leaves incomplete or inconsistent records unchanged rather than guessing.</span></div>
+      <div class="bd-panel-intro"><strong>CIT Voice agents not automatically adjusted</strong><span>The engine leaves incomplete or inconsistent records unchanged rather than guessing.</span></div>
       <div class="bd-table-wrap"><table class="bd-detail-table"><thead><tr><th>Agent</th><th>Employee ID</th><th>Reason</th><th>What to check</th></tr></thead><tbody id="bdExcludedRows"><tr><td colspan="4" class="bd-empty-cell">Run the proposal to identify excluded agents.</td></tr></tbody></table></div>
     </div>
   </section>
@@ -9967,8 +9967,15 @@ if(nav)nav.addEventListener('click',()=>{
   }
   function renderExcludedTab(data){
     const body=$bd("bdExcludedRows");if(!body)return;
-    const flagged=data.engine?.flagged||[];
-    if(!flagged.length){body.innerHTML='<tr><td colspan="4" class="bd-empty-cell">No agents were excluded from the recommendation.</td></tr>';return;}
+    // Display only the WFM-approved CIT Voice target population. Back Office and
+    // other LOB records may remain in engine context but must never appear as excluded targets.
+    const CIT_VOICE_PRIORITY_IDS = new Set([
+      "M159259", "M151994", "M151768", "M152227", "M159261",
+      "M151475", "M152010", "M158130", "M156986", "M152004", "M153851"
+    ]);
+    const flagged=(data.engine?.flagged||[]).filter(f=>
+      CIT_VOICE_PRIORITY_IDS.has(String(f.employee_id||f.agent_id||"").trim().toUpperCase()));
+    if(!flagged.length){body.innerHTML='<tr><td colspan="4" class="bd-empty-cell">No CIT Voice agents were excluded from the recommendation.</td></tr>';return;}
     body.innerHTML=flagged.map(f=>{
       const human=(f.problems||[]).map(friendlyProblem);
       const next=human.some(x=>/missing/i.test(x))?"Complete the missing activity in the source schedule.":human.some(x=>/duration/i.test(x))?"Correct the activity duration to the standard interval.":human.some(x=>/sequence|overlap/i.test(x))?"Review the order and timing of the agent's activities.":"Verify the shift and activity entries against the scheduler file.";
