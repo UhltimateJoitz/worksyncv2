@@ -469,8 +469,6 @@
       <div class="bd-impact-stats">
         <div><span>Lowest available before</span><strong id="bdBeforeLowest">—</strong></div>
         <div><span>Lowest available proposed</span><strong id="bdAfterLowest">—</strong></div>
-        <div><span>Peak off-phone (before → proposed)</span><strong id="bdPeakOffCompare">—</strong></div>
-        <div><span>Overlap burden (before → proposed)</span><strong id="bdOverlapBurdenCompare">—</strong></div>
         <div><span>Break / lunch changes</span><strong id="bdChangeCount">—</strong></div>
       </div>
       <div class="bd-recommendation-note">
@@ -2160,7 +2158,7 @@ window.WorkSyncEnvironment = (() => {
  *  - Anything starting before (now + lead) is frozen (finished or in progress).
  *  - A terminal activity (ends exactly at end of shift) is anchored and never moved.
  *  - Moved activities stay inside the shift, never overlap each other or BOP,
- *    and never get tighter spacing than min(original gap, minGap).
+ *    and maintain the configured minimum spacing where the available window permits.
  *  - Agents with dirty/unusable rows are NOT modified; they are returned in `flagged`.
  *  - Pure + deterministic: same input -> same output. No DOM, no network, no DB.
  */
@@ -2175,15 +2173,14 @@ window.WorkSyncEnvironment = (() => {
   const DEFAULTS = {
     durations: { break1: 15, lunch1: 30, break2: 15, lunch2: 30 },
     leadMin: 0,          // activities starting before now+lead are frozen
-    maxMoveMin: 120,     // whole-day dispersion window: allow up to 2 hours either way, within shift bounds
+    maxMoveMin: 60,      // max distance any activity may move from its scheduled start
     minGapMin: 30,       // spacing floor between consecutive activities (never tighter than original)
     edgeBufferMin: 15,   // keep moved activities this far from shift start / end (never tighter than original)
     minAvailable: null,  // optional soft coverage floor: on-shift - pulledOff - off-phone >= minAvailable
     pulledOff: 0,        // agents pulled off the phone for the whole day (training etc.), subtracted from coverage
     clashAt: 4,          // a slot with this many break/lunch/BOP off at once counts as a clash; the engine never adds clashes
     movePenalty: 0.001,  // tiny tie-breaker: prefer staying put
-    maxPasses: 25,
-    freezePastActivities: false // whole-day dispersion proposals may optimize past schedule intervals
+    maxPasses: 25
   };
 
   // ---------- parsing helpers (shared with the UI later) ----------
@@ -2270,35 +2267,16 @@ window.WorkSyncEnvironment = (() => {
       if (!a.off && a.shiftStart != null && a.shiftEnd > a.shiftStart) addOcc(on, a.shiftStart, a.shiftEnd, 1);
     });
     let C = 0; for (const v of on.values()) C = Math.max(C, v);
-    let peakOff = 0, sumCubes = 0, lowest = Infinity, below = 0, clash = 0, overlapBurden = 0;
-    const reviewSlots = new Set();
+    let peakOff = 0, sumCubes = 0, lowest = Infinity, below = 0, clash = 0;
     for (const [b, cnt] of on) {
       if (b * GRID + GRID <= now) continue;
-      const n = occ.get(b) || 0, offCount = occB.get(b) || 0, avail = cnt - pulled - n;
-      if (offCount >= clashAt) clash++;
-      // The dashboard flags any slot with 2+ break/lunch/BOP activities, not just 4+.
-      if (offCount >= 2) { reviewSlots.add(b); overlapBurden += offCount - 1; }
+      const n = occ.get(b) || 0, avail = cnt - pulled - n;
+      if ((occB.get(b) || 0) >= clashAt) clash++;
       peakOff = Math.max(peakOff, n); lowest = Math.min(lowest, avail);
       const m = (C - cnt) + pulled + n; sumCubes += m * m * m;
       if (minAvail != null && avail < minAvail) below++;
     }
-    // The dashboard also flags same-agent back-to-back break-type activities (gap <= one grid slot).
-    let backToBackPairs = 0;
-    agents.forEach(a => {
-      const list = KEYS.map(k => a.activities?.[k]).filter(p => p && Number.isFinite(p.start) && Number.isFinite(p.end));
-      if (a.bop && Number.isFinite(a.bop.start) && Number.isFinite(a.bop.end)) list.push(a.bop);
-      list.sort((x, y) => x.start - y.start);
-      for (let i = 1; i < list.length; i++) {
-        if (list[i].start - list[i - 1].end <= GRID) {
-          backToBackPairs++;
-          const slot = bucketOf(list[i].start);
-          if (slot * GRID + GRID > now) reviewSlots.add(slot);
-        }
-      }
-    });
-    return { peakOff, lowestAvailable: lowest === Infinity ? null : lowest, sumCubes, bucketsBelowMinAvail: below,
-      clashBuckets: clash, overlapBuckets: [...occB.entries()].filter(([b, n]) => b * GRID + GRID > now && n >= 2).length,
-      backToBackPairs, overlapBurden, reviewBuckets: reviewSlots.size, reviewCount: reviewSlots.size };
+    return { peakOff, lowestAvailable: lowest === Infinity ? null : lowest, sumCubes, bucketsBelowMinAvail: below, clashBuckets: clash };
   }
 
   // ---------- core ----------
@@ -2307,30 +2285,23 @@ window.WorkSyncEnvironment = (() => {
     opts.durations = Object.assign({}, DEFAULTS.durations, (userOpts || {}).durations || {});
     const agents = inputAgents.map(a => JSON.parse(JSON.stringify(a)));
     const original = JSON.parse(JSON.stringify(agents));
-    const flagged = [], excludedAgents = [], work = [];
-    // One scope source: the caller passes the confirmed CIT Voice IDs used by the schedule scan.
-    // The fallback preserves standalone engine compatibility for local/unit tests.
-    const targetIds = new Set((Array.isArray(opts.targetEmployeeIds) ? opts.targetEmployeeIds : [
+    const flagged = [], work = [];
+    // Explicit CIT Voice priority population supplied by WFM. Other LOBs and
+    // Back Office agents remain in staffing/occupancy context but are not optimizer targets.
+    const CIT_VOICE_PRIORITY_IDS = new Set([
       "M159259", "M151994", "M151768", "M152227", "M159261",
       "M151475", "M152010", "M158130", "M156986", "M152004", "M153851"
-    ]).map(id => String(id || "").trim().toUpperCase()).filter(Boolean));
+    ]);
 
-    // Activity-level eligibility: warnings do not automatically exclude an agent;
-    // any valid standard-duration activity can still be considered for movement.
+    // Activity-level eligibility: flag malformed/incomplete agent records for review,
+    // but allow individually valid standard-duration activities to be moved.
     agents.forEach(a => {
       const employeeId = String(a.employee_id || "").trim().toUpperCase();
-      if (!targetIds.has(employeeId)) return;
+      if (!CIT_VOICE_PRIORITY_IDS.has(employeeId)) return;
       const problems = validateAgent(a, opts);
       if (a.off && !problems.length) return;
-      // Missing optional activity slots are activity-level omissions, not agent exclusions.
-      // Keep them visible only when no usable activities remain; malformed/invalid present
-      // activities still require manual review.
-      const reviewProblems = problems.filter(p => !/^MISSING_(BREAK1|LUNCH1|BREAK2|LUNCH2)$/.test(p));
-      if (reviewProblems.length) flagged.push({ employee_id: a.employee_id, name: a.name, problems: reviewProblems });
-      if (a.off || a.shiftStart == null || a.shiftEnd <= a.shiftStart) {
-        excludedAgents.push({ employee_id: a.employee_id, name: a.name, problems: reviewProblems.length ? reviewProblems : ["NO_VALID_SHIFT"] });
-        return;
-      }
+      if (problems.length) flagged.push({ employee_id: a.employee_id, name: a.name, problems });
+      if (a.off || a.shiftStart == null || a.shiftEnd <= a.shiftStart) return;
       const validKeys = KEYS.filter(k => {
         const p = a.activities[k];
         return p && Number.isFinite(p.start) && Number.isFinite(p.end) &&
@@ -2340,8 +2311,6 @@ window.WorkSyncEnvironment = (() => {
       if (validKeys.length) {
         a._eligibleKeys = validKeys;
         work.push(a);
-      } else {
-        excludedAgents.push({ employee_id: a.employee_id, name: a.name, problems: reviewProblems.length ? reviewProblems : ["NO_VALID_MOVABLE_ACTIVITIES"] });
       }
     });
 
@@ -2357,10 +2326,7 @@ window.WorkSyncEnvironment = (() => {
       if (a.bop) addOcc(occB, a.bop.start, a.bop.end, 1);
     });
 
-    // Whole-day schedule dispersion is a planning operation, not a live adherence
-    // action: past scheduled intervals remain eligible unless the caller explicitly
-    // requests real-time freezing. This avoids a zero-move result after shift end.
-    const freezeBefore = opts.freezePastActivities ? nowMin + opts.leadMin : -Infinity;
+    const freezeBefore = nowMin + opts.leadMin;
     // Only individually valid activities are movable; malformed/missing activities
     // remain untouched and continue to be represented in the occupancy map.
     work.forEach(a => {
@@ -2371,14 +2337,13 @@ window.WorkSyncEnvironment = (() => {
     });
 
         let C = 0; for (const v of on.values()) C = Math.max(C, v);
-    function slotCost(s, dur, orig, adjacentGapPenalty = 0) {
-      let c = adjacentGapPenalty;
+    function slotCost(s, dur, orig) {
+      let c = 0;
       for (let b = bucketOf(s); b * GRID < s + dur; b++) {
         const o = occ.get(b) || 0, cnt = on.get(b) || 0;
         const m = (C - cnt) + opts.pulledOff + o;   // agents already missing from the phone in this slot
         c += 3 * m * m + 3 * m + 1;                 // marginal cost of cubic load: thin slots cost more, stacking costs most
-        if ((occB.get(b) || 0) >= 1) c += 40;                  // would create/retain a 2+ off-phone review slot
-        if ((occB.get(b) || 0) === opts.clashAt - 1) c += 300;  // would CREATE a critical clash slot
+        if ((occB.get(b) || 0) === opts.clashAt - 1) c += 300;   // would CREATE a new clash slot
         // heavy penalty only when this placement would CREATE a new below-minimum slot
         if (opts.minAvailable != null && cnt - opts.pulledOff - o === opts.minAvailable) c += 1000;
       }
@@ -2400,18 +2365,14 @@ window.WorkSyncEnvironment = (() => {
         const peers = keys.filter(other=>other!==k && a.activities[other]);
         const prev = peers.filter(other=>a.activities[other].end<=orig.start).map(other=>a.activities[other]).sort((x,y)=>y.end-x.end)[0];
         const next = peers.filter(other=>a.activities[other].start>=orig.end).map(other=>a.activities[other]).sort((x,y)=>x.start-y.start)[0];
-        const lo = Math.max(freezeBefore, a.shiftStart+opts.edgeBufferMin, orig.start-opts.maxMoveMin, prev?prev.end+Math.min(opts.minGapMin,Math.max(0,orig.start-prev.end)):a.shiftStart+opts.edgeBufferMin);
-        const hi = Math.min(a.shiftEnd-dur-opts.edgeBufferMin, orig.start+opts.maxMoveMin, next?next.start-dur-Math.min(opts.minGapMin,Math.max(0,next.start-orig.end)):a.shiftEnd-dur-opts.edgeBufferMin);
+        const requiredGap=Math.max(0,Number(opts.minGapMin)||0);
+        const lo = Math.max(freezeBefore, a.shiftStart, orig.start-opts.maxMoveMin, prev?prev.end+requiredGap:a.shiftStart);
+        const hi = Math.min(a.shiftEnd-dur, orig.start+opts.maxMoveMin, next?next.start-dur-requiredGap:a.shiftEnd-dur);
         const candidates=new Set([orig.start]);
         for(let t=Math.ceil(lo/GRID)*GRID;t<=hi;t+=GRID)candidates.add(t);
         let best=null,bestCost=Infinity;
         for(const t of candidates){
-          if(t<lo||t>hi||overlapsBop(a,t,t+dur))continue;
-          // Do not overlap any other same-agent break/lunch, including malformed peers
-          // that were not selected as the nearest previous/next activity.
-          const overlapsPeer = KEYS.some(other => other !== k && a.activities[other] &&
-            t < a.activities[other].end && t + dur > a.activities[other].start);
-          if(overlapsPeer) continue;
+          if(t<lo||t+dur>hi+dur||overlapsBop(a,t,t+dur))continue;
           let violatesFloor=false;
           if(opts.minAvailable!=null){
             for(let b=bucketOf(t);b*GRID<t+dur;b++){
@@ -2420,12 +2381,7 @@ window.WorkSyncEnvironment = (() => {
             }
           }
           if(violatesFloor)continue;
-          // Back-to-back same-agent breaks are also flagged by the dashboard.
-          // Prefer a wider gap when the shift and neighboring activities permit it.
-          let gapPenalty = 0;
-          if(prev && t - prev.end <= GRID) gapPenalty += 250;
-          if(next && next.start - (t + dur) <= GRID) gapPenalty += 250;
-          const cost=slotCost(t,dur,orig.start,gapPenalty);
+          const cost=slotCost(t,dur,orig.start);
           if(cost<bestCost){bestCost=cost;best=t;}
         }
         if(best==null){addOcc(occ,cur.start,cur.end,1);addOcc(occB,cur.start,cur.end,1);continue;}
@@ -2469,7 +2425,6 @@ window.WorkSyncEnvironment = (() => {
           changes.push({ employee_id: a.employee_id, name: a.name, activity: k, from: f, to: t, movedMin: t.start - f.start });
       });
     });
-    const activitiesConsidered = work.reduce((n,a)=>n+(a._movable||[]).length,0);
     work.forEach(a => { delete a._movable; delete a._eligibleKeys; });
 
     const before = metrics(original, nowMin, opts.minAvailable, opts.pulledOff, opts.clashAt);
@@ -2479,19 +2434,15 @@ window.WorkSyncEnvironment = (() => {
     const worseFloor = before.lowestAvailable != null && after.lowestAvailable != null && after.lowestAvailable < before.lowestAvailable;
     const moreBelowMin = after.bucketsBelowMinAvail > before.bucketsBelowMinAvail;
     const moreClashes = after.clashBuckets > before.clashBuckets;
-    const moreOverlapBurden = after.overlapBurden > before.overlapBurden;
-    const moreBackToBack = after.backToBackPairs > before.backToBackPairs;
-    if (worseFloor || moreBelowMin || moreClashes || moreOverlapBurden || moreBackToBack || after.sumCubes > before.sumCubes) {
+    if (worseFloor || moreBelowMin || moreClashes || after.sumCubes > before.sumCubes) {
       reverted = true;
-      return { agents: original.map(a => JSON.parse(JSON.stringify(a))), original, flagged, excludedAgents, changes: [], reverted,
+      return { agents: original.map(a => JSON.parse(JSON.stringify(a))), original, flagged, changes: [], reverted,
                passes: passes + 1, opts, nowMin, before, after: before, rejected: after,
-               summary: { agentsConsidered: work.length, flagged: flagged.length, excluded: excludedAgents.length,
-                 activitiesConsidered, activitiesMoved: 0, agentsMoved: 0 } };
+               summary: { agentsConsidered: work.length, flagged: flagged.length, activitiesMoved: 0, agentsMoved: 0 } };
     }
     const movedAgents = new Set(changes.map(c => c.employee_id)).size;
-    return { agents, original, flagged, excludedAgents, changes, reverted, passes: passes + 1, opts, nowMin, before, after,
-             summary: { agentsConsidered: work.length, flagged: flagged.length, excluded: excludedAgents.length,
-               activitiesConsidered, activitiesMoved: changes.length, agentsMoved: movedAgents } };
+    return { agents, original, flagged, changes, reverted, passes: passes + 1, opts, nowMin, before, after,
+             summary: { agentsConsidered: work.length, flagged: flagged.length, activitiesMoved: changes.length, agentsMoved: movedAgents } };
   }
 
   return { KEYS, GRID, DEFAULTS, parseClock, parseRange, fmt, agentFromRow, validateAgent, disperse };
@@ -7412,26 +7363,59 @@ function dispFmtRange(a,b){
 }
 /* DISP_REDISPERSE_BEGIN -- re-disperse the EXISTING schedule held by the scan; pure compute, no database call */
 function dispScanKind(label){
-  const t=String(label||"").trim().toLowerCase().replace(/\s+/g," ");
-  if(/^break ?1$/.test(t)) return "break1";
-  if(/^lunch ?1$/.test(t)) return "lunch1";
-  if(/^break ?2$/.test(t)) return "break2";
-  if(/^lunch ?2$/.test(t)) return "lunch2";
+  const t=String(label||"").trim().toLowerCase().replace(/[_\s]+/g," ");
+  if(/^(?:paid )?break ?1$/.test(t)) return "break1";
+  if(/^(?:paid )?lunch ?1$/.test(t)) return "lunch1";
+  if(/^(?:paid )?break ?2$/.test(t)) return "break2";
+  if(/^(?:paid )?lunch ?2$/.test(t)) return "lunch2";
   if(t==="bop") return "bop";
   return null;
+}
+/* Map generic labels from schedule templates to the engine's named activities.
+   Explicit numbered labels win; generic Paid break and Lunch rows are then
+   assigned chronologically to the remaining standard slots per employee.
+   Unpaid breaks, training, meetings and other off-floor blocks stay fixed. */
+function dispAssignedSegmentKinds(segs){
+  const list=(segs||[]).map((sg,index)=>({sg,index,key:dispScanKind(sg.label)}));
+  const used=new Set(list.map(x=>x.key).filter(k=>k&&k!=="bop"));
+  const assignGeneric=(items,keys)=>{
+    const free=keys.filter(k=>!used.has(k));
+    items.sort((a,b)=>a.sg.start-b.sg.start||a.sg.end-b.sg.end);
+    items.forEach((item,i)=>{
+      const key=free[i];
+      if(key){ item.key=key; used.add(key); }
+    });
+  };
+  assignGeneric(list.filter(x=>!x.key && /^(?:paid break|break|break time)$/.test(String(x.sg.label||"").trim().toLowerCase().replace(/[_\s]+/g," "))),["break1","break2"]);
+  assignGeneric(list.filter(x=>!x.key && /^(?:lunch|meal|meal break)$/.test(String(x.sg.label||"").trim().toLowerCase().replace(/[_\s]+/g," "))),["lunch1","lunch2"]);
+  return new Map(list.filter(x=>x.key).map(x=>[x.index,x.key]));
 }
 function dispEngineAgentsFromScan(scanAgents){
   return (scanAgents||[]).map(a=>{
     const ea={employee_id:a.employee_id,name:a.name,shiftStart:a.shiftStart,shiftEnd:a.shiftEnd,
       activities:{break1:null,lunch1:null,break2:null,lunch2:null},bop:null,fixed:[],rawProblems:[]};
-    (a.segs||[]).forEach(sg=>{
-      const k=dispScanKind(sg.label);
+    const assigned=dispAssignedSegmentKinds(a.segs||[]);
+    (a.segs||[]).forEach((sg,index)=>{
+      const k=assigned.get(index)||null;
       if(k==="bop"){ if(!ea.bop) ea.bop={start:sg.start,end:sg.end}; else ea.fixed.push({start:sg.start,end:sg.end,label:"BOP"}); }
       else if(k){ if(ea.activities[k]) ea.rawProblems.push("DUPLICATE_"+k.toUpperCase()); else ea.activities[k]={start:sg.start,end:sg.end}; }
-      else ea.fixed.push({start:sg.start,end:sg.end,label:sg.label});   // training / other: never moved
+      else ea.fixed.push({start:sg.start,end:sg.end,label:sg.label});
     });
     return ea;
   });
+}
+function dispEligibilitySummary(scanAgents){
+  const mapped=dispEngineAgentsFromScan(scanAgents||[]);
+  const durationByKey={break1:15,lunch1:30,break2:15,lunch2:30};
+  const eligible=mapped.filter(a=>Object.keys(durationByKey).some(k=>{
+    const p=a.activities[k];return p&&p.end-p.start===durationByKey[k]&&p.start>=a.shiftStart&&p.end<=a.shiftEnd;
+  }));
+  const activities=mapped.reduce((n,a)=>n+Object.keys(durationByKey).filter(k=>{
+    const p=a.activities[k];return p&&p.end-p.start===durationByKey[k]&&p.start>=a.shiftStart&&p.end<=a.shiftEnd;
+  }).length,0);
+  const eligibleIds=new Set(eligible.map(a=>String(a.employee_id||"").trim().toUpperCase()));
+  const excludedAgents=(scanAgents||[]).filter(a=>!eligibleIds.has(String(a.employee_id||"").trim().toUpperCase()));
+  return {agentsConsidered:eligible.length,agentsExcluded:excludedAgents.length,eligibleActivities:activities,eligibleIds,excludedAgents};
 }
 function dispProposalRowsFromEngine(agents){
   return agents.map(a=>({employee_id:a.employee_id,name:a.name,shiftStart:a.shiftStart,shiftEnd:a.shiftEnd,
@@ -7453,27 +7437,16 @@ async function proposeBreakDispersion(){
   try{
     const nowMin=dispNowMinutes();
     const pulled=Number(dsScan.borrow||0), minAvail=dsScan.minAvail;
-    const out=E.disperse(dispEngineAgentsFromScan(res.agents), nowMin, {
-      pulledOff:pulled, minAvailable:minAvail, clashAt:Number(dsScan.clashAt)||4,
-      targetEmployeeIds:Array.from(CCAC_BREAK_DISPERSION_VOICE_POOL)
-    });
+    const out=E.disperse(dispEngineAgentsFromScan(res.agents), nowMin, {pulledOff:pulled, minAvailable:minAvail, clashAt:Number(dsScan.clashAt)||4});
     dispersionProposal=dispProposalRowsFromEngine(out.agents);
     dispersionProposalOriginal=JSON.parse(JSON.stringify(dispersionProposal));
-    window.dispEngineResult={nowMin,pulled,minAvail,summary:out.summary,reverted:out.reverted,before:out.before,after:out.after,
-      flagged:out.flagged,excludedAgents:out.excludedAgents||[],
+    window.dispEngineResult={nowMin,pulled,minAvail,summary:out.summary,reverted:out.reverted,before:out.before,after:out.after,flagged:out.flagged,
       changes:out.changes.map(c=>({employee_id:c.employee_id,name:c.name,activity:c.activity,from:{start:c.from.start,end:c.from.end},to:{start:c.to.start,end:c.to.end},movedMin:c.movedMin}))};
     const panel=$("dispProposePanel"), sum=$("dispProposeSummary");
     if(panel) panel.style.display="none";
     const at=covFmtMin(nowMin), sm=out.summary;
     const cov=(m)=>`lowest available ${m.lowestAvailable==null?"--":m.lowestAvailable}${minAvail!=null?`, ${m.bucketsBelowMinAvail} slot(s) below the minimum of ${minAvail}`:""}`;
-    const configuredVoice=Number($("dispVoiceTotal")?.value||0);
-    const loadedIds=new Set(res.agents.map(a=>String(a.employee_id||"").trim().toUpperCase()));
-    const missingTargetIds=Array.from(CCAC_BREAK_DISPERSION_VOICE_POOL).filter(id=>!loadedIds.has(id));
-    const scopeMismatch=configuredVoice>0 && configuredVoice!==res.agents.length
-      ? `Voice-count mismatch: you entered ${configuredVoice}, but ${res.agents.length} WORKING schedules matched the confirmed CIT Voice roster. IDs absent from the WORKING scan: ${missingTargetIds.join(", ")||"none"}. Check whether these are OFF or missing from the published schedule.` : "";
-    window.dispEngineResult.scopeMismatch=scopeMismatch;
-    const reviewDelta=`Flagged intervals ${out.before.reviewCount??"—"} → ${out.after.reviewCount??"—"}.`;
-    if(sum) sum.textContent=`Analyzed ${res.agents.length} matching CIT Voice agent(s) on ${date} (v${res.version?.version_number??"?"}). ${sm.activitiesConsidered??0} eligible activities checked; ${sm.activitiesMoved} moved across ${sm.agentsMoved} agent(s); ${sm.excluded??0} genuinely excluded. ${reviewDelta} Before: ${cov(out.before)}. After: ${cov(out.after)}.${scopeMismatch}${pulled?` Counting ${pulled} agent(s) pulled for training.`:""}`;
+    if(sum) sum.textContent=`Re-dispersed from ${at} for ${sm.agentsConsidered} agent(s) on ${date} (v${res.version?.version_number??"?"}). ${sm.activitiesMoved} activit${sm.activitiesMoved===1?"y":"ies"} moved across ${sm.agentsMoved} agent(s). Before: ${cov(out.before)}. After: ${cov(out.after)}.${pulled?` Counting ${pulled} agent(s) pulled for training.`:""}`;
     renderDispersionProposalEditor();
     const moved=new Map(); out.changes.forEach(c=>moved.set(c.employee_id+"|"+c.activity,c));
     dispersionProposal.forEach((r,i)=>["break1","lunch1","break2","lunch2"].forEach(k=>{
@@ -8051,50 +8024,45 @@ async function runWholeDay(){
   if (!WorkSyncModules.isEnabled('break-dispersion')) { toast('Break Dispersion is disabled in this development session.'); return; }
   const btn=$("runWholeDayBtn");
   const date=($("dispDate")?.value||"").slice(0,10);
+  if(!date){ if($("dispMsg")) $("dispMsg").innerHTML='<div class="banner err">Pick a schedule date first.</div>'; return; }
   if($("dsFrom")) $("dsFrom").value=$("dispFrom")?.value||"07:00";
   if($("dsTo")) $("dsTo").value=$("dispTo")?.value||"20:00";
   if($("dsBorrow")) $("dsBorrow").value=$("dispManualOff")?.value||0;
-
-  // Never allow a previous scan/proposal to masquerade as today's result.
-  dsScan=null;
-  dsOpenKey=null;
-  dispersionRows=[];
-  dispersionProposal=[];
-  dispersionProposalOriginal=[];
+  // Never allow a previous successful plan to survive a failed/new scan.
+  dsScan=null; dispersionRows=[]; dispersionProposal=[]; dispersionProposalOriginal=[];
   window.dispEngineResult=null;
-  const msg=$("dispMsg");
-  const exportBtn=$("dispExportBtn"); if(exportBtn) exportBtn.disabled=true;
-  if(msg) msg.innerHTML='<div class="banner info">Loading the selected date from '+String(WorkSyncEnvironment.current()).toUpperCase()+'…</div>';
+  if(typeof window.resetBreakDispersionDashboard==="function") window.resetBreakDispersionDashboard();
+  const msg=$("dispMsg"); if(msg) msg.innerHTML='<div class="banner info">Loading the selected schedule snapshot and preparing the CIT Voice optimization…</div>';
+  const ex=$("dispExportBtn"); if(ex) ex.disabled=true;
   if(btn){ btn.disabled=true; btn.textContent="Running…"; }
-
   try{
-    await runDaySweep();
-
-    const scan=dsScan?.date===date?dsScan:null;
-    const ccac=scan?.results?.find(r=>r.lob==="CCAC")||scan?.results?.[0]||null;
-    if(!ccac || !ccac.version || !ccac.agents?.length){
-      const env=String(WorkSyncEnvironment.current()||"unknown").toUpperCase();
-      const detail=!scan
-        ? "The day scan did not return a usable result."
-        : !ccac?.version
-          ? "No published CCAC schedule version covers this date in the selected database."
-          : "A schedule version was found, but no WORKING employees matched the confirmed CIT Voice pool.";
-      if(msg) msg.innerHTML=`<div class="banner err"><strong>Optimization stopped.</strong> ${escapeHtml(detail)} Database: ${escapeHtml(env)}. No proposal was generated.</div>`;
-      if(typeof window.renderBreakDispersionDashboard==="function") window.renderBreakDispersionDashboard();
-      return;
-    }
-
-    // Both the day scan and optimizer now use the same selected DB/date and
-    // the optimizer consumes the exact agents in dsScan.
-    await runBreakDispersion();
+    const scanOk=await runDaySweep({breakDispersion:true});
+    if(scanOk!==true) throw new Error("The schedule scan did not complete with a valid CIT Voice roster. No proposal was generated.");
+    if(!dsScan||dsScan.date!==date||!dsScan.breakDispersionScope) throw new Error("The scan did not return the requested date and CIT Voice scope.");
+    const result=(dsScan.results||[]).find(r=>r.lob==="CCAC")||dsScan.results?.[0];
+    if(!result?.agents?.length) throw new Error("No working CIT Voice agents were found in the selected schedule snapshot.");
+    const configuredAgents=Number(String($("dispVoiceTotal")?.value||"").trim());
+    const rosterMismatch=Number.isFinite(configuredAgents)&&configuredAgents>0&&configuredAgents!==result.agents.length;
+    const mapped=dispEngineAgentsFromScan(result.agents);
+    const validCount=mapped.reduce((n,a)=>n+["break1","lunch1","break2","lunch2"].filter(k=>{
+      const p=a.activities[k],d=({break1:15,lunch1:30,break2:15,lunch2:30})[k];
+      return p&&p.end-p.start===d&&p.start>=a.shiftStart&&p.end<=a.shiftEnd;
+    }).length,0);
+    if(!validCount) throw new Error("Schedule rows loaded, but no activities were recognized as Break 1, Lunch 1, Break 2 or Lunch 2. The proposal was stopped rather than reporting a false success.");
     await proposeBreakDispersion();
+    if(!window.dispEngineResult) throw new Error(msg?.textContent||"The optimizer did not produce a result.");
+    if(rosterMismatch&&msg){
+      msg.innerHTML=`<div class="banner warn"><strong>Roster count mismatch.</strong> You entered ${configuredAgents} voice agents, but the selected published schedule contains ${result.agents.length} WORKING employees in the confirmed CIT Voice roster. The optimizer used the ${result.agents.length} matched roster records; it did not count Back Office or missing roster IDs as voice agents.</div>`;
+    }
     renderStatusCompare();
     if(typeof window.renderBreakDispersionDashboard==="function") window.renderBreakDispersionDashboard();
-    const ex=$("dispExportBtn"); if(ex) ex.disabled=false;
+    if(ex) ex.disabled=false;
   }catch(e){
-    console.error(e);
-    if(msg) msg.innerHTML=`<div class="banner err"><strong>Whole-day run failed.</strong> ${escapeHtml(e.message||String(e))}. No proposal was generated.</div>`;
+    console.error("Break Dispersion whole-day run failed",e);
+    window.dispEngineResult=null; dispersionProposal=[]; dispersionProposalOriginal=[];
+    renderStatusCompare();
     if(typeof window.renderBreakDispersionDashboard==="function") window.renderBreakDispersionDashboard();
+    if(msg) msg.innerHTML=`<div class="banner err"><strong>Optimization stopped.</strong> ${escapeHtml(e.message||String(e))}</div>`;
   }finally{
     if(btn){ btn.disabled=false; btn.textContent="Run whole day"; }
   }
@@ -8531,22 +8499,26 @@ function dsSummarize(buckets){
     maxScheduled:Math.max(...buckets.map(b=>b.scheduled))
   };
 }
-async function dsLoadLob(lobKey, date){
-  let version=null, schedules=[], roster=[], activities=[];
+async function dsLoadLob(lobKey, date, loadOpts={}){
+  const dispersionScope=!!loadOpts.breakDispersion;
+  let version=null, schedules=[], activityRows=[], rosterRows=[];
   if(WorkSyncEnvironment.current()==="sandbox"){
-    // Use the same server-side sandbox snapshot endpoint as Break Dispersion.
-    // Do not mix a generic table-query path with the optimizer's dispersion_load path.
+    await WorkSyncEnvironment.ensureReady();
     const snapshot=await WorkSyncEnvironment.sandboxRequest("load",{date});
-    const versions=snapshot?.versions||[];
-    version=versions.find(v=>
-      String(v.lob||"").toUpperCase()===String(lobKey||"").toUpperCase() &&
-      String(v.status||"").toLowerCase()==="published" &&
-      (!v.week_start || String(v.week_start).slice(0,10)<=date) &&
-      (!v.week_end || String(v.week_end).slice(0,10)>=date)
-    ) || versions[0] || null;
-    schedules=snapshot?.schedules||[];
-    roster=snapshot?.roster||[];
-    activities=snapshot?.activities||[];
+    const versions=(snapshot?.versions||[]).filter(v=>{
+      const status=String(v.status||"published").toLowerCase();
+      const lob=String(v.lob||lobKey).toUpperCase();
+      const covers=(!v.week_start||String(v.week_start).slice(0,10)<=date)&&(!v.week_end||String(v.week_end).slice(0,10)>=date);
+      return lob===String(lobKey).toUpperCase() && status==="published" && covers;
+    }).sort((a,b)=>Number(b.version_number||0)-Number(a.version_number||0));
+    version=versions[0]||null;
+    if(!version) return {lob:lobKey,version:null,agents:[],source:"sandbox"};
+    schedules=(snapshot.schedules||[]).filter(r=>!r.schedule_date||String(r.schedule_date).slice(0,10)===date);
+    if(schedules.some(r=>r.schedule_version_id)){
+      schedules=schedules.filter(r=>!r.schedule_version_id||String(r.schedule_version_id)===String(version.id));
+    }
+    activityRows=snapshot.activities||[];
+    rosterRows=snapshot.roster||[];
   }else{
     const {data:versions,error:ve}=await sb.from("schedule_versions")
       .select("id,lob,version_number,week_start,week_end,status")
@@ -8554,67 +8526,50 @@ async function dsLoadLob(lobKey, date){
       .lte("week_start",date).gte("week_end",date)
       .order("version_number",{ascending:false}).limit(1);
     if(ve) throw ve;
-    version=versions?.[0]||null;
-    if(version){
-      const {data:scheduleRows,error:se}=await sb.from("schedules")
-        .select("id,employee_id,schedule_version_id,schedule_date,schedule_status,shift_start,shift_end")
-        .eq("schedule_version_id",version.id).eq("schedule_date",date);
-      if(se) throw se;
-      schedules=scheduleRows||[];
-    }
-  }
-  if(!version) return {lob:lobKey,version:null,agents:[]};
-
-  // The sandbox endpoint scopes the snapshot to the requested date/version.
-  // When version/date columns are present, still enforce the selected scope.
-  if(WorkSyncEnvironment.current()==="sandbox"){
-    if(schedules.some(s=>s.schedule_version_id!=null)){
-      schedules=schedules.filter(s=>String(s.schedule_version_id)===String(version.id));
-    }
-    if(schedules.some(s=>s.schedule_date!=null)){
-      schedules=schedules.filter(s=>String(s.schedule_date).slice(0,10)===date);
-    }
-  }
-
-  const workingAll=(schedules||[]).filter(s=>String(s.schedule_status||"").toUpperCase()==="WORKING");
-  const working=workingAll.filter(s=>isCcacBreakDispersionVoiceAgent(s.employee_id));
-  if(!working.length) return {lob:lobKey,version,agents:[]};
-
-  const eids=[...new Set(working.map(s=>s.employee_id).filter(Boolean))];
-  if(WorkSyncEnvironment.current()!=="sandbox"){
-    const {data:rosterRows,error:re}=await sb.from("roster")
-      .select("employee_id,name").in("employee_id",eids);
-    if(re) throw re;
-    roster=rosterRows||[];
-    const schedIds=working.map(s=>s.id).filter(Boolean);
+    if(!versions?.length) return {lob:lobKey,version:null,agents:[],source:"production"};
+    version=versions[0];
+    const {data:schedulesData,error:se}=await sb.from("schedules")
+      .select("id,employee_id,schedule_status,shift_start,shift_end,schedule_date,schedule_version_id")
+      .eq("schedule_version_id",version.id).eq("schedule_date",date);
+    if(se) throw se;
+    schedules=schedulesData||[];
+    const workingForActivities=schedules.filter(r=>String(r.schedule_status||"").toUpperCase()==="WORKING");
+    const schedIds=workingForActivities.map(r=>r.id).filter(Boolean);
     if(schedIds.length){
-      const {data:actRows,error:ae}=await sb.from("schedule_activities")
-        .select("schedule_id,activity_type,start_time,end_time")
-        .in("schedule_id",schedIds);
-      if(ae) throw ae;
-      activities=actRows||[];
-    }else activities=[];
+      const [actRes,rosterRes]=await Promise.all([
+        sb.from("schedule_activities").select("schedule_id,activity_type,start_time,end_time").in("schedule_id",schedIds),
+        sb.from("roster").select("employee_id,name").in("employee_id",[...new Set(workingForActivities.map(r=>r.employee_id).filter(Boolean))])
+      ]);
+      if(actRes.error) throw actRes.error;
+      if(rosterRes.error) throw rosterRes.error;
+      const empBySched=new Map(workingForActivities.map(r=>[String(r.id),r.employee_id]));
+      activityRows=(actRes.data||[]).map(a=>Object.assign({},a,{employee_id:empBySched.get(String(a.schedule_id))}));
+      rosterRows=rosterRes.data||[];
+    }
   }
-
-  const empBySched=new Map(working.map(s=>[String(s.id),String(s.employee_id)]));
+  let working=schedules.filter(r=>String(r.schedule_status||"").toUpperCase()==="WORKING");
+  const inScope=dispersionScope?isCcacBreakDispersionVoiceAgent:isCcacVoiceAgent;
+  working=working.filter(r=>inScope(r.employee_id));
+  const schedIds=working.map(r=>String(r.id)).filter(Boolean);
+  const empBySched=new Map(working.map(r=>[String(r.id),r.employee_id]));
+  const eids=[...new Set(working.map(r=>r.employee_id).filter(Boolean))];
+  if(!schedIds.length) return {lob:lobKey,version,agents:[],source:WorkSyncEnvironment.current()};
   const actsBy=new Map();
-  (activities||[]).forEach(a=>{
-    const eid=String(a.employee_id||empBySched.get(String(a.schedule_id))||"");
-    if(!eid) return;
+  activityRows.forEach(a=>{
+    const eid=a.employee_id||empBySched.get(String(a.schedule_id));
+    if(!eid||!eids.includes(eid)) return;
     if(!actsBy.has(eid)) actsBy.set(eid,[]);
     actsBy.get(eid).push(a);
   });
-  const rosterBy=new Map((roster||[]).map(r=>[String(r.employee_id),r]));
-  const agents=working.map(s=>{
-    const eid=String(s.employee_id||"");
-    const r=rosterBy.get(eid)||{};
-    const ss=covParseTimeToMin(s.shift_start), sEnd=covParseTimeToMin(s.shift_end);
-    if(ss==null||sEnd==null||sEnd<=ss) return null;
-    const segs=covBuildIntervals(ss,sEnd,actsBy.get(eid)||[])
+  const nameBy=new Map((rosterRows||[]).map(r=>[String(r.employee_id),r.name]));
+  const agents=working.map(r=>{
+    const shiftStart=covParseTimeToMin(r.shift_start),shiftEnd=covParseTimeToMin(r.shift_end);
+    if(shiftStart==null||shiftEnd==null||shiftEnd<=shiftStart) return null;
+    const segs=covBuildIntervals(shiftStart,shiftEnd,actsBy.get(String(r.employee_id))||[])
       .map(sg=>Object.assign({},sg,{kind:dsKind(sg.label)}));
-    return {employee_id:eid,name:r.name||eid,shiftStart:ss,shiftEnd:sEnd,segs};
+    return {employee_id:r.employee_id,name:nameBy.get(String(r.employee_id))||r.employee_id,shiftStart,shiftEnd,segs};
   }).filter(Boolean);
-  return {lob:lobKey,version,agents};
+  return {lob:lobKey,version,agents,source:WorkSyncEnvironment.current()};
 }
 async function runDaySweep(opts){
   const single=!!(opts&&opts.single);
@@ -8638,7 +8593,8 @@ async function runDaySweep(opts){
   if(btn){ btn.disabled=true; btn.textContent="Scanning…"; }
   msg.innerHTML='<div class="banner info">Scanning CCAC published schedule for '+escapeHtml(date)+'…</div>';
   try{
-    const loads=await Promise.all(DS_LOBS.map(l=>dsLoadLob(l.key,date)));
+    const breakDispersionScope=!!(opts&&opts.breakDispersion);
+    const loads=await Promise.all(DS_LOBS.map(l=>dsLoadLob(l.key,date,{breakDispersion:breakDispersionScope})));
     const borrow=Math.max(0,Math.min(50,Number($("dsBorrow")?.value||0)));
     const clashAt=Math.max(2,Math.min(19,Number($("dispClashAt")?.value||4)));
     const results=loads.map(r=>{
@@ -8647,7 +8603,8 @@ async function runDaySweep(opts){
       dsAssignClashLevels(buckets, consecutive);
       return Object.assign({}, r, {buckets, summary:dsSummarize(buckets), consecutive});
     });
-    dsScan={date, from:f0, to:f1, minAvail, borrow, clashAt, results};
+    dsScan={date, from:f0, to:f1, minAvail, borrow, clashAt, results,
+      breakDispersionScope, source:loads[0]?.source||WorkSyncEnvironment.current()};
     dsOpenKey=null;
     dsRenderSummary();
     dsRenderGrid();
@@ -8665,6 +8622,10 @@ async function runDaySweep(opts){
       $("dsDrill")?.scrollIntoView({behavior:"smooth", block:"start"});
       return;
     }
+    if(breakDispersionScope && !results.some(r=>r.agents?.length)){
+      msg.innerHTML='<div class="banner err">No working CIT Voice agents were found in the selected database snapshot for '+escapeHtml(date)+'. No optimization was run. Check the published schedule and target roster.</div>';
+      return false;
+    }
     const missing=results.filter(r=>!r.version).map(r=>r.lob);
     const hasConflicts=results.some(r=>r.summary.clashSlots>0);
     const noVoice=results.filter(r=>r.version && !r.agents.length).map(r=>r.lob);
@@ -8673,9 +8634,11 @@ async function runDaySweep(opts){
     msg.innerHTML = hasConflicts
       ? `<div class="banner warn"><strong>Day scan.</strong> Clashing breaks found. Click a slot to drill down.${note}</div>`
       : `<div class="banner ok"><strong>Day scan.</strong> No clashing breaks in the window.${note}</div>`;
+    return true;
   }catch(err){
     console.error(err);
     msg.innerHTML=`<div class="banner err">Day scan failed: ${escapeHtml(err.message||String(err))}</div>`;
+    return false;
   }finally{
     if(btn){ btn.disabled=false; btn.textContent=btnLabel; }
   }
@@ -9949,7 +9912,8 @@ if(nav)nav.addEventListener('click',()=>{
     const raw=originalAgents();
     const originals=new Map(raw.map(a=>{
       const byKey={};
-      (a.segs||[]).forEach(seg=>{const key=typeof dispScanKind==="function"?dispScanKind(seg.label):null;if(key&&key!=="bop"&&!byKey[key])byKey[key]={start:seg.start,end:seg.end};});
+      const assigned=dispAssignedSegmentKinds(a.segs||[]);
+      (a.segs||[]).forEach((seg,index)=>{const key=assigned.get(index);if(key&&key!=="bop"&&!byKey[key])byKey[key]={start:seg.start,end:seg.end};});
       return [String(a.employee_id),byKey];
     }));
     const rows=[];
@@ -9967,29 +9931,17 @@ if(nav)nav.addEventListener('click',()=>{
   function updateSummary(data){
     const {scan,engine}=data;
     if(!scan){return;}
-    const set=(id,v)=>{const el=$bd(id);if(el)el.textContent=String(v);};
-    if(!Array.isArray(scan.agents)||scan.agents.length===0){
-      set("bdMetricAgents",0);
-      set("bdMetricLowest","—");set("bdMetricLowestAt","No staffed intervals");
-      set("bdMetricFlagged","—");set("bdMetricCritical","—");
-      set("bdMetricMoved","—");set("bdMetricExcluded","—");
-      set("bdIntervalCount","—");set("bdChangeTabCount","—");set("bdExcludedCount","—");
-      const title=$bd("bdSummaryTitle"),sub=$bd("bdSummarySub"),icon=$bd("bdSummaryIcon"),note=$bd("bdTargetNote");
-      if(title)title.textContent="No schedule data loaded — optimization not run.";
-      if(sub)sub.textContent="Zero working CIT Voice agents were returned for the selected date. This is a data-loading or roster-scope issue, not proof that the breaks are dispersed.";
-      if(icon){icon.className="bd-summary-check warn";icon.textContent="!";}
-      if(note){note.className="bd-target-note is-warning";note.textContent=`No coverage or dispersion conclusion is available. Selected database: ${String(WorkSyncEnvironment.current()).toUpperCase()}. Check the published schedule and CIT Voice roster scope.`;}
-      return;
-    }
     const buckets=scan.buckets||[];
     const flagged=buckets.filter(b=>b.clashLevel!=="green");
     const critical=buckets.filter(b=>b.clashLevel==="red");
     const lowest=scan.summary?.lowest;
     const moved=actualChangeRows().length;
     const agents=scan.agents||[];
-    // Warnings and exclusions are separate: only records the engine confirms it
-    // could not include in the optimization count as excluded.
-    const excluded=(engine?.excludedAgents||[]).length;
+    // Exclusion is based on valid activity data, not warning flags.
+    const eligibility=dispEligibilitySummary(agents);
+    const excluded=eligibility.agentsExcluded;
+    const eligibleActivities=eligibility.eligibleActivities;
+    const set=(id,v)=>{const el=$bd(id);if(el)el.textContent=String(v);};
     set("bdMetricAgents",agents.length||0);
     set("bdMetricLowest",lowest?lowest.available:"—");
     set("bdMetricLowestAt",lowest?`At ${fmt(lowest.t0)}`:"No staffed intervals");
@@ -10002,32 +9954,21 @@ if(nav)nav.addEventListener('click',()=>{
     set("bdExcludedCount",excluded);
     const title=$bd("bdSummaryTitle"),sub=$bd("bdSummarySub"),icon=$bd("bdSummaryIcon"),note=$bd("bdTargetNote");
     if(title){
-      title.textContent=engine?.reverted?"No safer alternative passed validation.":moved?`${moved} activity change${moved===1?"":"s"} recommended.`:flagged.length?"No feasible improvement found; flagged intervals remain.":"No flagged intervals need adjustment.";
+      title.textContent=!engine?"Analysis not completed.":!agents.length?"No working CIT Voice agents were found.":!eligibleActivities?"No recognized eligible break/lunch activities were found.":engine.reverted?"No safer alternative was found.":moved?`${moved} activity change${moved===1?"":"s"} recommended.`:"The optimizer found no better valid arrangement.";
     }
     if(sub){
       const agentMove=engine?.summary?.agentsMoved??0;
-      sub.textContent=engine?.reverted?"The optimizer tested alternatives, but the safety checks rejected the proposal. The original schedule remains unchanged.":moved?`${moved} break or lunch activit${moved===1?"y":"ies"} across ${agentMove} agent${agentMove===1?"":"s"} can be moved. Review any remaining flagged intervals before applying.`:flagged.length?`Zero activities moved, while ${flagged.length} intervals are still flagged. This is not confirmation that the schedule is acceptable; review the constraints and candidate slots.`:"No clustering or back-to-back intervals were flagged in the scanned window.";
+      sub.textContent=!engine?"The optimizer did not return a result. Check the scan and database connection.":!agents.length?"No agent records were available, so no distribution assessment was performed.":!eligibleActivities?"The schedule activities were loaded, but none matched a movable Break 1, Lunch 1, Break 2 or Lunch 2 template.":engine.reverted?"The optimizer tested alternatives but rejected them because they did not improve coverage or overlap metrics. The original schedule remains unchanged.":moved?`${moved} break or lunch activities across ${agentMove} agents can be moved. ${excluded} agent(s) have no valid activity eligible for optimization.`:`${eligibleActivities} eligible break/lunch activities were evaluated. No better arrangement passed the coverage and safety checks.`;
     }
-    if(icon){icon.className="bd-summary-check"+(engine?.reverted||excluded?" warn":"");icon.textContent=engine?.reverted||excluded?"!":"✓";}
+    if(icon){const warning=!engine||!agents.length||!eligibleActivities||engine?.reverted||excluded>0||(engine?.flagged||[]).length>0;icon.className="bd-summary-check"+(warning?" warn":"");icon.textContent=warning?"!":"✓";}
     if(note){
-      const scopeWarning=engine?.scopeMismatch||"";
-      if(dsScan.minAvail==null){note.className="bd-target-note is-warning";note.textContent="Minimum on-phone target is not set. Availability counts and break-clash flags are shown, but the dashboard will not label coverage as safe or at risk without your staffing threshold."+(scopeWarning?" "+scopeWarning:"");}
-      else{note.className="bd-target-note"+(scopeWarning?" is-warning":"");note.textContent=`Coverage is assessed against your minimum-on-phone target of ${dsScan.minAvail}. These are schedule-based estimates, not live attendance.`+(scopeWarning?" "+scopeWarning:"");}
+      if(dsScan.minAvail==null){note.className="bd-target-note is-warning";note.textContent="Minimum on-phone target is not set. Availability counts and break-clash flags are shown, but the dashboard will not label coverage as safe or at risk without your staffing threshold.";}
+      else{note.className="bd-target-note";note.textContent=`Coverage is assessed against your minimum-on-phone target of ${dsScan.minAvail}. These are schedule-based estimates, not live attendance.`;}
     }
   }
   function buildCompare(data){
     const {scan,proposal}=data;
     if(!scan)return;
-    if(!Array.isArray(scan.agents)||scan.agents.length===0){
-      bd.proposedBuckets=[];
-      const set=(id,v)=>{const el=$bd(id);if(el)el.textContent=String(v);};
-      set("bdBeforeFlagged","—");set("bdAfterFlagged","—");
-      set("bdBeforeLowest","—");set("bdAfterLowest","—");
-      set("bdPeakOffCompare","—");set("bdOverlapBurdenCompare","—");set("bdChangeCount","—");
-      const rec=$bd("bdRecommendationText");
-      if(rec)rec.textContent="No valid schedule data was loaded. The engine did not evaluate the roster, so no recommendation can be made.";
-      return;
-    }
     bd.proposedBuckets=calculateProposalBuckets(proposal);
     const before=(scan.buckets||[]).filter(b=>b.clashLevel!=="green").length;
     const after=bd.proposedBuckets.filter(b=>b.clashLevel!=="green").length;
@@ -10036,23 +9977,16 @@ if(nav)nav.addEventListener('click',()=>{
     const set=(id,v)=>{const el=$bd(id);if(el)el.textContent=String(v??"—");};
     set("bdBeforeFlagged",before);set("bdAfterFlagged",after);
     set("bdBeforeLowest",minBefore==null?"—":minBefore);set("bdAfterLowest",minAfter==null?"—":minAfter);
-    const beforeMetrics=window.dispEngineResult?.before||{};
-    const afterMetrics=window.dispEngineResult?.after||{};
-    set("bdPeakOffCompare",`${beforeMetrics.peakOff??"—"} → ${afterMetrics.peakOff??"—"}`);
-    set("bdOverlapBurdenCompare",`${beforeMetrics.overlapBurden??"—"} → ${afterMetrics.overlapBurden??"—"}`);
     set("bdChangeCount",actualChangeRows().length);
     const rec=$bd("bdRecommendationText");
     if(rec){
       const moved=window.dispEngineResult?.summary?.activitiesMoved??0;
-      const excluded=window.dispEngineResult?.flagged?.length??0;
+      const eligibility=dispEligibilitySummary(scan?.agents||[]);
+      const warnings=window.dispEngineResult?.flagged?.length??0;
       if(window.dispEngineResult?.reverted)rec.textContent="The proposed arrangement was rejected by the engine's safety checks. Keep the original schedule and review the constraints or source records.";
-      else if(moved){
-        const before=window.dispEngineResult?.before||{}, after=window.dispEngineResult?.after||{};
-        rec.textContent=`The engine proposes ${moved} activity adjustment${moved===1?"":"s"}. Peak simultaneous off-phone changes from ${before.peakOff??"—"} to ${after.peakOff??"—"}; overlap burden changes from ${before.overlapBurden??"—"} to ${after.overlapBurden??"—"}. ${excluded?`${excluded} agent record${excluded===1?"":"s"} could not be optimized and need manual review.`:"All scheduled CIT Voice records with valid activities were considered."}`;
-      }
-      else rec.textContent=(data.scan?.buckets||[]).some(b=>b.clashLevel!=="green")
-        ? "No activities moved, but flagged intervals remain. The current distribution has not been validated as acceptable; inspect the constraints and excluded records."
-        : "No clustering or back-to-back intervals were flagged in the scanned window.";
+      else if(moved)rec.textContent=`The engine proposes ${moved} activity adjustment${moved===1?"":"s"} to reduce clustering in the remaining operating window. ${eligibility.agentsExcluded?`${eligibility.agentsExcluded} agent(s) had no valid movable activities.`:"All agents with valid activities were considered."}${warnings?` ${warnings} record(s) have activity warnings; valid activities on those agents were still assessed.`:""}`;
+      else if(!eligibility.eligibleActivities)rec.textContent="No standard Break 1 / Lunch 1 / Break 2 / Lunch 2 activities were recognized. The plan was not optimized.";
+      else rec.textContent=`${eligibility.eligibleActivities} eligible activities were evaluated. No better valid arrangement passed the coverage and safety checks. ${warnings?`${warnings} record(s) still have activity warnings.`:""}`;
     }
   }
   function segmentType(seg){return kindFor(seg?.label||seg?.kind||"");}
@@ -10115,7 +10049,7 @@ if(nav)nav.addEventListener('click',()=>{
     if(s.startsWith("NONSTANDARD_DURATION_"))return `${activityLabel(parts.slice(2).join("").toLowerCase())} duration is not standard`;
     if(s.startsWith("ORDER_OR_OVERLAP_"))return `${activityLabel(parts.slice(2).join("").toLowerCase())} is out of sequence or overlaps another activity`;
     if(s.startsWith("OUTSIDE_SHIFT_"))return `${activityLabel(parts.slice(2).join("").toLowerCase())} falls outside the shift`;
-    const map={NO_BREAKS_ON_WORKING_DAY:"No break / lunch entries on a working day",BREAKS_ON_OFF_DAY:"Break entries exist on an OFF day",OVERNIGHT_OR_INVALID_SHIFT:"Shift is overnight or has invalid boundaries",NO_SHIFT:"No usable shift time",UNPARSEABLE_SHIFT:"Shift time could not be read",UNPARSEABLE_BREAK1:"Break 1 time could not be read",UNPARSEABLE_LUNCH1:"Lunch 1 time could not be read",UNPARSEABLE_BREAK2:"Break 2 time could not be read",UNPARSEABLE_LUNCH2:"Lunch 2 time could not be read"};
+    const map={NO_BREAKS_ON_WORKING_DAY:"No break / lunch entries on a working day",BREAKS_ON_OFF_DAY:"Break entries exist on an OFF day",OVERNIGHT_OR_INVALID_SHIFT:"Shift is overnight or has invalid boundaries",NO_SHIFT:"No usable shift time",NO_ELIGIBLE_STANDARD_ACTIVITY:"No standard break/lunch activity is eligible for movement",UNPARSEABLE_SHIFT:"Shift time could not be read",UNPARSEABLE_BREAK1:"Break 1 time could not be read",UNPARSEABLE_LUNCH1:"Lunch 1 time could not be read",UNPARSEABLE_BREAK2:"Break 2 time could not be read",UNPARSEABLE_LUNCH2:"Lunch 2 time could not be read"};
     return map[s]||s.toLowerCase().replace(/_/g," ").replace(/^./,c=>c.toUpperCase());
   }
   function renderChangeTab(data){
@@ -10129,33 +10063,38 @@ if(nav)nav.addEventListener('click',()=>{
   }
   function renderExcludedTab(data){
     const body=$bd("bdExcludedRows");if(!body)return;
-    const excluded=data.engine?.excludedAgents||[];
-    const warnings=data.engine?.flagged||[];
-    const rows=[...excluded.map(f=>({...f,_status:"Excluded"})),...warnings.filter(w=>!excluded.some(x=>String(x.employee_id)===String(w.employee_id))).map(f=>({...f,_status:"Included with warning"}))];
-    if(!rows.length){body.innerHTML='<tr><td colspan="4" class="bd-empty-cell">No CIT Voice agents were excluded or flagged for record review.</td></tr>';return;}
-    body.innerHTML=rows.map(f=>{
-      const human=(f.problems||[]).map(friendlyProblem);
-      const next=human.some(x=>/missing/i.test(x))?"Complete the missing activity if the activity is required.":human.some(x=>/duration/i.test(x))?"Correct the activity duration to the standard interval.":human.some(x=>/sequence|overlap/i.test(x))?"Review the activity order and timing; valid activities may still be optimized.":"Verify the shift and activity entries against the published schedule.";
-      return `<tr><td><strong>${safe(f.name||f.employee_id)}</strong><span class="bd-reason">${safe(f._status)}</span></td><td>${safe(f.employee_id)}</td><td>${human.map(safe).join("<br>")||"No valid movable activities"}</td><td>${safe(next)}</td></tr>`;
-    }).join("");
-  }
-  function renderBreakDispersionDashboard(){
-    const data=getCurrentResult();
-    if(!data.scan){
-      const set=(id,v)=>{const el=$bd(id);if(el)el.textContent=String(v);};
-      set("bdMetricAgents","—");set("bdMetricLowest","—");set("bdMetricLowestAt","No scan loaded");
-      set("bdMetricFlagged","—");set("bdMetricCritical","—");set("bdMetricMoved","—");set("bdMetricExcluded","—");
-      set("bdIntervalCount","—");set("bdChangeTabCount","—");set("bdExcludedCount","—");
-      set("bdBeforeFlagged","—");set("bdAfterFlagged","—");set("bdBeforeLowest","—");set("bdAfterLowest","—");
-      set("bdPeakOffCompare","—");set("bdOverlapBurdenCompare","—");set("bdChangeCount","—");
-      const title=$bd("bdSummaryTitle"),sub=$bd("bdSummarySub"),icon=$bd("bdSummaryIcon"),note=$bd("bdTargetNote"),rec=$bd("bdRecommendationText");
-      if(title)title.textContent="No scan available — optimization not run.";
-      if(sub)sub.textContent="The selected schedule could not be loaded. No dispersion conclusion or recommendation is available.";
-      if(icon){icon.className="bd-summary-check warn";icon.textContent="!";}
-      if(note){note.className="bd-target-note is-warning";note.textContent=`No schedule-based coverage assessment is available. Selected database: ${String(WorkSyncEnvironment.current()).toUpperCase()}.`;}
-      if(rec)rec.textContent="No valid scan was returned. Check the selected database, published schedule version, and access to schedule records.";
+    const eligibility=dispEligibilitySummary(data.scan?.agents||[]);
+    const flaggedById=new Map((data.engine?.flagged||[]).map(f=>[String(f.employee_id||f.agent_id||"").trim().toUpperCase(),f]));
+    const excluded=eligibility.excludedAgents.map(a=>flaggedById.get(String(a.employee_id||"").trim().toUpperCase())||{
+      employee_id:a.employee_id,name:a.name,problems:["NO_ELIGIBLE_STANDARD_ACTIVITY"]
+    });
+    const partialWarnings=(data.engine?.flagged||[]).filter(f=>eligibility.eligibleIds.has(String(f.employee_id||f.agent_id||"").trim().toUpperCase())).length;
+    if(!excluded.length){
+      body.innerHTML=`<tr><td colspan="4" class="bd-empty-cell">No agents were fully excluded. ${partialWarnings?`${partialWarnings} agent record(s) have individual warnings, but their other valid activities were still considered.`:"All matched agents had at least one valid standard activity."}</td></tr>`;
       return;
     }
+    body.innerHTML=excluded.map(f=>{
+      const human=(f.problems||[]).map(friendlyProblem);
+      const next=human.some(x=>/missing/i.test(x))?"Complete the missing activity in the source schedule.":human.some(x=>/duration/i.test(x))?"Correct the activity duration to the standard interval.":human.some(x=>/sequence|overlap/i.test(x))?"Review the order and timing of the agent's activities.":"Verify the shift and activity entries against the scheduler file.";
+      return `<tr><td><strong>${safe(f.name||f.employee_id)}</strong></td><td>${safe(f.employee_id)}</td><td>${human.map(safe).join("<br>")}</td><td>${safe(next)}</td></tr>`;
+    }).join("");
+  }
+  function resetBreakDispersionDashboard(){
+    ["bdMetricAgents","bdMetricLowest","bdMetricLowestAt","bdMetricFlagged","bdMetricCritical","bdMetricMoved","bdMetricExcluded","bdIntervalCount","bdChangeTabCount","bdExcludedCount","bdBeforeFlagged","bdAfterFlagged","bdBeforeLowest","bdAfterLowest","bdChangeCount"].forEach(id=>{const el=$bd(id);if(el)el.textContent="—";});
+    const title=$bd("bdSummaryTitle"),sub=$bd("bdSummarySub"),icon=$bd("bdSummaryIcon");
+    if(title)title.textContent="Analysis in progress.";
+    if(sub)sub.textContent="The previous result has been cleared. Waiting for the selected schedule snapshot.";
+    if(icon){icon.className="bd-summary-check warn";icon.textContent="…";}
+    const setHtml=(id,html)=>{const el=$bd(id);if(el)el.innerHTML=html;};
+    setHtml("bdLadderHead",'<tr><th>Agent</th><th>Waiting for scan…</th></tr>');
+    setHtml("bdLadderBody",'<tr><td colspan="2" class="bd-empty-cell">No current proposal.</td></tr>');
+    setHtml("bdIntervalRows",'<tr><td colspan="6" class="bd-empty-cell">Waiting for scan…</td></tr>');
+    setHtml("bdChangeRows",'<tr><td colspan="5" class="bd-empty-cell">No current proposal.</td></tr>');
+    setHtml("bdExcludedRows",'<tr><td colspan="4" class="bd-empty-cell">No current scan.</td></tr>');
+    const editor=$bd("bdOpenEditor"),review=$bd("bdReviewChanges");if(editor)editor.disabled=true;if(review)review.disabled=true;
+  }
+  function renderBreakDispersionDashboard(){
+    const data=getCurrentResult();if(!data.scan)return;
     updateSummary(data);buildCompare(data);renderLadder(data);renderIntervalTab(data);renderChangeTab(data);renderExcludedTab(data);
     const editorBtn=$bd("bdOpenEditor"),reviewBtn=$bd("bdReviewChanges");
     if(editorBtn)editorBtn.disabled=!data.engine;
@@ -10188,6 +10127,7 @@ if(nav)nav.addEventListener('click',()=>{
   if($bd("dispResetEdits"))$bd("dispResetEdits").onclick=()=>{dispersionProposal=JSON.parse(JSON.stringify(dispersionProposalOriginal));renderDispersionProposalEditor();renderBreakDispersionDashboard();toast("Editor reset to the generated recommendation.");};
   // Export a stable handle for the existing Run Whole Day pipeline.
   window.renderBreakDispersionDashboard=renderBreakDispersionDashboard;
+  window.resetBreakDispersionDashboard=resetBreakDispersionDashboard;
   window.selectBreakDispersionTab=selectTab;
 })();
 </script>
