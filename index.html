@@ -2269,17 +2269,30 @@ window.WorkSyncEnvironment = (() => {
     });
 
         let C = 0; for (const v of on.values()) C = Math.max(C, v);
+    // Team-wide dispersion objective. Strongly penalize stacking multiple breaks
+    // in the same 15-minute bucket; this is deliberately more important than
+    // keeping an activity close to its original start.
     function slotCost(s, dur, orig) {
       let c = 0;
       for (let b = bucketOf(s); b * GRID < s + dur; b++) {
         const o = occ.get(b) || 0, cnt = on.get(b) || 0;
-        const m = (C - cnt) + opts.pulledOff + o;   // agents already missing from the phone in this slot
-        c += 3 * m * m + 3 * m + 1;                 // marginal cost of cubic load: thin slots cost more, stacking costs most
-        if ((occB.get(b) || 0) === opts.clashAt - 1) c += 300;   // would CREATE a new clash slot
-        // heavy penalty only when this placement would CREATE a new below-minimum slot
-        if (opts.minAvailable != null && cnt - opts.pulledOff - o === opts.minAvailable) c += 1000;
+        const m = (C - cnt) + opts.pulledOff + o;
+        // Convex penalty: each additional agent off-phone in an interval costs
+        // substantially more than the previous one, discouraging synchronized breaks.
+        c += 40 * m * m + 20 * m + 1;
+        const clashCount = occB.get(b) || 0;
+        if (clashCount >= opts.clashAt - 1) c += 2500 * (clashCount - opts.clashAt + 2);
       }
       return c + opts.movePenalty * Math.abs(s - orig) / GRID;
+    }
+    function violatesFloor(s, dur) {
+      if (opts.minAvailable == null) return false;
+      for (let b = bucketOf(s); b * GRID < s + dur; b++) {
+        const cnt = on.get(b) || 0, o = occ.get(b) || 0;
+        // A candidate activity removes one additional agent from floor coverage.
+        if (cnt - opts.pulledOff - o - 1 < opts.minAvailable) return true;
+      }
+      return false;
     }
     function overlapsBop(a, s, e) { return obstaclesOf(a).some(o => s < o.end && e > o.start); }
 
@@ -2308,7 +2321,7 @@ window.WorkSyncEnvironment = (() => {
         const lo = Math.max(freezeBefore, o.start - opts.maxMoveMin, a.shiftStart + (k === KEYS[0] ? startBuf : 0));
         const hi = Math.min(o.start + opts.maxMoveMin, endBound - dur);
         for (let t = Math.ceil(lo / GRID) * GRID; t <= hi; t += GRID) set.add(t);
-        return [...set].filter(t => t >= lo && t + dur <= endBound && !overlapsBop(a, t, t + dur)).sort((x, y) => x - y)
+        return [...set].filter(t => t >= lo && t + dur <= endBound && !overlapsBop(a, t, t + dur) && !violatesFloor(t, dur)).sort((x, y) => x - y)
                        .map(t => ({ t, dur, cost: slotCost(t, dur, o.start) }));
       });
       // exact DP over the ordered chain
