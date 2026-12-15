@@ -418,7 +418,7 @@
       <div class="bd-metric"><span class="bd-metric-label">Intervals to review</span><strong id="bdMetricFlagged">—</strong><small>Clustering or back-to-back</small></div>
       <div class="bd-metric"><span class="bd-metric-label">Critical intervals</span><strong id="bdMetricCritical">—</strong><small>Severe clash criteria</small></div>
       <div class="bd-metric"><span class="bd-metric-label">Proposed changes</span><strong id="bdMetricMoved">—</strong><small>Activities to redistribute</small></div>
-      <div class="bd-metric"><span class="bd-metric-label">Excluded agents</span><strong id="bdMetricExcluded">—</strong><small>Require manual review</small></div>
+      <div class="bd-metric"><span class="bd-metric-label">CIT Voice excluded</span><strong id="bdMetricExcluded">—</strong><small>Not included in optimization</small></div>
     </div>
     <div class="bd-target-note" id="bdTargetNote">Coverage target not set. Availability is informational until a minimum-on-phone target is entered.</div>
   </section>
@@ -9824,8 +9824,17 @@ if(nav)nav.addEventListener('click',()=>{
     const critical=buckets.filter(b=>b.clashLevel==="red");
     const lowest=scan.summary?.lowest;
     const moved=actualChangeRows().length;
-    const excluded=engine?.flagged?.length??0;
     const agents=scan.agents||[];
+    // Break Dispersion is scoped to the CIT Voice roster passed into the engine.
+    // "Flagged for review" is not synonymous with "excluded from optimization":
+    // count only in-scope CIT Voice agents actually absent from the engine output.
+    const citVoiceIds=new Set(agents.map(a=>String(a.employee_id||"").trim().toUpperCase()).filter(Boolean));
+    const optimizedIds=new Set(((typeof dispersionProposal!=="undefined"&&dispersionProposal)||[])
+      .map(a=>String(a.employee_id||"").trim().toUpperCase()).filter(Boolean));
+    const excludedIds=new Set((engine?.flagged||[])
+      .map(f=>String(f.employee_id||f.agent_id||"").trim().toUpperCase())
+      .filter(id=>citVoiceIds.has(id)&&!optimizedIds.has(id)));
+    const excluded=excludedIds.size;
     const set=(id,v)=>{const el=$bd(id);if(el)el.textContent=String(v);};
     set("bdMetricAgents",agents.length||0);
     set("bdMetricLowest",lowest?lowest.available:"—");
