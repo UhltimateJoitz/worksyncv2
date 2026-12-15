@@ -469,6 +469,8 @@
       <div class="bd-impact-stats">
         <div><span>Lowest available before</span><strong id="bdBeforeLowest">—</strong></div>
         <div><span>Lowest available proposed</span><strong id="bdAfterLowest">—</strong></div>
+        <div><span>Peak off-phone (before → proposed)</span><strong id="bdPeakOffCompare">—</strong></div>
+        <div><span>Overlap burden (before → proposed)</span><strong id="bdOverlapBurdenCompare">—</strong></div>
         <div><span>Break / lunch changes</span><strong id="bdChangeCount">—</strong></div>
       </div>
       <div class="bd-recommendation-note">
@@ -2173,14 +2175,15 @@ window.WorkSyncEnvironment = (() => {
   const DEFAULTS = {
     durations: { break1: 15, lunch1: 30, break2: 15, lunch2: 30 },
     leadMin: 0,          // activities starting before now+lead are frozen
-    maxMoveMin: 60,      // max distance any activity may move from its scheduled start
+    maxMoveMin: 120,     // whole-day dispersion window: allow up to 2 hours either way, within shift bounds
     minGapMin: 30,       // spacing floor between consecutive activities (never tighter than original)
     edgeBufferMin: 15,   // keep moved activities this far from shift start / end (never tighter than original)
     minAvailable: null,  // optional soft coverage floor: on-shift - pulledOff - off-phone >= minAvailable
     pulledOff: 0,        // agents pulled off the phone for the whole day (training etc.), subtracted from coverage
     clashAt: 4,          // a slot with this many break/lunch/BOP off at once counts as a clash; the engine never adds clashes
     movePenalty: 0.001,  // tiny tie-breaker: prefer staying put
-    maxPasses: 25
+    maxPasses: 25,
+    freezePastActivities: false // whole-day dispersion proposals may optimize past schedule intervals
   };
 
   // ---------- parsing helpers (shared with the UI later) ----------
@@ -2267,16 +2270,35 @@ window.WorkSyncEnvironment = (() => {
       if (!a.off && a.shiftStart != null && a.shiftEnd > a.shiftStart) addOcc(on, a.shiftStart, a.shiftEnd, 1);
     });
     let C = 0; for (const v of on.values()) C = Math.max(C, v);
-    let peakOff = 0, sumCubes = 0, lowest = Infinity, below = 0, clash = 0;
+    let peakOff = 0, sumCubes = 0, lowest = Infinity, below = 0, clash = 0, overlapBurden = 0;
+    const reviewSlots = new Set();
     for (const [b, cnt] of on) {
       if (b * GRID + GRID <= now) continue;
-      const n = occ.get(b) || 0, avail = cnt - pulled - n;
-      if ((occB.get(b) || 0) >= clashAt) clash++;
+      const n = occ.get(b) || 0, offCount = occB.get(b) || 0, avail = cnt - pulled - n;
+      if (offCount >= clashAt) clash++;
+      // The dashboard flags any slot with 2+ break/lunch/BOP activities, not just 4+.
+      if (offCount >= 2) { reviewSlots.add(b); overlapBurden += offCount - 1; }
       peakOff = Math.max(peakOff, n); lowest = Math.min(lowest, avail);
       const m = (C - cnt) + pulled + n; sumCubes += m * m * m;
       if (minAvail != null && avail < minAvail) below++;
     }
-    return { peakOff, lowestAvailable: lowest === Infinity ? null : lowest, sumCubes, bucketsBelowMinAvail: below, clashBuckets: clash };
+    // The dashboard also flags same-agent back-to-back break-type activities (gap <= one grid slot).
+    let backToBackPairs = 0;
+    agents.forEach(a => {
+      const list = KEYS.map(k => a.activities?.[k]).filter(p => p && Number.isFinite(p.start) && Number.isFinite(p.end));
+      if (a.bop && Number.isFinite(a.bop.start) && Number.isFinite(a.bop.end)) list.push(a.bop);
+      list.sort((x, y) => x.start - y.start);
+      for (let i = 1; i < list.length; i++) {
+        if (list[i].start - list[i - 1].end <= GRID) {
+          backToBackPairs++;
+          const slot = bucketOf(list[i].start);
+          if (slot * GRID + GRID > now) reviewSlots.add(slot);
+        }
+      }
+    });
+    return { peakOff, lowestAvailable: lowest === Infinity ? null : lowest, sumCubes, bucketsBelowMinAvail: below,
+      clashBuckets: clash, overlapBuckets: [...occB.entries()].filter(([b, n]) => b * GRID + GRID > now && n >= 2).length,
+      backToBackPairs, overlapBurden, reviewBuckets: reviewSlots.size, reviewCount: reviewSlots.size };
   }
 
   // ---------- core ----------
@@ -2285,23 +2307,30 @@ window.WorkSyncEnvironment = (() => {
     opts.durations = Object.assign({}, DEFAULTS.durations, (userOpts || {}).durations || {});
     const agents = inputAgents.map(a => JSON.parse(JSON.stringify(a)));
     const original = JSON.parse(JSON.stringify(agents));
-    const flagged = [], work = [];
-    // Explicit CIT Voice priority population supplied by WFM. Other LOBs and
-    // Back Office agents remain in staffing/occupancy context but are not optimizer targets.
-    const CIT_VOICE_PRIORITY_IDS = new Set([
+    const flagged = [], excludedAgents = [], work = [];
+    // One scope source: the caller passes the confirmed CIT Voice IDs used by the schedule scan.
+    // The fallback preserves standalone engine compatibility for local/unit tests.
+    const targetIds = new Set((Array.isArray(opts.targetEmployeeIds) ? opts.targetEmployeeIds : [
       "M159259", "M151994", "M151768", "M152227", "M159261",
       "M151475", "M152010", "M158130", "M156986", "M152004", "M153851"
-    ]);
+    ]).map(id => String(id || "").trim().toUpperCase()).filter(Boolean));
 
-    // Activity-level eligibility: flag malformed/incomplete agent records for review,
-    // but allow individually valid standard-duration activities to be moved.
+    // Activity-level eligibility: warnings do not automatically exclude an agent;
+    // any valid standard-duration activity can still be considered for movement.
     agents.forEach(a => {
       const employeeId = String(a.employee_id || "").trim().toUpperCase();
-      if (!CIT_VOICE_PRIORITY_IDS.has(employeeId)) return;
+      if (!targetIds.has(employeeId)) return;
       const problems = validateAgent(a, opts);
       if (a.off && !problems.length) return;
-      if (problems.length) flagged.push({ employee_id: a.employee_id, name: a.name, problems });
-      if (a.off || a.shiftStart == null || a.shiftEnd <= a.shiftStart) return;
+      // Missing optional activity slots are activity-level omissions, not agent exclusions.
+      // Keep them visible only when no usable activities remain; malformed/invalid present
+      // activities still require manual review.
+      const reviewProblems = problems.filter(p => !/^MISSING_(BREAK1|LUNCH1|BREAK2|LUNCH2)$/.test(p));
+      if (reviewProblems.length) flagged.push({ employee_id: a.employee_id, name: a.name, problems: reviewProblems });
+      if (a.off || a.shiftStart == null || a.shiftEnd <= a.shiftStart) {
+        excludedAgents.push({ employee_id: a.employee_id, name: a.name, problems: reviewProblems.length ? reviewProblems : ["NO_VALID_SHIFT"] });
+        return;
+      }
       const validKeys = KEYS.filter(k => {
         const p = a.activities[k];
         return p && Number.isFinite(p.start) && Number.isFinite(p.end) &&
@@ -2311,6 +2340,8 @@ window.WorkSyncEnvironment = (() => {
       if (validKeys.length) {
         a._eligibleKeys = validKeys;
         work.push(a);
+      } else {
+        excludedAgents.push({ employee_id: a.employee_id, name: a.name, problems: reviewProblems.length ? reviewProblems : ["NO_VALID_MOVABLE_ACTIVITIES"] });
       }
     });
 
@@ -2326,7 +2357,10 @@ window.WorkSyncEnvironment = (() => {
       if (a.bop) addOcc(occB, a.bop.start, a.bop.end, 1);
     });
 
-    const freezeBefore = nowMin + opts.leadMin;
+    // Whole-day schedule dispersion is a planning operation, not a live adherence
+    // action: past scheduled intervals remain eligible unless the caller explicitly
+    // requests real-time freezing. This avoids a zero-move result after shift end.
+    const freezeBefore = opts.freezePastActivities ? nowMin + opts.leadMin : -Infinity;
     // Only individually valid activities are movable; malformed/missing activities
     // remain untouched and continue to be represented in the occupancy map.
     work.forEach(a => {
@@ -2337,13 +2371,14 @@ window.WorkSyncEnvironment = (() => {
     });
 
         let C = 0; for (const v of on.values()) C = Math.max(C, v);
-    function slotCost(s, dur, orig) {
-      let c = 0;
+    function slotCost(s, dur, orig, adjacentGapPenalty = 0) {
+      let c = adjacentGapPenalty;
       for (let b = bucketOf(s); b * GRID < s + dur; b++) {
         const o = occ.get(b) || 0, cnt = on.get(b) || 0;
         const m = (C - cnt) + opts.pulledOff + o;   // agents already missing from the phone in this slot
         c += 3 * m * m + 3 * m + 1;                 // marginal cost of cubic load: thin slots cost more, stacking costs most
-        if ((occB.get(b) || 0) === opts.clashAt - 1) c += 300;   // would CREATE a new clash slot
+        if ((occB.get(b) || 0) >= 1) c += 40;                  // would create/retain a 2+ off-phone review slot
+        if ((occB.get(b) || 0) === opts.clashAt - 1) c += 300;  // would CREATE a critical clash slot
         // heavy penalty only when this placement would CREATE a new below-minimum slot
         if (opts.minAvailable != null && cnt - opts.pulledOff - o === opts.minAvailable) c += 1000;
       }
@@ -2365,13 +2400,18 @@ window.WorkSyncEnvironment = (() => {
         const peers = keys.filter(other=>other!==k && a.activities[other]);
         const prev = peers.filter(other=>a.activities[other].end<=orig.start).map(other=>a.activities[other]).sort((x,y)=>y.end-x.end)[0];
         const next = peers.filter(other=>a.activities[other].start>=orig.end).map(other=>a.activities[other]).sort((x,y)=>x.start-y.start)[0];
-        const lo = Math.max(freezeBefore, a.shiftStart, orig.start-opts.maxMoveMin, prev?prev.end+Math.min(opts.minGapMin,Math.max(0,orig.start-prev.end)):a.shiftStart);
-        const hi = Math.min(a.shiftEnd-dur, orig.start+opts.maxMoveMin, next?next.start-dur-Math.min(opts.minGapMin,Math.max(0,next.start-orig.end)):a.shiftEnd-dur);
+        const lo = Math.max(freezeBefore, a.shiftStart+opts.edgeBufferMin, orig.start-opts.maxMoveMin, prev?prev.end+Math.min(opts.minGapMin,Math.max(0,orig.start-prev.end)):a.shiftStart+opts.edgeBufferMin);
+        const hi = Math.min(a.shiftEnd-dur-opts.edgeBufferMin, orig.start+opts.maxMoveMin, next?next.start-dur-Math.min(opts.minGapMin,Math.max(0,next.start-orig.end)):a.shiftEnd-dur-opts.edgeBufferMin);
         const candidates=new Set([orig.start]);
         for(let t=Math.ceil(lo/GRID)*GRID;t<=hi;t+=GRID)candidates.add(t);
         let best=null,bestCost=Infinity;
         for(const t of candidates){
-          if(t<lo||t+dur>hi+dur||overlapsBop(a,t,t+dur))continue;
+          if(t<lo||t>hi||overlapsBop(a,t,t+dur))continue;
+          // Do not overlap any other same-agent break/lunch, including malformed peers
+          // that were not selected as the nearest previous/next activity.
+          const overlapsPeer = KEYS.some(other => other !== k && a.activities[other] &&
+            t < a.activities[other].end && t + dur > a.activities[other].start);
+          if(overlapsPeer) continue;
           let violatesFloor=false;
           if(opts.minAvailable!=null){
             for(let b=bucketOf(t);b*GRID<t+dur;b++){
@@ -2380,7 +2420,12 @@ window.WorkSyncEnvironment = (() => {
             }
           }
           if(violatesFloor)continue;
-          const cost=slotCost(t,dur,orig.start);
+          // Back-to-back same-agent breaks are also flagged by the dashboard.
+          // Prefer a wider gap when the shift and neighboring activities permit it.
+          let gapPenalty = 0;
+          if(prev && t - prev.end <= GRID) gapPenalty += 250;
+          if(next && next.start - (t + dur) <= GRID) gapPenalty += 250;
+          const cost=slotCost(t,dur,orig.start,gapPenalty);
           if(cost<bestCost){bestCost=cost;best=t;}
         }
         if(best==null){addOcc(occ,cur.start,cur.end,1);addOcc(occB,cur.start,cur.end,1);continue;}
@@ -2394,17 +2439,18 @@ window.WorkSyncEnvironment = (() => {
     // Greedy water-filling pass: prioritize agents/activities whose current
     // interval has the greatest net off-phone load, then rerun placement choices
     // from the most overloaded intervals toward staffing-slack intervals.
-    // Ladderized pass: for each activity type, order agents by their current
-    // start time, then rotate priority through the roster. This prevents the
-    // same agents from repeatedly winning the lowest-cost slot and encourages
-    // a successive-slot ladder while the slotCost/minAvailable constraints
-    // remain the hard placement guards.
-    const ladderizedOrder = work.slice().sort((a, b) => {
-      const aStart = Math.min(...(a._movable || []).map(k => a.activities[k]?.start ?? Infinity));
-      const bStart = Math.min(...(b._movable || []).map(k => b.activities[k]?.start ?? Infinity));
-      return aStart - bStart || String(a.employee_id).localeCompare(String(b.employee_id));
+    const waterlineOrder = work.slice().sort((a, b) => {
+      const load = agent => (agent._movable || []).reduce((sum, k) => {
+        const act = agent.activities[k];
+        if (!act) return sum;
+        let peak = 0;
+        for (let bucket = bucketOf(act.start); bucket * GRID < act.end; bucket++)
+          peak = Math.max(peak, occ.get(bucket) || 0);
+        return sum + peak;
+      }, 0);
+      return load(b) - load(a);
     });
-    const order = ladderizedOrder;
+    const order = waterlineOrder;
     // keep original lookups stable (strip helper fields from comparison)
     let passes = 0;
     for (; passes < opts.maxPasses; passes++) {
@@ -2423,6 +2469,7 @@ window.WorkSyncEnvironment = (() => {
           changes.push({ employee_id: a.employee_id, name: a.name, activity: k, from: f, to: t, movedMin: t.start - f.start });
       });
     });
+    const activitiesConsidered = work.reduce((n,a)=>n+(a._movable||[]).length,0);
     work.forEach(a => { delete a._movable; delete a._eligibleKeys; });
 
     const before = metrics(original, nowMin, opts.minAvailable, opts.pulledOff, opts.clashAt);
@@ -2432,15 +2479,19 @@ window.WorkSyncEnvironment = (() => {
     const worseFloor = before.lowestAvailable != null && after.lowestAvailable != null && after.lowestAvailable < before.lowestAvailable;
     const moreBelowMin = after.bucketsBelowMinAvail > before.bucketsBelowMinAvail;
     const moreClashes = after.clashBuckets > before.clashBuckets;
-    if (worseFloor || moreBelowMin || moreClashes || after.sumCubes > before.sumCubes) {
+    const moreOverlapBurden = after.overlapBurden > before.overlapBurden;
+    const moreBackToBack = after.backToBackPairs > before.backToBackPairs;
+    if (worseFloor || moreBelowMin || moreClashes || moreOverlapBurden || moreBackToBack || after.sumCubes > before.sumCubes) {
       reverted = true;
-      return { agents: original.map(a => JSON.parse(JSON.stringify(a))), original, flagged, changes: [], reverted,
+      return { agents: original.map(a => JSON.parse(JSON.stringify(a))), original, flagged, excludedAgents, changes: [], reverted,
                passes: passes + 1, opts, nowMin, before, after: before, rejected: after,
-               summary: { agentsConsidered: work.length, flagged: flagged.length, activitiesMoved: 0, agentsMoved: 0 } };
+               summary: { agentsConsidered: work.length, flagged: flagged.length, excluded: excludedAgents.length,
+                 activitiesConsidered, activitiesMoved: 0, agentsMoved: 0 } };
     }
     const movedAgents = new Set(changes.map(c => c.employee_id)).size;
-    return { agents, original, flagged, changes, reverted, passes: passes + 1, opts, nowMin, before, after,
-             summary: { agentsConsidered: work.length, flagged: flagged.length, activitiesMoved: changes.length, agentsMoved: movedAgents } };
+    return { agents, original, flagged, excludedAgents, changes, reverted, passes: passes + 1, opts, nowMin, before, after,
+             summary: { agentsConsidered: work.length, flagged: flagged.length, excluded: excludedAgents.length,
+               activitiesConsidered, activitiesMoved: changes.length, agentsMoved: movedAgents } };
   }
 
   return { KEYS, GRID, DEFAULTS, parseClock, parseRange, fmt, agentFromRow, validateAgent, disperse };
@@ -7402,16 +7453,27 @@ async function proposeBreakDispersion(){
   try{
     const nowMin=dispNowMinutes();
     const pulled=Number(dsScan.borrow||0), minAvail=dsScan.minAvail;
-    const out=E.disperse(dispEngineAgentsFromScan(res.agents), nowMin, {pulledOff:pulled, minAvailable:minAvail, clashAt:Number(dsScan.clashAt)||4});
+    const out=E.disperse(dispEngineAgentsFromScan(res.agents), nowMin, {
+      pulledOff:pulled, minAvailable:minAvail, clashAt:Number(dsScan.clashAt)||4,
+      targetEmployeeIds:Array.from(CCAC_BREAK_DISPERSION_VOICE_POOL)
+    });
     dispersionProposal=dispProposalRowsFromEngine(out.agents);
     dispersionProposalOriginal=JSON.parse(JSON.stringify(dispersionProposal));
-    window.dispEngineResult={nowMin,pulled,minAvail,summary:out.summary,reverted:out.reverted,before:out.before,after:out.after,flagged:out.flagged,
+    window.dispEngineResult={nowMin,pulled,minAvail,summary:out.summary,reverted:out.reverted,before:out.before,after:out.after,
+      flagged:out.flagged,excludedAgents:out.excludedAgents||[],
       changes:out.changes.map(c=>({employee_id:c.employee_id,name:c.name,activity:c.activity,from:{start:c.from.start,end:c.from.end},to:{start:c.to.start,end:c.to.end},movedMin:c.movedMin}))};
     const panel=$("dispProposePanel"), sum=$("dispProposeSummary");
     if(panel) panel.style.display="none";
     const at=covFmtMin(nowMin), sm=out.summary;
     const cov=(m)=>`lowest available ${m.lowestAvailable==null?"--":m.lowestAvailable}${minAvail!=null?`, ${m.bucketsBelowMinAvail} slot(s) below the minimum of ${minAvail}`:""}`;
-    if(sum) sum.textContent=`Re-dispersed from ${at} for ${sm.agentsConsidered} agent(s) on ${date} (v${res.version?.version_number??"?"}). ${sm.activitiesMoved} activit${sm.activitiesMoved===1?"y":"ies"} moved across ${sm.agentsMoved} agent(s). Before: ${cov(out.before)}. After: ${cov(out.after)}.${pulled?` Counting ${pulled} agent(s) pulled for training.`:""}`;
+    const configuredVoice=Number($("dispVoiceTotal")?.value||0);
+    const loadedIds=new Set(res.agents.map(a=>String(a.employee_id||"").trim().toUpperCase()));
+    const missingTargetIds=Array.from(CCAC_BREAK_DISPERSION_VOICE_POOL).filter(id=>!loadedIds.has(id));
+    const scopeMismatch=configuredVoice>0 && configuredVoice!==res.agents.length
+      ? `Voice-count mismatch: you entered ${configuredVoice}, but ${res.agents.length} WORKING schedules matched the confirmed CIT Voice roster. IDs absent from the WORKING scan: ${missingTargetIds.join(", ")||"none"}. Check whether these are OFF or missing from the published schedule.` : "";
+    window.dispEngineResult.scopeMismatch=scopeMismatch;
+    const reviewDelta=`Flagged intervals ${out.before.reviewCount??"—"} → ${out.after.reviewCount??"—"}.`;
+    if(sum) sum.textContent=`Analyzed ${res.agents.length} matching CIT Voice agent(s) on ${date} (v${res.version?.version_number??"?"}). ${sm.activitiesConsidered??0} eligible activities checked; ${sm.activitiesMoved} moved across ${sm.agentsMoved} agent(s); ${sm.excluded??0} genuinely excluded. ${reviewDelta} Before: ${cov(out.before)}. After: ${cov(out.after)}.${scopeMismatch}${pulled?` Counting ${pulled} agent(s) pulled for training.`:""}`;
     renderDispersionProposalEditor();
     const moved=new Map(); out.changes.forEach(c=>moved.set(c.employee_id+"|"+c.activity,c));
     dispersionProposal.forEach((r,i)=>["break1","lunch1","break2","lunch2"].forEach(k=>{
@@ -8449,7 +8511,9 @@ async function dsLoadLob(lobKey, date){
     .eq("schedule_version_id",version.id).eq("schedule_date",date);
   if(se) throw se;
   let working=(schedules||[]).filter(s=>String(s.schedule_status||"").toUpperCase()==="WORKING");
-  working=working.filter(s=>isCcacVoiceAgent(s.employee_id));
+  // Use the same confirmed CIT Voice population as the Break Dispersion optimizer.
+  // Do not include CET/Back Office rows from the broader CCAC voice-adjacent pool.
+  working=working.filter(s=>isCcacBreakDispersionVoiceAgent(s.employee_id));
   const sIds=working.map(s=>s.id).filter(Boolean);
   const eids=[...new Set(working.map(s=>s.employee_id).filter(Boolean))];
   if(!sIds.length) return {lob:lobKey, version, agents:[]};
@@ -9832,20 +9896,9 @@ if(nav)nav.addEventListener('click',()=>{
     const lowest=scan.summary?.lowest;
     const moved=actualChangeRows().length;
     const agents=scan.agents||[];
-    // Break Dispersion is scoped to the CIT Voice roster passed into the engine.
-    // "Flagged for review" is not synonymous with "excluded from optimization":
-    // count only in-scope CIT Voice agents actually absent from the engine output.
-    const citVoiceIds=new Set([
-      "M159259", "M151994", "M151768", "M152227", "M159261",
-      "M151475", "M152010", "M158130", "M156986", "M152004", "M153851"
-    ].filter(id=>agents.some(a=>String(a.employee_id||"").trim().toUpperCase()===id)));
-    // Melissa Laurente (M156262) is Back Office and is outside the CIT Voice target set.
-    const optimizedIds=new Set(((typeof dispersionProposal!=="undefined"&&dispersionProposal)||[])
-      .map(a=>String(a.employee_id||"").trim().toUpperCase()).filter(Boolean));
-    const excludedIds=new Set((engine?.flagged||[])
-      .map(f=>String(f.employee_id||f.agent_id||"").trim().toUpperCase())
-      .filter(id=>citVoiceIds.has(id)&&!optimizedIds.has(id)));
-    const excluded=excludedIds.size;
+    // Warnings and exclusions are separate: only records the engine confirms it
+    // could not include in the optimization count as excluded.
+    const excluded=(engine?.excludedAgents||[]).length;
     const set=(id,v)=>{const el=$bd(id);if(el)el.textContent=String(v);};
     set("bdMetricAgents",agents.length||0);
     set("bdMetricLowest",lowest?lowest.available:"—");
@@ -9859,16 +9912,17 @@ if(nav)nav.addEventListener('click',()=>{
     set("bdExcludedCount",excluded);
     const title=$bd("bdSummaryTitle"),sub=$bd("bdSummarySub"),icon=$bd("bdSummaryIcon"),note=$bd("bdTargetNote");
     if(title){
-      title.textContent=engine?.reverted?"No safer alternative was found.":moved?`${moved} activity change${moved===1?"":"s"} recommended.`:"The existing breaks are already as distributed as the rules allow.";
+      title.textContent=engine?.reverted?"No safer alternative passed validation.":moved?`${moved} activity change${moved===1?"":"s"} recommended.`:flagged.length?"No feasible improvement found; flagged intervals remain.":"No flagged intervals need adjustment.";
     }
     if(sub){
       const agentMove=engine?.summary?.agentsMoved??0;
-      sub.textContent=engine?.reverted?"The optimizer tested alternatives but rejected them because they did not improve the measured schedule. The original schedule remains unchanged.":moved?`${moved} break or lunch activit${moved===1?"y":"ies"} across ${agentMove} agent${agentMove===1?"":"s"} can be moved. Locked activities and incomplete records remain untouched.`:"No eligible later breaks needed to move. Review flagged intervals and excluded records before applying anything.";
+      sub.textContent=engine?.reverted?"The optimizer tested alternatives, but the safety checks rejected the proposal. The original schedule remains unchanged.":moved?`${moved} break or lunch activit${moved===1?"y":"ies"} across ${agentMove} agent${agentMove===1?"":"s"} can be moved. Review any remaining flagged intervals before applying.`:flagged.length?`Zero activities moved, while ${flagged.length} intervals are still flagged. This is not confirmation that the schedule is acceptable; review the constraints and candidate slots.`:"No clustering or back-to-back intervals were flagged in the scanned window.";
     }
     if(icon){icon.className="bd-summary-check"+(engine?.reverted||excluded?" warn":"");icon.textContent=engine?.reverted||excluded?"!":"✓";}
     if(note){
-      if(dsScan.minAvail==null){note.className="bd-target-note is-warning";note.textContent="Minimum on-phone target is not set. Availability counts and break-clash flags are shown, but the dashboard will not label coverage as safe or at risk without your staffing threshold.";}
-      else{note.className="bd-target-note";note.textContent=`Coverage is assessed against your minimum-on-phone target of ${dsScan.minAvail}. These are schedule-based estimates, not live attendance.`;}
+      const scopeWarning=engine?.scopeMismatch||"";
+      if(dsScan.minAvail==null){note.className="bd-target-note is-warning";note.textContent="Minimum on-phone target is not set. Availability counts and break-clash flags are shown, but the dashboard will not label coverage as safe or at risk without your staffing threshold."+(scopeWarning?" "+scopeWarning:"");}
+      else{note.className="bd-target-note"+(scopeWarning?" is-warning":"");note.textContent=`Coverage is assessed against your minimum-on-phone target of ${dsScan.minAvail}. These are schedule-based estimates, not live attendance.`+(scopeWarning?" "+scopeWarning:"");}
     }
   }
   function buildCompare(data){
@@ -9882,14 +9936,23 @@ if(nav)nav.addEventListener('click',()=>{
     const set=(id,v)=>{const el=$bd(id);if(el)el.textContent=String(v??"—");};
     set("bdBeforeFlagged",before);set("bdAfterFlagged",after);
     set("bdBeforeLowest",minBefore==null?"—":minBefore);set("bdAfterLowest",minAfter==null?"—":minAfter);
+    const beforeMetrics=window.dispEngineResult?.before||{};
+    const afterMetrics=window.dispEngineResult?.after||{};
+    set("bdPeakOffCompare",`${beforeMetrics.peakOff??"—"} → ${afterMetrics.peakOff??"—"}`);
+    set("bdOverlapBurdenCompare",`${beforeMetrics.overlapBurden??"—"} → ${afterMetrics.overlapBurden??"—"}`);
     set("bdChangeCount",actualChangeRows().length);
     const rec=$bd("bdRecommendationText");
     if(rec){
       const moved=window.dispEngineResult?.summary?.activitiesMoved??0;
       const excluded=window.dispEngineResult?.flagged?.length??0;
       if(window.dispEngineResult?.reverted)rec.textContent="The proposed arrangement was rejected by the engine's safety checks. Keep the original schedule and review the constraints or source records.";
-      else if(moved)rec.textContent=`The engine proposes ${moved} activity adjustment${moved===1?"":"s"} to reduce clustering in the remaining operating window. ${excluded?`${excluded} agent record${excluded===1?"":"s"} were left unchanged for manual review.`:"All eligible records were considered."}`;
-      else rec.textContent="No further eligible adjustment was identified. Review the flagged intervals and confirm that the current distribution is acceptable.";
+      else if(moved){
+        const before=window.dispEngineResult?.before||{}, after=window.dispEngineResult?.after||{};
+        rec.textContent=`The engine proposes ${moved} activity adjustment${moved===1?"":"s"}. Peak simultaneous off-phone changes from ${before.peakOff??"—"} to ${after.peakOff??"—"}; overlap burden changes from ${before.overlapBurden??"—"} to ${after.overlapBurden??"—"}. ${excluded?`${excluded} agent record${excluded===1?"":"s"} could not be optimized and need manual review.`:"All scheduled CIT Voice records with valid activities were considered."}`;
+      }
+      else rec.textContent=(data.scan?.buckets||[]).some(b=>b.clashLevel!=="green")
+        ? "No activities moved, but flagged intervals remain. The current distribution has not been validated as acceptable; inspect the constraints and excluded records."
+        : "No clustering or back-to-back intervals were flagged in the scanned window.";
     }
   }
   function segmentType(seg){return kindFor(seg?.label||seg?.kind||"");}
@@ -9966,12 +10029,14 @@ if(nav)nav.addEventListener('click',()=>{
   }
   function renderExcludedTab(data){
     const body=$bd("bdExcludedRows");if(!body)return;
-    const flagged=data.engine?.flagged||[];
-    if(!flagged.length){body.innerHTML='<tr><td colspan="4" class="bd-empty-cell">No agents were excluded from the recommendation.</td></tr>';return;}
-    body.innerHTML=flagged.map(f=>{
+    const excluded=data.engine?.excludedAgents||[];
+    const warnings=data.engine?.flagged||[];
+    const rows=[...excluded.map(f=>({...f,_status:"Excluded"})),...warnings.filter(w=>!excluded.some(x=>String(x.employee_id)===String(w.employee_id))).map(f=>({...f,_status:"Included with warning"}))];
+    if(!rows.length){body.innerHTML='<tr><td colspan="4" class="bd-empty-cell">No CIT Voice agents were excluded or flagged for record review.</td></tr>';return;}
+    body.innerHTML=rows.map(f=>{
       const human=(f.problems||[]).map(friendlyProblem);
-      const next=human.some(x=>/missing/i.test(x))?"Complete the missing activity in the source schedule.":human.some(x=>/duration/i.test(x))?"Correct the activity duration to the standard interval.":human.some(x=>/sequence|overlap/i.test(x))?"Review the order and timing of the agent's activities.":"Verify the shift and activity entries against the scheduler file.";
-      return `<tr><td><strong>${safe(f.name||f.employee_id)}</strong></td><td>${safe(f.employee_id)}</td><td>${human.map(safe).join("<br>")}</td><td>${safe(next)}</td></tr>`;
+      const next=human.some(x=>/missing/i.test(x))?"Complete the missing activity if the activity is required.":human.some(x=>/duration/i.test(x))?"Correct the activity duration to the standard interval.":human.some(x=>/sequence|overlap/i.test(x))?"Review the activity order and timing; valid activities may still be optimized.":"Verify the shift and activity entries against the published schedule.";
+      return `<tr><td><strong>${safe(f.name||f.employee_id)}</strong><span class="bd-reason">${safe(f._status)}</span></td><td>${safe(f.employee_id)}</td><td>${human.map(safe).join("<br>")||"No valid movable activities"}</td><td>${safe(next)}</td></tr>`;
     }).join("");
   }
   function renderBreakDispersionDashboard(){
