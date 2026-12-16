@@ -921,30 +921,7 @@
               <section class="wfm-live-kpi lunch"><div class="wfm-live-kpi-top"><span class="wfm-live-kpi-num" id="wfmLunchCount">—</span><span class="wfm-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 3v7M7 3v7M10 3v7M7 10v11"/><path d="M17 3c-2 2-3 5-3 8h5M18 3v18"/></svg></span></div><div class="wfm-live-kpi-label">Lunch</div><div class="wfm-live-kpi-meta" id="wfmLunchMeta">—</div></section>
               <section class="wfm-live-kpi other"><div class="wfm-live-kpi-top"><span class="wfm-live-kpi-num" id="wfmOtherCount">—</span><span class="wfm-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M7 2v4M14 2v4M3 9h15"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.5 1"/></svg></span></div><div class="wfm-live-kpi-label">Other</div><div class="wfm-live-kpi-meta" id="wfmOtherMeta">—</div></section>
             </div>
-            <div class="wfm-agent-section">
-              <div class="wfm-agent-head">
-                <div><h3>Agent activity</h3><span id="wfmStatusHeader" class="wfm-agent-subtitle">Current interval roster</span></div>
-                <span class="wfm-agent-scheduled"><strong id="wfmCurrentScheduled">—</strong> scheduled · <span id="wfmAgentResultsCount">— shown</span></span>
-              </div>
-              <label class="wfm-agent-search" for="wfmAgentSearch">
-                <span class="wfm-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span>
-                <input type="search" id="wfmAgentSearch" autocomplete="off" placeholder="Search agent, ID, or LOB…" aria-label="Search agents by name, employee ID, or LOB">
-              </label>
-              <div class="wfm-agent-filters" id="wfmAgentFilters" aria-label="Filter agent activity">
-                <button type="button" class="wfm-agent-filter active" data-wfm-agent-filter="ALL">All · <b id="wfmCountAll">—</b></button>
-                <button type="button" class="wfm-agent-filter" data-wfm-agent-filter="CALL">Calls · <b id="wfmCountCall">—</b></button>
-                <button type="button" class="wfm-agent-filter" data-wfm-agent-filter="BREAK">Break · <b id="wfmCountBreak">—</b></button>
-                <button type="button" class="wfm-agent-filter" data-wfm-agent-filter="LUNCH">Lunch · <b id="wfmCountLunch">—</b></button>
-                <button type="button" class="wfm-agent-filter" data-wfm-agent-filter="OTHER">Other · <b id="wfmCountOther">—</b></button>
-              </div>
-              <div class="wfm-agent-focus" id="wfmAgentFocus" hidden><span id="wfmAgentFocusText">Showing agents in the selected upcoming activity.</span><button type="button" data-wfm-clear-upcoming>Clear selection</button></div>
-              <div class="wfm-agent-table-wrap">
-                <table class="wfm-agent-table" aria-label="Current interval agent activity">
-                  <thead><tr><th>AGENT</th><th>LOB</th><th>STATUS</th></tr></thead>
-                  <tbody id="wfmAgentTableBody"><tr><td colspan="3" class="wfm-agent-empty">Loading published schedule…</td></tr></tbody>
-                </table>
-              </div>
-            </div>
+            
           </section>
           <aside class="wfm-upnext-panel" aria-labelledby="wfmUpNextTitle">
             <div class="wfm-upnext-title">
@@ -968,6 +945,30 @@
             </div>
             <button type="button" class="wfm-view-schedule" id="wfmViewFullSchedule"><span><strong>View full schedule</strong><small>Explore upcoming agents and activity times</small></span><span class="arrow" aria-hidden="true">→</span></button>
           </aside>
+          <div class="wfm-agent-section">
+              <div class="wfm-agent-head">
+                <div><h3>Agent activity</h3><span id="wfmStatusHeader" class="wfm-agent-subtitle">Current interval roster</span></div>
+                <span class="wfm-agent-scheduled"><strong id="wfmCurrentScheduled">—</strong> scheduled · <span id="wfmAgentResultsCount">— shown</span></span>
+              </div>
+              <label class="wfm-agent-search" for="wfmAgentSearch">
+                <span class="wfm-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span>
+                <input type="search" id="wfmAgentSearch" autocomplete="off" placeholder="Search agent, ID, or LOB…" aria-label="Search agents by name, employee ID, or LOB">
+              </label>
+              <div class="wfm-agent-filters" id="wfmAgentFilters" aria-label="Filter agent activity">
+                <button type="button" class="wfm-agent-filter active" data-wfm-agent-filter="ALL">All · <b id="wfmCountAll">—</b></button>
+                <button type="button" class="wfm-agent-filter" data-wfm-agent-filter="CALL">Calls · <b id="wfmCountCall">—</b></button>
+                <button type="button" class="wfm-agent-filter" data-wfm-agent-filter="BREAK">Break · <b id="wfmCountBreak">—</b></button>
+                <button type="button" class="wfm-agent-filter" data-wfm-agent-filter="LUNCH">Lunch · <b id="wfmCountLunch">—</b></button>
+                <button type="button" class="wfm-agent-filter" data-wfm-agent-filter="OTHER">Other · <b id="wfmCountOther">—</b></button>
+              </div>
+              <div class="wfm-agent-focus" id="wfmAgentFocus" hidden><span id="wfmAgentFocusText">Showing agents in the selected upcoming activity.</span><button type="button" data-wfm-clear-upcoming>Clear selection</button></div>
+              <div class="wfm-agent-table-wrap">
+                <table class="wfm-agent-table" aria-label="Current interval agent activity">
+                  <thead><tr><th>AGENT</th><th>LOB</th><th>STATUS</th></tr></thead>
+                  <tbody id="wfmAgentTableBody"><tr><td colspan="3" class="wfm-agent-empty">Loading published schedule…</td></tr></tbody>
+                </table>
+              </div>
+            </div>
         </div>
         <section class="wfm-map-panel" id="wfmIntradayMapPanel" aria-labelledby="wfmIntradayMapTitle">
           <div class="wfm-panel-head">
