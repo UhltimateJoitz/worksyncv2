@@ -921,31 +921,7 @@
               <section class="wfm-live-kpi lunch"><div class="wfm-live-kpi-top"><span class="wfm-live-kpi-num" id="wfmLunchCount">—</span><span class="wfm-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 3v7M7 3v7M10 3v7M7 10v11"/><path d="M17 3c-2 2-3 5-3 8h5M18 3v18"/></svg></span></div><div class="wfm-live-kpi-label">Lunch</div><div class="wfm-live-kpi-meta" id="wfmLunchMeta">—</div></section>
               <section class="wfm-live-kpi other"><div class="wfm-live-kpi-top"><span class="wfm-live-kpi-num" id="wfmOtherCount">—</span><span class="wfm-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M7 2v4M14 2v4M3 9h15"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.5 1"/></svg></span></div><div class="wfm-live-kpi-label">Other</div><div class="wfm-live-kpi-meta" id="wfmOtherMeta">—</div></section>
             </div>
-            
-          </section>
-          <aside class="wfm-upnext-panel" aria-labelledby="wfmUpNextTitle">
-            <div class="wfm-upnext-title">
-              <span class="wfm-symbol blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M7 2v4M14 2v4M3 9h15"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.5 1"/></svg></span>
-              <h2 id="wfmUpNextTitle">UP NEXT</h2>
-            </div>
-            <div class="wfm-upnext-interval">
-              <div class="interval-time" id="wfmNextInterval">—</div>
-              <div class="interval-sub">Next scheduled interval</div>
-            </div>
-            <div class="wfm-distribution-card">
-              <div class="wfm-distribution-eyebrow">WORKFORCE DISTRIBUTION</div>
-              <div class="wfm-distribution-total" id="wfmNextScheduled">—</div>
-              <div class="wfm-distribution-caption">Scheduled agents</div>
-              <div class="wfm-dist-bar" id="wfmNextDistBar" aria-label="Next interval workforce distribution"></div>
-              <div class="wfm-distribution-meta" id="wfmNextMeta">—</div>
-            </div>
-            <div class="wfm-upcoming-area">
-              <div class="wfm-upcoming-head"><h3 id="wfmNextBreaks">Upcoming activities</h3><p id="wfmNextBreaksMeta">Next scheduled transitions</p></div>
-              <div class="wfm-upcoming-list" id="wfmUpcomingList"><div class="wfm-upcoming-empty">Reading upcoming scheduled activities…</div></div>
-            </div>
-            <button type="button" class="wfm-view-schedule" id="wfmViewFullSchedule"><span><strong>View full schedule</strong><small>Explore upcoming agents and activity times</small></span><span class="arrow" aria-hidden="true">→</span></button>
-          </aside>
-          <div class="wfm-agent-section">
+            <div class="wfm-agent-section">
               <div class="wfm-agent-head">
                 <div><h3>Agent activity</h3><span id="wfmStatusHeader" class="wfm-agent-subtitle">Current interval roster</span></div>
                 <span class="wfm-agent-scheduled"><strong id="wfmCurrentScheduled">—</strong> scheduled · <span id="wfmAgentResultsCount">— shown</span></span>
@@ -969,6 +945,29 @@
                 </table>
               </div>
             </div>
+          </section>
+          <aside class="wfm-upnext-panel" aria-labelledby="wfmUpNextTitle">
+            <div class="wfm-upnext-title">
+              <span class="wfm-symbol blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M7 2v4M14 2v4M3 9h15"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.5 1"/></svg></span>
+              <h2 id="wfmUpNextTitle">UP NEXT</h2>
+            </div>
+            <div class="wfm-upnext-interval">
+              <div class="interval-time" id="wfmNextInterval">—</div>
+              <div class="interval-sub">Next scheduled interval</div>
+            </div>
+            <div class="wfm-distribution-card">
+              <div class="wfm-distribution-eyebrow">WORKFORCE DISTRIBUTION</div>
+              <div class="wfm-distribution-total" id="wfmNextScheduled">—</div>
+              <div class="wfm-distribution-caption">Scheduled agents</div>
+              <div class="wfm-dist-bar" id="wfmNextDistBar" aria-label="Next interval workforce distribution"></div>
+              <div class="wfm-distribution-meta" id="wfmNextMeta">—</div>
+            </div>
+            <div class="wfm-upcoming-area">
+              <div class="wfm-upcoming-head"><h3 id="wfmNextBreaks">Upcoming activities</h3><p id="wfmNextBreaksMeta">Next scheduled transitions</p></div>
+              <div class="wfm-upcoming-list" id="wfmUpcomingList"><div class="wfm-upcoming-empty">Reading upcoming scheduled activities…</div></div>
+            </div>
+            <button type="button" class="wfm-view-schedule" id="wfmViewFullSchedule"><span><strong>View full schedule</strong><small>Explore upcoming agents and activity times</small></span><span class="arrow" aria-hidden="true">→</span></button>
+          </aside>
         </div>
         <section class="wfm-map-panel" id="wfmIntradayMapPanel" aria-labelledby="wfmIntradayMapTitle">
           <div class="wfm-panel-head">
