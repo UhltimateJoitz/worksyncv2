@@ -8,6 +8,45 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>WorkSync | Alpha 10</title>
 <meta name="worksync-build" content="BD-DEMO-R6-OVERLAP-RECOVERY-20261215">
+<!-- Sentry browser monitoring: loader key is public; configure project sampling in Sentry as well. -->
+<script>
+  window.sentryOnLoad = function () {
+    if (!window.Sentry || window.__WORKSYNC_SENTRY_INITIALIZED__) return;
+    window.__WORKSYNC_SENTRY_INITIALIZED__ = true;
+    var build = document.querySelector('meta[name="worksync-build"]')?.content || 'unknown';
+    var host = window.location.hostname;
+    var environment = (host === 'localhost' || host.endsWith('.vercel.app')) ? 'preview' : 'production';
+    Sentry.init({
+      environment: environment,
+      release: 'worksync@' + build,
+      tracesSampleRate: 0.05,
+      sendDefaultPii: false,
+      tracePropagationTargets: [/^\//, /^https:\/\/[^/]*\.supabase\.co\//],
+      beforeSend: function (event) {
+        // Do not send request bodies, cookies, authorization headers, or query strings.
+        if (event.request) {
+          delete event.request.data;
+          delete event.request.cookies;
+          if (event.request.headers) {
+            delete event.request.headers.Authorization;
+            delete event.request.headers.authorization;
+            delete event.request.headers.Cookie;
+            delete event.request.headers.cookie;
+          }
+          if (event.request.url) {
+            try { var u = new URL(event.request.url); u.search = ''; u.hash = ''; event.request.url = u.toString(); } catch (_) {}
+          }
+        }
+        return event;
+      }
+    });
+    // Loader v8+ exposes optional integrations through lazyLoadIntegration.
+    Sentry.lazyLoadIntegration('captureConsoleIntegration')
+      .then(function (integration) { Sentry.addIntegration(integration({ levels: ['error'] })); })
+      .catch(function () { /* Monitoring must never block WorkSync if this optional bundle is unavailable. */ });
+  };
+</script>
+<script src="https://js.sentry-cdn.com/91b78ecf5fb27ff12cfa5700927edbdd.min.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -1936,14 +1975,38 @@ window.WorkSyncDB = (() => {
     const {data:{session}={},error:sessionError}=await realSupabaseClient.auth.getSession();
     if(sessionError) throw sessionError;
     if(!session?.access_token) throw new Error('Sign in to WorkSync before using Neon Sandbox.');
-    const response=await fetch('/api/worksync-sandbox',{
-      method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},
-      body:JSON.stringify(payload),cache:'no-store'
-    });
-    const body=await response.json().catch(()=>({}));
-    if(!response.ok) throw new Error(body.error||`Neon Sandbox API returned HTTP ${response.status}.`);
-    if(body.error) throw new Error(body.error);
-    return body;
+    const startedAt = performance.now();
+    const endpoint = '/api/worksync-sandbox';
+    try {
+      const response = await fetch(endpoint, {
+        method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},
+        body:JSON.stringify(payload),cache:'no-store'
+      });
+      const durationMs = Math.round(performance.now() - startedAt);
+      if (window.Sentry) {
+        Sentry.addBreadcrumb({ category:'worksync.api', type:'http', level:response.ok ? 'info' : 'warning',
+          message:'Neon sandbox API response', data:{ method:'POST', endpoint:endpoint, status_code:response.status, duration_ms:durationMs } });
+        // Avoid flooding Sentry with expected auth/validation errors. Capture server failures only.
+        if (response.status >= 500) Sentry.captureMessage('WorkSync Neon API returned HTTP ' + response.status, { level:'error', tags:{ component:'neon-api' }, extra:{ duration_ms:durationMs } });
+        if (durationMs >= 8000) Sentry.captureMessage('WorkSync Neon API request was unusually slow', { level:'warning', tags:{ component:'neon-api' }, extra:{ duration_ms:durationMs } });
+      }
+      const body=await response.json().catch(()=>({}));
+      if(!response.ok) {
+        const httpError = new Error(body.error||`Neon Sandbox API returned HTTP ${response.status}.`);
+        httpError.__worksyncHttpStatus = response.status;
+        throw httpError;
+      }
+      if(body.error) throw new Error(body.error);
+      return body;
+    } catch (error) {
+      const httpStatus = Number(error && error.__worksyncHttpStatus) || 0;
+      // 5xx has already been represented by a bounded message event; don't duplicate it.
+      // Expected 4xx responses are not exception events. Network/unexpected errors are captured.
+      if (window.Sentry && !httpStatus) {
+        Sentry.captureException(error, { tags:{ component:'neon-api', action:String(payload?.action || 'unknown') }, extra:{ endpoint:endpoint, duration_ms:Math.round(performance.now()-startedAt) } });
+      }
+      throw error;
+    }
   }
 
   function getEnvironment() { return activeEnv; }
