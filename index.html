@@ -2134,7 +2134,7 @@ window.WorkSyncModules = (() => {
 WorkSyncModules.register('break-dispersion', { label: 'Break Dispersion', dependencies: ['Supabase Auth', 'schedule_versions', 'schedules', 'schedule_activities'], entryView: 'breakDispersion' });
 
 window.WorkSyncEnvironment = (() => {
-  const CONTROL_ENDPOINT = `${SUPABASE_URL}/functions/v1/environment-control`;
+  const CONTROL_ENDPOINT = `${window.SUPABASE_URL}/functions/v1/environment-control`;
 
   function current() {
     return window.WorkSyncDB ? window.WorkSyncDB.getEnvironment() : (localStorage.getItem('worksync.active_db_env') || 'production');
@@ -7669,7 +7669,7 @@ async function applyDispersionToSchedule() {
     });
     const { data: { session } = {} } = await sb.auth.getSession();
     if (!session?.access_token) throw new Error('WorkSync session expired. Sign in again.');
-    const applyResponse = await fetch(`${SUPABASE_URL}/functions/v1/production-break-dispersion-apply`, {
+    const applyResponse = await fetch(`${window.SUPABASE_URL}/functions/v1/production-break-dispersion-apply`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ date, employeeIds: eids.map(String), activities: rpcActivities })
