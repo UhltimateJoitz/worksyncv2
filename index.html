@@ -3359,11 +3359,41 @@ async function accessOpenEmulation(target){
     }else if(target.type==="tl"){
       const branch=target.branch;
       const rosterRows=(target.rows||[]).filter(r=>!branch||branch==="ALL"||r.branch===branch);
-      const grouped=[];
+      const today=phtDate();
+
+      // Batch the TL dashboard lookup by branch/version instead of issuing
+      // one version + schedule request per agent (the previous N+1 pattern).
+      const branches=[...new Set(rosterRows.map(r=>r.branch).filter(Boolean))];
+      const versionResults=await Promise.all(branches.map(async b=>{
+        const {data,error}=await getPublishedVersionForDate(today,b);
+        if(error)throw error;
+        return [b,data||null];
+      }));
+      const versionByBranch=new Map(versionResults);
+      const membersByVersion=new Map();
       for(const member of rosterRows){
-        const b=member.branch; const bundle=await accessFetchVersionAndRows(b,member.employee_id,true); const schedule=bundle.rows.find(r=>String(r.schedule_date).slice(0,10)===phtDate())||null;
-        grouped.push({...member,status:schedule?.schedule_status||"NO SCHEDULE",schedule,version:bundle.version});
+        const version=versionByBranch.get(member.branch)||null;
+        if(!version)continue;
+        if(!membersByVersion.has(version.id))membersByVersion.set(version.id,{version,members:[]});
+        membersByVersion.get(version.id).members.push(member);
       }
+      const scheduleResults=await Promise.all([...membersByVersion.values()].map(async group=>{
+        const employeeIds=[...new Set(group.members.map(m=>m.employee_id).filter(Boolean))];
+        if(!employeeIds.length)return [group.version.id,new Map()];
+        const {data,error}=await sb.from("schedules")
+          .select("id,employee_id,schedule_date,schedule_status,shift_start,shift_end,schedule_version_id")
+          .eq("schedule_version_id",group.version.id)
+          .eq("schedule_date",today)
+          .in("employee_id",employeeIds);
+        if(error)throw error;
+        return [group.version.id,new Map((data||[]).map(row=>[String(row.employee_id),row]))];
+      }));
+      const schedulesByVersion=new Map(scheduleResults);
+      const grouped=rosterRows.map(member=>{
+        const version=versionByBranch.get(member.branch)||null;
+        const schedule=version?(schedulesByVersion.get(version.id)?.get(String(member.employee_id))||null):null;
+        return {...member,status:schedule?.schedule_status||"NO SCHEDULE",schedule,version};
+      });
       accessRenderTLDashboard({rows:grouped},target);
     }
   }catch(err){
