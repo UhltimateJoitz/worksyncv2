@@ -1,3 +1,33 @@
+const Sentry = require('@sentry/node');
+
+// Configure SENTRY_DSN in the Vercel Preview environment. No DSN is hard-coded.
+if (process.env.SENTRY_DSN) {
+  Sentry.init({
+    dsn: process.env.SENTRY_DSN,
+    environment: process.env.VERCEL_ENV || process.env.NODE_ENV || 'preview',
+    release: process.env.VERCEL_GIT_COMMIT_SHA || 'worksync-unversioned',
+    tracesSampleRate: 0.05,
+    sendDefaultPii: false,
+    beforeSend(event) {
+      // API events must not contain request bodies, auth tokens, cookies, or query strings.
+      if (event.request) {
+        delete event.request.data;
+        delete event.request.cookies;
+        if (event.request.headers) {
+          for (const key of Object.keys(event.request.headers)) {
+            if (/authorization|cookie|token|apikey/i.test(key)) delete event.request.headers[key];
+          }
+        }
+        if (event.request.url) {
+          try { const url = new URL(event.request.url); url.search = ''; url.hash = ''; event.request.url = url.toString(); } catch (_) {}
+        }
+      }
+      return event;
+    }
+  });
+}
+
+// Load instrumented dependencies only after Sentry has initialized.
 const { neon } = require('@neondatabase/serverless');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://zjlauzyixseebifyvvvz.supabase.co';
@@ -418,6 +448,16 @@ module.exports = async function handler(req, res) {
     return send(res, 400, { error: `Unknown WorkSync Neon action: ${action}` });
   } catch (error) {
     const status = Number(error?.statusCode) || 500;
+    // Capture unexpected server failures, not expected auth/validation responses.
+    if (status >= 500 && process.env.SENTRY_DSN) {
+      Sentry.withScope(scope => {
+        scope.setTag('component', 'neon-sandbox-api');
+        scope.setTag('http.status_code', String(status));
+        scope.setContext('worksync', { action: String(req.body?.action || 'unknown') });
+        Sentry.captureException(error);
+      });
+      await Sentry.flush(1500);
+    }
     console.error('WorkSync Neon Sandbox API error:', error?.message || error);
     return send(res, status, { error: error?.message || 'Neon Sandbox request failed.', code: error?.code || null });
   }
