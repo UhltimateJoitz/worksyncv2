@@ -2084,7 +2084,7 @@ window.SUPABASE_URL = SUPABASE_URL;
 window.SUPABASE_KEY = SUPABASE_KEY;
 // Authentication and production data use the canonical Supabase client directly.
 // Do not route Supabase Auth through the legacy database proxy or saved environment overrides.
-const rawSb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+const rawSb = supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage }
 });
 const NEON_SANDBOX_TABLES = new Set(['roster','schedule_versions','schedules','schedule_activities','schedule_change_log']);
@@ -7671,7 +7671,7 @@ async function applyDispersionToSchedule() {
     if (!session?.access_token) throw new Error('WorkSync session expired. Sign in again.');
     const applyResponse = await fetch(`${window.SUPABASE_URL}/functions/v1/production-break-dispersion-apply`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${session.access_token}`, apikey: window.SUPABASE_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ date, employeeIds: eids.map(String), activities: rpcActivities })
     });
     const applyResult = await applyResponse.json().catch(() => ({}));
