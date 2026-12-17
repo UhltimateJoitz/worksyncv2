@@ -132,6 +132,7 @@
 #settingsView #settingsMenu > button.settings-menu-card:is(:hover,:focus-visible) .settings-menu-arrow { color:#fff !important; }
 </style>
 
+<meta name="worksync-performance-build" content="2026-12-17-perf-r1">
 </head>
 <body>
 
@@ -2547,11 +2548,12 @@ function hideWorkSyncSplash(extraDelay=0){
   const minimumVisible=Math.max(0,900-(Date.now()-wsSplashShownAt));
   wsSplashHideTimer=setTimeout(()=>overlay.classList.add("ws-splash-hidden"),Math.max(minimumVisible,Number(extraDelay)||0));
 }
+const workSyncClockFormatter = new Intl.DateTimeFormat("en-PH", {
+  timeZone:"Asia/Manila", hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:true
+});
 function updateLiveClock(){
   const now = new Date();
-  const time = new Intl.DateTimeFormat("en-PH", {
-    timeZone:"Asia/Manila", hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:true
-  }).format(now);
+  const time = workSyncClockFormatter.format(now);
   const el = $("liveClock");
   if(el) el.textContent = time;
 }
@@ -8793,17 +8795,76 @@ function fmt(v){let n=timeMin(v);if(n==null)return v?String(v):'—';let h=Math.
 function branchOf(r,lob){let g=String(r.group_name||'').toUpperCase(),sub=String(r.subgroup||'').toUpperCase(),name=(g+' '+sub).trim();if(lob==='CMIP')return 'CMIP';if(lob==='CDI')return 'CDI';if(/\bCET\b/.test(name))return 'CET';if(/\bCAT\b/.test(name))return 'CAT';if(/DIGITAL|\bDIG\b/.test(name))return 'CIT Digital';if(/VOICE|\bVOC\b/.test(name))return 'CIT Voice';if(/CIT/.test(name))return 'CIT Voice';return 'UNMAPPED'}
 function kind(a){let x=String(a||'').toUpperCase();if(/BREAK/.test(x))return 'BREAK';if(/LUNCH/.test(x))return 'LUNCH';if(/BOP|TRAIN|MEETING|COACH|OFFLINE|PULL|SYSTEM|OTHER/.test(x))return 'OTHER';return 'WORK'}
 function setNote(msg){root.querySelector('.vsw-preview').textContent=msg;root.querySelector('.vsw-preview').classList.toggle('vsw-live',msg==='LIVE · PUBLISHED DATA')}
-async function load(){setNote('LOADING PUBLISHED SCHEDULE…');for(const id of ['vswActivityBody'])$(id).innerHTML='<tr><td colspan="7" class="vsw-empty">Loading published agent schedules…</td></tr>';try{if(typeof sb==='undefined'||!sb)throw Error('WorkSync database session is unavailable. Sign in and retry.');const today=localDate();weekStart=mondayOf(today);weekDates=Array.from({length:7},(_,i)=>{const d=new Date(weekStart+'T12:00:00');d.setDate(d.getDate()+i);return dayKey(d)});const versions=[];for(const lob of lobKeys){const {data,error}=await sb.from('schedule_versions').select('id,lob,week_start,week_end,version_number,source_file_name').eq('status','published').eq('lob',lob).lte('week_start',weekDates[6]).gte('week_end',weekDates[0]).order('version_number',{ascending:false}).limit(10);if(error)throw error;(data||[]).forEach(v=>versions.push(v))}const byLob=new Map();versions.forEach(v=>{let a=byLob.get(v.lob)||[];a.push(v);byLob.set(v.lob,a)});const chosen=[];for(const lob of lobKeys){const candidates=(byLob.get(lob)||[]).sort((a,b)=>String(b.week_start).localeCompare(String(a.week_start))||Number(b.version_number)-Number(a.version_number));const v=candidates.find(x=>x.week_start<=weekDates[6]&&x.week_end>=weekDates[0]);if(v)chosen.push(v)}if(!chosen.length)throw Error('No published schedules cover '+weekDates[0]+' to '+weekDates[6]+' for CCAC, CMIP, or CDI.');const ids=chosen.map(v=>v.id),vById=new Map(chosen.map(v=>[v.id,v]));const {data:schedules,error:se}=await sb.from('schedules').select('id,schedule_version_id,employee_id,schedule_date,schedule_status,shift_start,shift_end').in('schedule_version_id',ids).gte('schedule_date',weekDates[0]).lte('schedule_date',weekDates[6]);if(se)throw se;const eids=[...new Set((schedules||[]).map(x=>x.employee_id).filter(Boolean))];let roster=[];if(eids.length){const {data,error}=await sb.from('roster').select('employee_id,name,group_name,subgroup,lob,active,site').in('employee_id',eids);if(error)throw error;roster=data||[]}const rmap=new Map(roster.map(r=>[String(r.employee_id).toUpperCase(),r]));const schedIds=(schedules||[]).map(x=>x.id).filter(Boolean);let acts=[];if(schedIds.length){const {data,error}=await sb.from('schedule_activities').select('schedule_id,activity_type,start_time,end_time').in('schedule_id',schedIds).order('start_time');if(error)throw error;acts=data||[]}const amap=new Map();acts.forEach(a=>{let ar=amap.get(a.schedule_id)||[];ar.push(a);amap.set(a.schedule_id,ar)});rows=(schedules||[]).map(s=>{const r=rmap.get(String(s.employee_id||'').toUpperCase())||{},lob=vById.get(s.schedule_version_id)?.lob||r.lob||'';const branch=branchOf(r,lob);const base={id:s.employee_id,name:r.name||s.employee_id,branch,lob,date:s.schedule_date,status:String(s.schedule_status||'').toUpperCase(),start:s.shift_start,end:s.shift_end,activities:amap.get(s.id)||[],group:r.group_name||'',subgroup:r.subgroup||'',site:r.site||'',active:r.active};return base}).filter(x=>x.id);setNote('LIVE · PUBLISHED DATA');const old=root.querySelector('.vsw-note');if(old)old.textContent='Live data source: published schedule snapshots + schedule activities + roster. Unknown branch/channel mappings remain UNMAPPED; no inferred reassignment.';renderAll();}catch(e){rows=[];setNote('DATA UNAVAILABLE');$('vswActivityBody').innerHTML='<tr><td colspan="7" class="vsw-empty">'+esc(e.message||e)+' No sample agents are shown as live data.</td></tr>';$('vswWeekMatrix').innerHTML='<div class="vsw-empty">Published schedule data unavailable.</div>';$('vswTimelineGrid').innerHTML='<div class="vsw-empty">Published schedule data unavailable.</div>';console.error('Command Center schedule load failed',e)}}
+let loadPromise=null,hasLoaded=false;
+async function load(force=false){
+  if(loadPromise)return loadPromise;
+  if(hasLoaded&&!force)return;
+  loadPromise=(async()=>{
+    setNote('LOADING PUBLISHED SCHEDULE…');
+    $('vswActivityBody').innerHTML='<tr><td colspan="7" class="vsw-empty">Loading published agent schedules…</td></tr>';
+    try{
+      if(typeof sb==='undefined'||!sb)throw Error('WorkSync database session is unavailable. Sign in and retry.');
+      const {data:{session}={},error:authError}=await sb.auth.getSession();
+      if(authError)throw authError;
+      if(!session?.access_token)throw Error('Sign in to load published schedule data.');
+      const today=localDate();
+      weekStart=mondayOf(today);
+      weekDates=Array.from({length:7},(_,i)=>{const d=new Date(weekStart+'T12:00:00');d.setDate(d.getDate()+i);return dayKey(d)});
+      // These three LOB reads are independent; run concurrently rather than serially.
+      const versionResults=await Promise.all(lobKeys.map(lob=>sb.from('schedule_versions')
+        .select('id,lob,week_start,week_end,version_number,source_file_name')
+        .eq('status','published').eq('lob',lob).lte('week_start',weekDates[6]).gte('week_end',weekDates[0])
+        .order('version_number',{ascending:false}).limit(10)));
+      const versions=[];
+      versionResults.forEach(({data,error})=>{if(error)throw error;(data||[]).forEach(v=>versions.push(v));});
+      const byLob=new Map();
+      versions.forEach(v=>{let a=byLob.get(v.lob)||[];a.push(v);byLob.set(v.lob,a)});
+      const chosen=[];
+      for(const lob of lobKeys){
+        const candidates=(byLob.get(lob)||[]).sort((a,b)=>String(b.week_start).localeCompare(String(a.week_start))||Number(b.version_number)-Number(a.version_number));
+        const v=candidates.find(x=>x.week_start<=weekDates[6]&&x.week_end>=weekDates[0]);
+        if(v)chosen.push(v);
+      }
+      if(!chosen.length)throw Error('No published schedules cover '+weekDates[0]+' to '+weekDates[6]+' for CCAC, CMIP, or CDI.');
+      const ids=chosen.map(v=>v.id),vById=new Map(chosen.map(v=>[v.id,v]));
+      const {data:schedules,error:se}=await sb.from('schedules')
+        .select('id,schedule_version_id,employee_id,schedule_date,schedule_status,shift_start,shift_end')
+        .in('schedule_version_id',ids).gte('schedule_date',weekDates[0]).lte('schedule_date',weekDates[6]);
+      if(se)throw se;
+      const eids=[...new Set((schedules||[]).map(x=>x.employee_id).filter(Boolean))];
+      let roster=[];
+      if(eids.length){const {data,error}=await sb.from('roster').select('employee_id,name,group_name,subgroup,lob,active,site').in('employee_id',eids);if(error)throw error;roster=data||[];}
+      const rmap=new Map(roster.map(r=>[String(r.employee_id).toUpperCase(),r]));
+      const schedIds=(schedules||[]).map(x=>x.id).filter(Boolean);
+      let acts=[];
+      if(schedIds.length){const {data,error}=await sb.from('schedule_activities').select('schedule_id,activity_type,start_time,end_time').in('schedule_id',schedIds).order('start_time');if(error)throw error;acts=data||[];}
+      const amap=new Map();
+      acts.forEach(a=>{let ar=amap.get(a.schedule_id)||[];ar.push(a);amap.set(a.schedule_id,ar)});
+      rows=(schedules||[]).map(s=>{const r=rmap.get(String(s.employee_id||'').toUpperCase())||{},lob=vById.get(s.schedule_version_id)?.lob||r.lob||'';return {id:s.employee_id,name:r.name||s.employee_id,branch:branchOf(r,lob),lob,date:s.schedule_date,status:String(s.schedule_status||'').toUpperCase(),start:s.shift_start,end:s.shift_end,activities:amap.get(s.id)||[],group:r.group_name||'',subgroup:r.subgroup||'',site:r.site||'',active:r.active};}).filter(x=>x.id);
+      setNote('LIVE · PUBLISHED DATA');
+      const old=root.querySelector('.vsw-note');
+      if(old)old.textContent='Live data source: published schedule snapshots + schedule activities + roster. Unknown branch/channel mappings remain UNMAPPED; no inferred reassignment.';
+      renderAll();hasLoaded=true;
+    }catch(e){
+      rows=[];hasLoaded=false;setNote('DATA UNAVAILABLE');
+      $('vswActivityBody').innerHTML='<tr><td colspan="7" class="vsw-empty">'+esc(e.message||e)+' No sample agents are shown as live data.</td></tr>';
+      $('vswWeekMatrix').innerHTML='<div class="vsw-empty">Published schedule data unavailable.</div>';
+      $('vswTimelineGrid').innerHTML='<div class="vsw-empty">Published schedule data unavailable.</div>';
+      console.error('Command Center schedule load failed',e);
+    }finally{loadPromise=null;}
+  })();
+  return loadPromise;
+}
 function selectedBranch(id){return $(id).value}function scoped(b){return rows.filter(x=>b==='ALL'||x.branch===b)}function actsFor(r){const out=[];if(r.start&&r.end&&r.status==='WORKING')out.push({start:r.start,end:r.end,activity:'WORK'});else if(r.status&&r.status!=='WORKING')out.push({start:'',end:'',activity:r.status});(r.activities||[]).forEach(a=>out.push({start:a.start_time,end:a.end_time,activity:kind(a.activity_type),label:a.activity_type}));return out}
 function activity(){const b=selectedBranch('vswBranch'),f=$('vswActivityFilter').value,filtered=scoped(b).flatMap(r=>actsFor(r).map(a=>({...r,...a}))).filter(x=>f==='ALL'||x.activity===f);$('vswActivityBody').innerHTML=filtered.length?filtered.map(x=>'<tr><td>'+esc(x.id)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.branch==='UNMAPPED'?'UNMAPPED · '+x.lob:x.branch)+'</td><td>'+esc(x.date)+'</td><td>'+esc(fmt(x.start))+'</td><td>'+esc(fmt(x.end))+'</td><td><span class="vsw-chip '+(x.activity==='WORK'?'work':x.activity==='BREAK'?'break':x.activity==='LUNCH'?'lunch':'other')+'">'+esc(x.label||x.activity)+'</span></td></tr>').join(''):'<tr><td colspan="7" class="vsw-empty">No published activities match this filter for the selected week.</td></tr>'}
-function matrix(){const b=selectedBranch('vswWeekBranch'),people=[...new Map(scoped(b).map(r=>[r.id,r])).values()],g=$('vswWeekMatrix');g.style.gridTemplateColumns='minmax(170px,1.4fr) repeat(7,minmax(105px,1fr))';g.innerHTML='<div class="mh">Agent / Branch</div>'+weekDates.map(d=>'<div class="mh">'+esc(new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}))+'</div>').join('')+people.map(p=>'<div class="person">'+esc(p.name)+'<br><span>'+esc(p.id)+' · '+esc(p.branch)+'</span></div>'+weekDates.map(d=>{const r=rows.find(x=>x.id===p.id&&x.date===d);return '<div><div class="day" style="background:'+(r?(r.status==='WORKING'?'#dff4e8':r.status==='OFF'?'#e9edf1':'#e4efff'):'#f4f6f8')+'">'+esc(r?(r.status==='WORKING'?fmt(r.start)+'–'+fmt(r.end):r.status):'NO ROW')+'</div></div>'}).join('')).join('')||'<div class="vsw-empty">No published schedule rows in this scope.</div>'}
+function matrix(){const b=selectedBranch('vswWeekBranch'),people=[...new Map(scoped(b).map(r=>[r.id,r])).values()],g=$('vswWeekMatrix'),byAgentDate=new Map(rows.map(r=>[r.id+'|'+r.date,r]));g.style.gridTemplateColumns='minmax(170px,1.4fr) repeat(7,minmax(105px,1fr))';g.innerHTML='<div class="mh">Agent / Branch</div>'+weekDates.map(d=>'<div class="mh">'+esc(new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}))+'</div>').join('')+people.map(p=>'<div class="person">'+esc(p.name)+'<br><span>'+esc(p.id)+' · '+esc(p.branch)+'</span></div>'+weekDates.map(d=>{const r=byAgentDate.get(p.id+'|'+d);return '<div><div class="day" style="background:'+(r?(r.status==='WORKING'?'#dff4e8':r.status==='OFF'?'#e9edf1':'#e4efff'):'#f4f6f8')+'">'+esc(r?(r.status==='WORKING'?fmt(r.start)+'–'+fmt(r.end):r.status):'NO ROW')+'</div></div>'}).join('')).join('')||'<div class="vsw-empty">No published schedule rows in this scope.</div>'}
 function timeline(){const b=selectedBranch('vswTimelineBranch'),people=[...new Map(scoped(b).filter(x=>x.date===localDate()).map(r=>[r.id,r])).values()],hours=Array.from({length:24},(_,i)=>i),g=$('vswTimelineGrid');g.style.gridTemplateColumns='minmax(150px,1.4fr) repeat(24,minmax(30px,1fr))';g.innerHTML='<div class="th">Agent</div>'+hours.map(h=>'<div class="th">'+String(h).padStart(2,'0')+'</div>').join('')+people.map(p=>'<div class="name">'+esc(p.name)+'<br>'+esc(p.branch)+' · '+esc(p.id)+'</div>'+hours.map(h=>{const m=h*60,shift=timeMin(p.start),end=timeMin(p.end),act=(p.activities||[]).find(a=>{const a0=timeMin(a.start_time),a1=timeMin(a.end_time);return a0!=null&&a1!=null&&m<a1&&m+60>a0});let cls='';if(p.status==='WORKING'&&shift!=null&&end!=null&&m<end&&m+60>shift)cls='work';if(act){const k=kind(act.activity_type);cls=k.toLowerCase()}return '<div><div class="block '+cls+'" title="'+esc(act?.activity_type||p.status||'Not scheduled')+'"></div></div>'}).join('')).join('')||'<div class="vsw-empty">No published schedule rows for today. Use the multi-day matrix to inspect the published week.</div>'}
 function renderAll(){activity();matrix();timeline()}root.querySelectorAll('[data-vsw-tab]').forEach(btn=>btn.addEventListener('click',()=>{root.querySelectorAll('[data-vsw-tab]').forEach(x=>{x.classList.toggle('active',x===btn);x.setAttribute('aria-selected',String(x===btn));});root.querySelectorAll('[data-vsw-view]').forEach(v=>v.classList.toggle('active',v.dataset.vswView===btn.dataset.vswTab));}));['vswBranch','vswActivityFilter'].forEach(id=>$(id).addEventListener('change',activity));$('vswWeekBranch').addEventListener('change',matrix);$('vswTimelineBranch').addEventListener('change',timeline);const nav=$('verintWorkspaceNav');
 if(nav)nav.addEventListener('click',()=>{
   showView('verintWorkspace');
-  load();
+  load(true);
 });
-  ;load();})();</script>
+})();</script>
 
 <script>
   /* WorkSync Settings hub navigation + role gates.
@@ -9633,5 +9694,40 @@ if(nav)nav.addEventListener('click',()=>{
 </script>
 
 <script>window.WORKSYNC_BUILD_ID="BD-DEMO-R5-PARTIAL-ACTIVITY-20261215";</script>
+
+<script id="worksync-performance-telemetry">
+/* WorkSync lightweight performance telemetry. No request bodies, auth headers, query strings, or user data are recorded. */
+(function(){
+  if(window.WorkSyncPerf)return;
+  const samples=[];const MAX=200;let requestId=0;
+  const cleanUrl=value=>{try{const u=new URL(value,location.href);return u.origin+u.pathname;}catch(_){return String(value||'').split('?')[0];}};
+  const originalFetch=window.fetch.bind(window);
+  window.fetch=function(input,init){
+    const url=typeof input==='string'?input:(input&&input.url)||'';
+    const method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();
+    const started=performance.now(),id=++requestId;
+    return originalFetch(input,init).then(response=>{
+      const elapsed=Math.round(performance.now()-started);
+      const item={id,method,url:cleanUrl(url),status:response.status,durationMs:elapsed,at:new Date().toISOString()};
+      samples.push(item);if(samples.length>MAX)samples.shift();
+      if(elapsed>=1500)console.warn('[WorkSync perf] Slow request',item);
+      return response;
+    }).catch(error=>{
+      const item={id,method,url:cleanUrl(url),status:'NETWORK_ERROR',durationMs:Math.round(performance.now()-started),at:new Date().toISOString()};
+      samples.push(item);if(samples.length>MAX)samples.shift();
+      console.warn('[WorkSync perf] Request failed',item);throw error;
+    });
+  };
+  const navigation=performance.getEntriesByType('navigation')[0];
+  window.WorkSyncPerf={
+    requests:()=>samples.slice(),
+    slowRequests:(thresholdMs=1000)=>samples.filter(x=>x.durationMs>=thresholdMs),
+    summary:()=>{const sorted=samples.map(x=>x.durationMs).sort((a,b)=>a-b);const at=p=>sorted.length?sorted[Math.min(sorted.length-1,Math.floor((sorted.length-1)*p))]:null;return {sampleCount:samples.length,failed:samples.filter(x=>x.status==='NETWORK_ERROR'||Number(x.status)>=400).length,avgMs:sorted.length?Math.round(sorted.reduce((a,b)=>a+b,0)/sorted.length):null,p50Ms:at(.5),p95Ms:at(.95),navigation:navigation?{domContentLoadedMs:Math.round(navigation.domContentLoadedEventEnd),loadMs:Math.round(navigation.loadEventEnd),responseMs:Math.round(navigation.responseEnd-navigation.requestStart)}:null};},
+    clear:()=>{samples.length=0;return true;}
+  };
+  if('PerformanceObserver'in window){try{const observer=new PerformanceObserver(list=>{for(const e of list.getEntries()){if(e.duration>=100)console.warn('[WorkSync perf] Long task',Math.round(e.duration)+'ms');}});observer.observe({entryTypes:['longtask']});}catch(_){}}
+  window.addEventListener('load',()=>setTimeout(()=>console.info('[WorkSync perf] Initial load',window.WorkSyncPerf.summary()),0),{once:true});
+})();
+</script>
 </body>
 </html>
