@@ -8,5 +8,8 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/generate-sentry-env.js"
   }
 }
