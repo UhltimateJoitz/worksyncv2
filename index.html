@@ -1958,17 +1958,27 @@ class WorkSyncBlockedSandboxQuery {
   then(resolve,reject){const result=Promise.resolve({data:null,error:{message:`${this.table} is not enabled in Neon Sandbox. No request was sent to Production.`,code:'WORKSYNC_SANDBOX_TABLE_BLOCKED'}});return result.then(resolve,reject);}
 }
 
+// One browser-wide Supabase client shared by WorkSyncDB and the application data proxy.
+// Saved public connection settings are applied at startup. Saving new settings requires a reload.
+const SUPABASE_DEFAULT_URL = "https://zjlauzyixseebifyvvvz.supabase.co";
+const SUPABASE_DEFAULT_KEY = "sb_publishable_cFJ4HQ5nSa3TGDYJl56sw_OUpXHF7l";
+const SUPABASE_URL = localStorage.getItem('worksync.supabase_url') || SUPABASE_DEFAULT_URL;
+const SUPABASE_KEY = localStorage.getItem('worksync.supabase_key') || SUPABASE_DEFAULT_KEY;
+window.SUPABASE_URL = SUPABASE_URL;
+window.SUPABASE_KEY = SUPABASE_KEY;
+const rawSb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage }
+});
+
 window.WorkSyncDB = (() => {
-  const SUPABASE_DEFAULT_URL = "https://zjlauzyixseebifyvvvz.supabase.co";
-  const SUPABASE_DEFAULT_KEY = "sb_publishable_cFJ4HQ5nSa3T5GDYJl56sw_OUpXHF7l";
   const NEON_TABLES = new Set(['roster','schedule_versions','schedules','schedule_activities','schedule_change_log']);
   let activeEnv = localStorage.getItem('worksync.active_db_env') || 'production';
-  let supabaseUrl = localStorage.getItem('worksync.supabase_url') || SUPABASE_DEFAULT_URL;
-  let supabaseKey = localStorage.getItem('worksync.supabase_key') || SUPABASE_DEFAULT_KEY;
+  let supabaseUrl = SUPABASE_URL;
+  let supabaseKey = SUPABASE_KEY;
   // Remove legacy client-side Neon credentials. The database URL must exist only in Vercel env vars.
   localStorage.removeItem('worksync.neon_db_url');
   localStorage.removeItem('worksync.neon_http_endpoint');
-  let realSupabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+  const realSupabaseClient = rawSb;
   let sandboxStore = new WorkSyncSandboxStore(window.WorkSyncSandboxFixtures);
   let lastNeonHealth = null;
 
@@ -2074,20 +2084,12 @@ window.WorkSyncDB = (() => {
       if(cfg.supabaseUrl){supabaseUrl=cfg.supabaseUrl;localStorage.setItem('worksync.supabase_url',cfg.supabaseUrl);}
       if(cfg.supabaseKey){supabaseKey=cfg.supabaseKey;localStorage.setItem('worksync.supabase_key',cfg.supabaseKey);}
       localStorage.removeItem('worksync.neon_db_url');localStorage.removeItem('worksync.neon_http_endpoint');
-      realSupabaseClient=supabase.createClient(supabaseUrl,supabaseKey);
+      return { saved:true, requiresReload:true };
     }
   };
 })();
 
-const SUPABASE_URL = "https://zjlauzyixseebifyvvvz.supabase.co";
-const SUPABASE_KEY = "sb_publishable_cFJ4HQ5nSa3T5GDYJl56sw_OUpXHF7l";
-window.SUPABASE_URL = SUPABASE_URL;
-window.SUPABASE_KEY = SUPABASE_KEY;
-// Authentication and production data use the canonical Supabase client directly.
-// Do not route Supabase Auth through the legacy database proxy or saved environment overrides.
-const rawSb = supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage }
-});
+// Authentication and production data share the single Supabase client initialized above.
 const NEON_SANDBOX_TABLES = new Set(['roster','schedule_versions','schedules','schedule_activities','schedule_change_log']);
 const SUPABASE_IDENTITY_READ_TABLES = new Set(['profiles','user_branches']);
 const sb = new Proxy(rawSb, {
@@ -8270,8 +8272,10 @@ $("btnSyncRosterNeon")?.addEventListener("click", async () => {
 
 // Supabase public settings remain browser-configurable; Neon credentials are Vercel-only.
 $("btnSaveDbConfig")?.addEventListener("click", () => {
-  WorkSyncDB.saveConfig({supabaseUrl: $("cfgSupabaseUrl")?.value.trim(),supabaseKey: $("cfgSupabaseKey")?.value.trim()});
-  toast("Supabase settings saved locally. Neon credentials remain server-side in Vercel.");
+  const result = WorkSyncDB.saveConfig({supabaseUrl: $("cfgSupabaseUrl")?.value.trim(),supabaseKey: $("cfgSupabaseKey")?.value.trim()});
+  toast(result?.requiresReload
+    ? "Supabase settings saved locally. Reload WorkSync to apply the shared connection. Neon credentials remain server-side in Vercel."
+    : "Supabase settings saved locally. Neon credentials remain server-side in Vercel.");
   loadSettingsView();
 });
 
