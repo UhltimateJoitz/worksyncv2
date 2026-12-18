@@ -3363,16 +3363,20 @@ async function accessOpenEmulation(target){
 
       // Batch the TL dashboard lookup by branch/version instead of issuing
       // one version + schedule request per agent (the previous N+1 pattern).
-      const branches=[...new Set(rosterRows.map(r=>r.branch).filter(Boolean))];
+      // Preserve the previous fallback for roster rows without a branch:
+      // getPublishedVersionForDate(today) resolves the configured LOB.
+      const branches=[...new Set(rosterRows.map(r=>r.branch||""))];
       const versionResults=await Promise.all(branches.map(async b=>{
-        const {data,error}=await getPublishedVersionForDate(today,b);
+        const {data,error}=b
+          ? await getPublishedVersionForDate(today,b)
+          : await getPublishedVersionForDate(today);
         if(error)throw error;
         return [b,data||null];
       }));
       const versionByBranch=new Map(versionResults);
       const membersByVersion=new Map();
       for(const member of rosterRows){
-        const version=versionByBranch.get(member.branch)||null;
+        const version=versionByBranch.get(member.branch||"")||null;
         if(!version)continue;
         if(!membersByVersion.has(version.id))membersByVersion.set(version.id,{version,members:[]});
         membersByVersion.get(version.id).members.push(member);
@@ -3390,7 +3394,7 @@ async function accessOpenEmulation(target){
       }));
       const schedulesByVersion=new Map(scheduleResults);
       const grouped=rosterRows.map(member=>{
-        const version=versionByBranch.get(member.branch)||null;
+        const version=versionByBranch.get(member.branch||"")||null;
         const schedule=version?(schedulesByVersion.get(version.id)?.get(String(member.employee_id))||null):null;
         return {...member,status:schedule?.schedule_status||"NO SCHEDULE",schedule,version};
       });
@@ -5412,15 +5416,16 @@ async function loadScheduleManagement(){
       ["currentScheduleVersion","currentScheduleEmployees","currentScheduleRows","currentScheduleActivities"].forEach(id=>$(id).textContent="0");
       $("currentScheduleMeta").textContent="Upload and publish the official scheduler snapshot below to establish the current effective schedule."; return;
     }
-    const [{count:rowCount,error:re},{data:scheduleEmployees,error:ee},{data:activitySchedules,error:ae}]=await Promise.all([
-      sb.from("schedules").select("id",{count:"exact",head:true}).eq("schedule_version_id",version.id),
-      sb.from("schedules").select("employee_id").eq("schedule_version_id",version.id),
-      sb.from("schedules").select("id").eq("schedule_version_id",version.id)
-    ]);
-    if(re) throw re; if(ee) throw ee; if(ae) throw ae;
-    const scheduleIds=(activitySchedules||[]).map(x=>x.id).filter(Boolean); let activityCount=0;
+    // Fetch schedule IDs and employee IDs together. Keep the exact count so the
+    // displayed schedule-row total remains accurate even if PostgREST paginates
+    // the returned records. The returned IDs are reused for the activity count.
+    const {data:scheduleRows,count:rowCount,error:se}=await sb.from("schedules")
+      .select("id,employee_id",{count:"exact"})
+      .eq("schedule_version_id",version.id);
+    if(se) throw se;
+    const scheduleIds=(scheduleRows||[]).map(x=>x.id).filter(Boolean); let activityCount=0;
     if(scheduleIds.length){ const {count,error:ac}=await sb.from("schedule_activities").select("id",{count:"exact",head:true}).in("schedule_id",scheduleIds); if(ac) throw ac; activityCount=count||0; }
-    const employeeCount=new Set((scheduleEmployees||[]).map(x=>x.employee_id).filter(Boolean)).size;
+    const employeeCount=new Set((scheduleRows||[]).map(x=>x.employee_id).filter(Boolean)).size;
     const publishedAt=version.published_at?new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Manila",dateStyle:"medium",timeStyle:"short"}).format(new Date(version.published_at))+" PHT":"—";
     $("currentScheduleBadge").textContent="PUBLISHED"; $("currentScheduleBadge").className="access-badge linked";
     $("currentScheduleSummary").textContent=`Week ${version.week_start||"—"} to ${version.week_end||"—"} · ${version.source_file_name||"Scheduler snapshot"}`;
