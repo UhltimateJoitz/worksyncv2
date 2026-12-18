@@ -1962,8 +1962,10 @@ class WorkSyncBlockedSandboxQuery {
 // Saved public connection settings are applied at startup. Saving new settings requires a reload.
 const SUPABASE_DEFAULT_URL = "https://zjlauzyixseebifyvvvz.supabase.co";
 const SUPABASE_DEFAULT_KEY = "sb_publishable_cFJ4HQ5nSa3TGDYJl56sw_OUpXHF7l";
-const SUPABASE_URL = localStorage.getItem('worksync.supabase_url') || SUPABASE_DEFAULT_URL;
-const SUPABASE_KEY = localStorage.getItem('worksync.supabase_key') || SUPABASE_DEFAULT_KEY;
+// Keep authentication on the known-good project credentials used by the previous working build.
+// Do not let stale locally saved settings override the API key used for sign-in.
+const SUPABASE_URL = SUPABASE_DEFAULT_URL;
+const SUPABASE_KEY = SUPABASE_DEFAULT_KEY;
 window.SUPABASE_URL = SUPABASE_URL;
 window.SUPABASE_KEY = SUPABASE_KEY;
 const rawSb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -2081,8 +2083,15 @@ window.WorkSyncDB = (() => {
     getConfig:()=>({supabaseUrl,supabaseKey,sandboxMode:'server'}),
     getNeonHealth:()=>lastNeonHealth,
     saveConfig:(cfg)=>{
-      if(cfg.supabaseUrl){supabaseUrl=cfg.supabaseUrl;localStorage.setItem('worksync.supabase_url',cfg.supabaseUrl);}
-      if(cfg.supabaseKey){supabaseKey=cfg.supabaseKey;localStorage.setItem('worksync.supabase_key',cfg.supabaseKey);}
+      // Authentication and production data use the canonical project configured in this build.
+      // Reject alternate credentials here rather than persisting values that could break sign-in.
+      const requestedUrl=String(cfg.supabaseUrl||'').trim();
+      const requestedKey=String(cfg.supabaseKey||'').trim();
+      if ((requestedUrl && requestedUrl !== SUPABASE_DEFAULT_URL) || (requestedKey && requestedKey !== SUPABASE_DEFAULT_KEY)) {
+        return { saved:false, requiresReload:false, error:'This WorkSync build is locked to its configured Supabase project. Custom project credentials are not supported by the shared-client configuration.' };
+      }
+      localStorage.removeItem('worksync.supabase_url');
+      localStorage.removeItem('worksync.supabase_key');
       localStorage.removeItem('worksync.neon_db_url');localStorage.removeItem('worksync.neon_http_endpoint');
       return { saved:true, requiresReload:true };
     }
@@ -8273,9 +8282,11 @@ $("btnSyncRosterNeon")?.addEventListener("click", async () => {
 // Supabase public settings remain browser-configurable; Neon credentials are Vercel-only.
 $("btnSaveDbConfig")?.addEventListener("click", () => {
   const result = WorkSyncDB.saveConfig({supabaseUrl: $("cfgSupabaseUrl")?.value.trim(),supabaseKey: $("cfgSupabaseKey")?.value.trim()});
-  toast(result?.requiresReload
-    ? "Supabase settings saved locally. Reload WorkSync to apply the shared connection. Neon credentials remain server-side in Vercel."
-    : "Supabase settings saved locally. Neon credentials remain server-side in Vercel.");
+  if (result?.saved) {
+    toast("Canonical Supabase settings confirmed. Reload WorkSync to apply. Neon credentials remain server-side in Vercel.");
+  } else {
+    toast(result?.error || "Supabase settings were not changed.");
+  }
   loadSettingsView();
 });
 
