@@ -5258,13 +5258,84 @@ async function wfmFetchBranch(branch){
   }));
   return {version,rows};
 }
+async function wfmFetchBranchesBatched(branches){
+  const branchKeys=[...new Set((branches||[]).filter(Boolean))];
+  if(!branchKeys.length)return [];
+  const today=phtDate();
+
+  // Retrieve all currently effective published versions in one request.
+  // Keep the same per-LOB precedence as getPublishedVersionForDate:
+  // newest week_start first, then newest published_at.
+  const {data:versionRows,error:versionError}=await sb.from("schedule_versions")
+    .select("id,version_number,week_start,week_end,published_at,source_file_name,status,lob")
+    .eq("status","published").in("lob",branchKeys)
+    .lte("week_start",today).gte("week_end",today)
+    .order("week_start",{ascending:false})
+    .order("published_at",{ascending:false});
+  if(versionError)throw versionError;
+  const versionsByBranch=new Map();
+  (versionRows||[]).forEach(v=>{
+    const key=branchKeyFromLabel(v.lob);
+    if(branchKeys.includes(key)&&!versionsByBranch.has(key))versionsByBranch.set(key,v);
+  });
+  const versionIds=[...versionsByBranch.values()].map(v=>v.id).filter(Boolean);
+  if(!versionIds.length)return branchKeys.map(b=>({b,data:{version:null,rows:[]}}));
+
+  // One active-roster read for all requested LOBs, preserving the same
+  // active=true and employee fields used by the previous per-branch loader.
+  const {data:roster,error:rosterError}=await sb.from("roster")
+    .select("employee_id,name,group_name,subgroup,team_leader,active,lob")
+    .eq("active",true).in("lob",branchKeys).order("name");
+  if(rosterError)throw rosterError;
+  const rosterRows=roster||[];
+  const employeeIds=[...new Set(rosterRows.map(r=>r.employee_id).filter(Boolean))];
+
+  let schedules=[];
+  if(employeeIds.length){
+    const {data,error}=await sb.from("schedules")
+      .select("id,employee_id,schedule_date,schedule_status,shift_start,shift_end,schedule_version_id")
+      .in("schedule_version_id",versionIds).eq("schedule_date",today).in("employee_id",employeeIds);
+    if(error)throw error;
+    schedules=data||[];
+  }
+
+  const scheduleIds=schedules.map(r=>r.id).filter(Boolean);
+  let activities=[];
+  if(scheduleIds.length){
+    const {data,error}=await sb.from("schedule_activities")
+      .select("schedule_id,activity_type,start_time,end_time")
+      .in("schedule_id",scheduleIds).order("start_time");
+    if(error)throw error;
+    activities=data||[];
+  }
+
+  const scheduleByEmployee=new Map(schedules.map(r=>[`${r.schedule_version_id}|${r.employee_id}`,r]));
+  const activitiesBySchedule=new Map();
+  activities.forEach(a=>{if(!activitiesBySchedule.has(a.schedule_id))activitiesBySchedule.set(a.schedule_id,[]);activitiesBySchedule.get(a.schedule_id).push(a);});
+
+  return branchKeys.map(branch=>{
+    const version=versionsByBranch.get(branch)||null;
+    if(!version)return {b:branch,data:{version:null,rows:[]}};
+    const branchRoster=rosterRows.filter(r=>branchKeyFromLabel(r.lob)===branch);
+    const rows=branchRoster.map(member=>{
+      const schedule=scheduleByEmployee.get(`${version.id}|${member.employee_id}`)||null;
+      return {
+        employee_id:member.employee_id,name:member.name,group_name:member.group_name,
+        subgroup:member.subgroup,team_leader:member.team_leader,lob:member.lob,branch,
+        schedule,activities:schedule?(activitiesBySchedule.get(schedule.id)||[]):[]
+      };
+    });
+    return {b:branch,data:{version,rows}};
+  });
+}
+
 async function loadWFMCommandCenter(force=false){
   if(!["admin","wfm"].includes(effectiveBranch()))return;
   const head=document.getElementById("wfmCommandCenterView"); if(!head)return;
   try{
     if(force || !wfmCommandState.loadedAt){
       const branchKeys=allBranchKeys();
-      const results=await Promise.all(branchKeys.map(async b=>({b,data:await wfmFetchBranch(b)})));
+      const results=await wfmFetchBranchesBatched(branchKeys);
       wfmCommandState.rows=results.flatMap(x=>x.data.rows);
       wfmCommandState.versions=Object.fromEntries(results.map(x=>[x.b,x.data.version]).filter(x=>x[1]));
       wfmCommandState.intervals=wfmBuildIntervals(wfmCommandState.rows);
