@@ -3475,6 +3475,53 @@ $("omStaffingDate").onchange=()=>{if($("omStaffingDate"))loadOMHome($("omStaffin
 
 document.querySelectorAll(".placeholder").forEach(b=>b.onclick=()=>toast("This WorkSync feature is coming soon."));
 function toast(t){let x=document.getElementById("message");if(x)x.innerHTML=`<div class="banner warn">${t}</div>`;else alert(t);}
+// WorkSync Usage & Capacity telemetry. Heartbeats are sent every 2 minutes;
+// the API treats sessions as active for 5 minutes to tolerate browser throttling.
+let workSyncUsageTimer = null;
+let workSyncUsageSessionKey = null;
+async function workSyncUsageRequest(action){
+  const {data:{session}={}} = await sb.auth.getSession();
+  if(!session?.access_token) return null;
+  const request = () => fetch('/api/worksync-usage',{
+    method:'POST',
+    headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},
+    body:JSON.stringify({action,session_key:workSyncUsageSessionKey,client_timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||null})
+  });
+  const response = window.Sentry?.startSpan
+    ? await Sentry.startSpan({name:`WorkSync Usage ${action}`,op:'http.client'},request)
+    : await request();
+  const result = await response.json().catch(()=>({success:false}));
+  if(!response.ok || !result.success) throw new Error(result.error||'Usage telemetry request failed.');
+  return result;
+}
+async function startWorkSyncUsageTracking(){
+  if(!currentUser?.id || !currentProfile?.role) return;
+  if(!workSyncUsageSessionKey){
+    workSyncUsageSessionKey = sessionStorage.getItem('worksync.usageSessionKey');
+    if(!workSyncUsageSessionKey){
+      workSyncUsageSessionKey = crypto.randomUUID();
+      sessionStorage.setItem('worksync.usageSessionKey',workSyncUsageSessionKey);
+    }
+  }
+  try{ await workSyncUsageRequest('start'); }
+  catch(error){ console.warn('[WorkSync Usage] Session start was not recorded:',error.message); }
+  if(workSyncUsageTimer) clearInterval(workSyncUsageTimer);
+  workSyncUsageTimer = setInterval(async()=>{
+    if(document.visibilityState==='hidden') return;
+    try{ await workSyncUsageRequest('heartbeat'); }
+    catch(error){ console.warn('[WorkSync Usage] Heartbeat failed:',error.message); }
+  },120000);
+}
+async function stopWorkSyncUsageTracking(){
+  if(workSyncUsageTimer){clearInterval(workSyncUsageTimer);workSyncUsageTimer=null;}
+  if(workSyncUsageSessionKey){
+    try{await workSyncUsageRequest('end');}
+    catch(error){console.warn('[WorkSync Usage] Session end was not recorded:',error.message);}
+  }
+  workSyncUsageSessionKey=null;
+  sessionStorage.removeItem('worksync.usageSessionKey');
+}
+
 async function loadSession(){
   const nav=performance.getEntriesByType("navigation")[0];
   const isReload=nav?.type==="reload";
@@ -3536,6 +3583,7 @@ async function showApp(user){
   }
   currentProfile=profile;
   currentBranches=await loadUserBranches(user.id);
+  startWorkSyncUsageTracking();
   configureBranchAccessUI();
   updateScheduleChangesNav();
   const friendly=roleTitle(profile.role,profile.display_name);
@@ -3582,6 +3630,7 @@ $("loginBtn").onclick = async ()=>{
 };
 $("password").addEventListener("keydown",e=>{if(e.key==="Enter")$("loginBtn").click()});
 $("logoutBtn").onclick=async()=>{
+  await stopWorkSyncUsageTracking();
   sessionStorage.removeItem("worksync.activeView");
   sessionStorage.removeItem("worksync.simulatedBranch");
   await sb.auth.signOut({scope:"local"});
