@@ -909,7 +909,7 @@
             </button>
           </div>
           <div id="agentShiftSub" style="color:#b3cbe0;font-size:13px">Your schedule will appear here once Workforce publishes one.</div>
-          <div class="shiftline"><div><div class="shiftlabel">Scheduled Shift</div><div class="shiftbig" id="agentShift">—</div></div><div class="state" id="agentState">WAITING</div></div>
+          <div class="shiftline"><div><div class="shiftlabel">Scheduled Shift</div><div class="shiftbig" id="agentShift">—</div></div><div class="state" id="agentState" aria-label="Current AUX status" style="display:inline-flex;align-items:center;gap:8px"><i style="width:9px;height:9px;display:inline-block;border-radius:50%;background:#16a34a"></i><b>Available</b></div></div>
           <div class="activitybar"><strong id="agentCurrentActivity">Scheduled Status</strong><span id="agentActivityDetail">—</span></div>
           <div class="agent-aux-control" id="agentAuxControl">
             <div class="agent-aux-heading"><strong>My AUX Status</strong><span id="agentAuxSavedNote">Not connected</span></div>
@@ -5865,11 +5865,11 @@ async function loadAgentHome(){
   if(todayRow){
     const st=friendlyStatus(todayRow.schedule_status);$("agentShiftTitle").textContent=st==="WORKING"?"Your schedule today":"Today: "+st;
     $("agentShiftSub").textContent=`Version ${version.version_number ?? "—"} · ${version.week_start||""} to ${version.week_end||""}${version.source_file_name?" · "+version.source_file_name:""}`;
-    $("agentShift").textContent=st==="WORKING"?`${fmtTime(todayRow.shift_start)} – ${fmtTime(todayRow.shift_end)}`:"—";$("agentState").textContent=st;
+    $("agentShift").textContent=st==="WORKING"?`${fmtTime(todayRow.shift_start)} – ${fmtTime(todayRow.shift_end)}`:"—";paintAgentAux(workSyncAuxSelection);
     const {data:acts}=await sb.from("schedule_activities").select("activity_type,start_time,end_time").eq("schedule_id",todayRow.id).order("start_time");
     renderAgentActivities(acts||[]);renderCurrentActivity(acts||[],todayRow);
   }else{
-    $("agentShiftTitle").textContent="No schedule for today";$("agentShiftSub").textContent=`Published week: ${version.week_start||"—"} to ${version.week_end||"—"}`;$("agentShift").textContent="—";$("agentState").textContent="NO SCHEDULE";renderAgentActivities([]);$("agentCurrentActivity").textContent="Scheduled Status";$("agentActivityDetail").textContent="No schedule published for today.";
+    $("agentShiftTitle").textContent="No schedule for today";$("agentShiftSub").textContent=`Published week: ${version.week_start||"—"} to ${version.week_end||"—"}`;$("agentShift").textContent="—";paintAgentAux(workSyncAuxSelection);renderAgentActivities([]);$("agentCurrentActivity").textContent="Scheduled Status";$("agentActivityDetail").textContent="No schedule published for today.";
   }
   renderWeek(rows);
 }
@@ -6101,9 +6101,9 @@ setInterval(renderAgentAuxTimer,1000);
 function paintAgentAux(value){
   workSyncAuxSelection=WORKSYNC_AUX_OPTIONS[value]?value:"AVAILABLE";
   const label=WORKSYNC_AUX_OPTIONS[workSyncAuxSelection],color=WORKSYNC_AUX_COLORS[workSyncAuxSelection];
-  const select=$("agentAuxSelect"),indicator=$("agentAuxIndicator");
+  const select=$("agentAuxSelect"),indicator=$("agentAuxIndicator"),topPill=$("agentState");
   if(select&&select.value!==workSyncAuxSelection)select.value=workSyncAuxSelection;
-  if(indicator){indicator.style.setProperty("--aux-color",color);indicator.querySelector("b").textContent=label;}
+  if(indicator){indicator.style.setProperty("--aux-color",color);indicator.querySelector("b").textContent=label;}if(topPill){topPill.style.setProperty("--aux-color",color);topPill.innerHTML=`<i style="width:9px;height:9px;flex:0 0 9px;display:inline-block;border-radius:50%;background:${color};box-shadow:0 0 0 3px ${color}33"></i><b>${label}</b>`;}
   if(liveScheduleWindow&&!liveScheduleWindow.closed){try{liveScheduleWindow.postMessage({type:"WORKSYNC_AUX_SYNC",value:workSyncAuxSelection,startedAt:workSyncAuxStartedAt},"*");}catch(e){}}
 }
 paintAgentAux(workSyncAuxSelection);
