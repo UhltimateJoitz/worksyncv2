@@ -924,7 +924,6 @@
               <div><div class="agent-aux-timer-label">Time in current AUX · local preview</div><div class="agent-aux-timer-start" id="agentAuxTimerStart">Timer starts after confirmation</div></div>
               <div class="agent-aux-timer-value" id="agentAuxTimerValue">00:00:00</div>
             </div>
-            <div class="agent-aux-message" id="agentAuxMessage" role="status">AUX changes will be enabled after the environment-aware activity API is connected.</div>
           </div>
         </section>
         <section class="agent-card"><h3>Your Details</h3><div class="detailsgrid">
@@ -5994,7 +5993,6 @@ body{min-width:320px}
       <div class="live-aux-timer-value" id="liveAuxTimerValue">00:00:00</div>
     </div>
     <button type="button" class="live-aux-confirm" id="liveAuxConfirm">Confirm AUX</button>
-    <div class="live-aux-note" id="liveAuxNote">AUX changes are not yet connected to the environment-aware activity API.</div>
   </div>
 
   <!-- SECONDARY: scheduled shift context -->
@@ -6029,7 +6027,7 @@ var liveAuxConfirm=document.getElementById("liveAuxConfirm");
 if(liveAuxConfirm){liveAuxConfirm.addEventListener("click",function(){window.opener&&window.opener.postMessage({type:"WORKSYNC_AUX_CONFIRM",value:liveAuxSelect.value},"*");});}
 window.addEventListener("message",function(e){
   var p=e.data||{};
-  if(p.type==="WORKSYNC_AUX_SYNC"){if(liveAuxSelect){liveAuxSelect.value=p.value||"AVAILABLE";paintLiveAux(liveAuxSelect.value);}if(Object.prototype.hasOwnProperty.call(p,"startedAt"))syncLiveAuxTimer(p.startedAt);var note=document.getElementById("liveAuxNote");if(note&&p.message)note.textContent=p.message;return;}
+  if(p.type==="WORKSYNC_AUX_SYNC"){if(liveAuxSelect){liveAuxSelect.value=p.value||"AVAILABLE";paintLiveAux(liveAuxSelect.value);}if(Object.prototype.hasOwnProperty.call(p,"startedAt"))syncLiveAuxTimer(p.startedAt);return;}
   if(p.type!=="WORKSYNC_LIVE_SCHEDULE") return;
 
   var shift=document.querySelector("#shift .value");
@@ -6110,7 +6108,7 @@ function paintAgentAux(value){
 }
 paintAgentAux(workSyncAuxSelection);
 renderAgentAuxTimer();
-function setAgentAuxMessage(message){const el=$("agentAuxMessage");if(el)el.textContent=message;if(liveScheduleWindow&&!liveScheduleWindow.closed){try{liveScheduleWindow.postMessage({type:"WORKSYNC_AUX_SYNC",value:workSyncAuxSelection,message},"*");}catch(e){}}}
+function setAgentAuxMessage(message){/* Status note intentionally omitted from the agent UI. */}
 function requestAgentAuxConfirmation(){
   const label=WORKSYNC_AUX_OPTIONS[workSyncAuxSelection]||"Available";
   const env=(window.WorkSyncDB&&window.WorkSyncDB.getEnvironment())||"production";
