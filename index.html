@@ -98,6 +98,17 @@
 :where(input[type="checkbox"], input[type="radio"]):not(:disabled):hover {
   filter: drop-shadow(0 0 4px rgba(33,184,122,.7));
 }
+
+/* Agent AUX selector — shared visual language with the Live Schedule popup */
+.agent-aux-control{margin-top:12px;padding:12px 14px;border:1px solid rgba(190,215,238,.28);border-radius:12px;background:rgba(255,255,255,.075)}
+.agent-aux-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;color:#fff;font-size:12px}
+.agent-aux-heading span{font-size:10px;color:#b9cce0;font-weight:600}
+.agent-aux-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.agent-aux-row select{flex:1 1 150px;min-width:140px;padding:9px 11px;border:1px solid #cbd8e5;border-radius:9px;background:#fff;color:#17324f;font-weight:700;font-size:12px}
+.agent-aux-indicator{display:inline-flex;align-items:center;gap:7px;min-width:112px;padding:8px 10px;border-radius:9px;background:rgba(255,255,255,.96);color:#17324f;font-size:12px}
+.agent-aux-indicator i,.live-aux-indicator i{width:9px;height:9px;display:inline-block;border-radius:50%;background:var(--aux-color,#16a34a);box-shadow:0 0 0 3px color-mix(in srgb,var(--aux-color,#16a34a) 16%,transparent)}
+.agent-aux-confirm{padding:9px 13px;border:0;border-radius:9px;background:#35c58a;color:#062d27;font-weight:800;font-size:11px;cursor:pointer}
+.agent-aux-message{margin-top:7px;color:#b9cce0;font-size:10px;line-height:1.4}
 </style>
 
 <style id="worksync-settings-schedule-hover-fix">
@@ -896,6 +907,17 @@
           <div id="agentShiftSub" style="color:#b3cbe0;font-size:13px">Your schedule will appear here once Workforce publishes one.</div>
           <div class="shiftline"><div><div class="shiftlabel">Scheduled Shift</div><div class="shiftbig" id="agentShift">—</div></div><div class="state" id="agentState">WAITING</div></div>
           <div class="activitybar"><strong id="agentCurrentActivity">Scheduled Status</strong><span id="agentActivityDetail">—</span></div>
+          <div class="agent-aux-control" id="agentAuxControl">
+            <div class="agent-aux-heading"><strong>My AUX Status</strong><span id="agentAuxSavedNote">Not connected</span></div>
+            <div class="agent-aux-row">
+              <select id="agentAuxSelect" aria-label="Select your AUX status">
+                <option value="AVAILABLE">Available</option><option value="ON_CALL">On Call</option><option value="BREAK">Break</option><option value="LUNCH">Lunch</option><option value="COACHING">Coaching</option><option value="MEETING">Meeting</option><option value="TRAINING">Training</option><option value="BACK_OFFICE">Back Office</option><option value="PERSONAL">Personal</option><option value="OTHER">Other</option>
+              </select>
+              <span class="agent-aux-indicator" id="agentAuxIndicator"><i></i><b>Available</b></span>
+              <button type="button" class="agent-aux-confirm" id="agentAuxConfirm">Confirm</button>
+            </div>
+            <div class="agent-aux-message" id="agentAuxMessage" role="status">AUX changes will be enabled after the environment-aware activity API is connected.</div>
+          </div>
         </section>
         <section class="agent-card"><h3>Your Details</h3><div class="detailsgrid">
           <div class="detail"><span>Employee ID</span><strong id="agentEmployee">—</strong></div>
@@ -5921,6 +5943,14 @@ body{min-width:320px}
 .near .name,.near .time{color:#8a5a00}
 .muted .name{color:#7a899c}
 .wait{font-size:10px;color:#8291a3;margin-top:10px}
+.live-aux{padding:11px 12px;border:1px solid #dce7ef;border-radius:12px;background:#fbfdff;margin:0 0 12px}
+.live-aux-title{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#7b8da2;font-weight:900;margin-bottom:8px}
+.live-aux-row{display:flex;align-items:center;gap:8px}
+.live-aux-row select{flex:1;min-width:0;padding:9px;border:1px solid #cbd8e5;border-radius:9px;background:#fff;color:#17324f;font-weight:700;font-size:12px}
+.live-aux-indicator{display:flex;align-items:center;gap:7px;min-width:96px;padding:8px 9px;border-radius:9px;background:#f2f6fa;color:#17324f;font-size:11px;font-weight:800}
+.live-aux-confirm{margin-top:8px;width:100%;padding:9px;border:0;border-radius:9px;background:#173d65;color:#fff;font-weight:800;font-size:11px}
+.live-aux-note{font-size:10px;line-height:1.4;color:#8291a3;margin-top:6px}
+
 @media(max-width:340px){.card{padding:15px}.time{white-space:normal}}
 </style>
 </head>
@@ -5936,6 +5966,18 @@ body{min-width:320px}
     <div class="label">Now</div>
     <div id="currentName" class="now-name">Loading…</div>
     <div id="currentTime" class="now-time">—</div>
+  </div>
+
+  <div class="live-aux" id="liveAuxControl">
+    <div class="live-aux-title">My AUX Status</div>
+    <div class="live-aux-row">
+      <select id="liveAuxSelect" aria-label="Select your AUX status">
+        <option value="AVAILABLE">Available</option><option value="ON_CALL">On Call</option><option value="BREAK">Break</option><option value="LUNCH">Lunch</option><option value="COACHING">Coaching</option><option value="MEETING">Meeting</option><option value="TRAINING">Training</option><option value="BACK_OFFICE">Back Office</option><option value="PERSONAL">Personal</option><option value="OTHER">Other</option>
+      </select>
+      <span class="live-aux-indicator" id="liveAuxIndicator" style="--aux-color:#16a34a"><i></i><b>Available</b></span>
+    </div>
+    <button type="button" class="live-aux-confirm" id="liveAuxConfirm">Confirm AUX</button>
+    <div class="live-aux-note" id="liveAuxNote">AUX changes are not yet connected to the environment-aware activity API.</div>
   </div>
 
   <!-- SECONDARY: scheduled shift context -->
@@ -5957,8 +5999,17 @@ body{min-width:320px}
 </div>
 
 <scr` + `ipt>
+var auxColors={AVAILABLE:"#16a34a",ON_CALL:"#2563eb",BREAK:"#d97706",LUNCH:"#dc2626",COACHING:"#9333ea",MEETING:"#6366f1",TRAINING:"#0891b2",BACK_OFFICE:"#64748b",PERSONAL:"#ea580c",OTHER:"#78716c"};
+var auxLabels={AVAILABLE:"Available",ON_CALL:"On Call",BREAK:"Break",LUNCH:"Lunch",COACHING:"Coaching",MEETING:"Meeting",TRAINING:"Training",BACK_OFFICE:"Back Office",PERSONAL:"Personal",OTHER:"Other"};
+function paintLiveAux(value){var c=auxColors[value]||auxColors.AVAILABLE;var el=document.getElementById("liveAuxIndicator");if(!el)return;el.style.setProperty("--aux-color",c);el.querySelector("b").textContent=auxLabels[value]||"Available";}
+var liveAuxSelect=document.getElementById("liveAuxSelect");
+if(liveAuxSelect){liveAuxSelect.addEventListener("change",function(){paintLiveAux(this.value);window.opener&&window.opener.postMessage({type:"WORKSYNC_AUX_PREVIEW",value:this.value},"*");});}
+var liveAuxConfirm=document.getElementById("liveAuxConfirm");
+if(liveAuxConfirm){liveAuxConfirm.addEventListener("click",function(){window.opener&&window.opener.postMessage({type:"WORKSYNC_AUX_CONFIRM",value:liveAuxSelect.value},"*");});}
 window.addEventListener("message",function(e){
-  var p=e.data||{}; if(p.type!=="WORKSYNC_LIVE_SCHEDULE") return;
+  var p=e.data||{};
+  if(p.type==="WORKSYNC_AUX_SYNC"){if(liveAuxSelect){liveAuxSelect.value=p.value||"AVAILABLE";paintLiveAux(liveAuxSelect.value);}var note=document.getElementById("liveAuxNote");if(note&&p.message)note.textContent=p.message;return;}
+  if(p.type!=="WORKSYNC_LIVE_SCHEDULE") return;
 
   var shift=document.querySelector("#shift .value");
   var currentName=document.getElementById("currentName");
@@ -5967,6 +6018,7 @@ window.addEventListener("message",function(e){
   var next=document.getElementById("next");
 
   if(shift) shift.textContent=p.shift||"No schedule for today";
+  if(p.aux&&liveAuxSelect){liveAuxSelect.value=p.aux;paintLiveAux(p.aux);}
 
   if(p.current){
     currentBlock.className="now-card";
@@ -6016,6 +6068,36 @@ window.addEventListener("message",function(e){
 </body>
 </html>`;
 }
+const WORKSYNC_AUX_OPTIONS={AVAILABLE:"Available",ON_CALL:"On Call",BREAK:"Break",LUNCH:"Lunch",COACHING:"Coaching",MEETING:"Meeting",TRAINING:"Training",BACK_OFFICE:"Back Office",PERSONAL:"Personal",OTHER:"Other"};
+const WORKSYNC_AUX_COLORS={AVAILABLE:"#16a34a",ON_CALL:"#2563eb",BREAK:"#d97706",LUNCH:"#dc2626",COACHING:"#9333ea",MEETING:"#6366f1",TRAINING:"#0891b2",BACK_OFFICE:"#64748b",PERSONAL:"#ea580c",OTHER:"#78716c"};
+let workSyncAuxSelection="AVAILABLE";
+function paintAgentAux(value){
+  workSyncAuxSelection=WORKSYNC_AUX_OPTIONS[value]?value:"AVAILABLE";
+  const label=WORKSYNC_AUX_OPTIONS[workSyncAuxSelection],color=WORKSYNC_AUX_COLORS[workSyncAuxSelection];
+  const select=$("agentAuxSelect"),indicator=$("agentAuxIndicator");
+  if(select&&select.value!==workSyncAuxSelection)select.value=workSyncAuxSelection;
+  if(indicator){indicator.style.setProperty("--aux-color",color);indicator.querySelector("b").textContent=label;}
+  if(liveScheduleWindow&&!liveScheduleWindow.closed){try{liveScheduleWindow.postMessage({type:"WORKSYNC_AUX_SYNC",value:workSyncAuxSelection},"*");}catch(e){}}
+}
+function setAgentAuxMessage(message){const el=$("agentAuxMessage");if(el)el.textContent=message;if(liveScheduleWindow&&!liveScheduleWindow.closed){try{liveScheduleWindow.postMessage({type:"WORKSYNC_AUX_SYNC",value:workSyncAuxSelection,message},"*");}catch(e){}}}
+function requestAgentAuxConfirmation(){
+  const label=WORKSYNC_AUX_OPTIONS[workSyncAuxSelection]||"Available";
+  const env=(window.WorkSyncDB&&window.WorkSyncDB.getEnvironment())||"production";
+  // Never send an activity write to Neon while production is selected, or vice versa.
+  // The current activity API is Neon-only; production Supabase activity routing must be deployed first.
+  if(env==="production"){
+    setAgentAuxMessage(`Selected ${label}. Not saved: production Supabase activity storage is not yet connected.`);
+    return;
+  }
+  setAgentAuxMessage(`Selected ${label}. Not saved: sandbox activity API integration is awaiting the verified session/AUX-code mapping.`);
+}
+$("agentAuxSelect")?.addEventListener("change",e=>paintAgentAux(e.target.value));
+$("agentAuxConfirm")?.addEventListener("click",requestAgentAuxConfirmation);
+window.addEventListener("message",e=>{
+  const p=e.data||{};
+  if(p.type==="WORKSYNC_AUX_PREVIEW"&&WORKSYNC_AUX_OPTIONS[p.value])paintAgentAux(p.value);
+  if(p.type==="WORKSYNC_AUX_CONFIRM"&&WORKSYNC_AUX_OPTIONS[p.value]){paintAgentAux(p.value);requestAgentAuxConfirmation();}
+});
 function sendLiveScheduleUpdate(){
   const payload=liveSchedulePayload(agentActivityState.row,agentActivityState.acts||[],phtNowSeconds());
   const launcherText=payload.current?`NOW ${countdownText(payload.current.remaining)}`:(payload.next?.near?`NEXT ${countdownText(payload.next.until)}`:"");
@@ -6025,6 +6107,7 @@ function sendLiveScheduleUpdate(){
     try{
       liveScheduleWindow.postMessage({
         type:"WORKSYNC_LIVE_SCHEDULE",
+        aux:workSyncAuxSelection,
         shift:payload.shift,
         current:payload.current?{name:payload.current.name,remainingText:countdownText(payload.current.remaining),end:payload.current.end}:null,
         next:payload.next?{name:payload.next.name,start:payload.next.start,untilText:countdownText(payload.next.until),near:payload.next.near}:null
@@ -6092,6 +6175,7 @@ function renderCurrentActivity(acts,row){
   },1000);
 }
 
+paintAgentAux(workSyncAuxSelection);
 if($("liveScheduleLauncher"))$("liveScheduleLauncher").onclick=()=>openLiveScheduleWindow();
 
 function renderWeek(rows){$('agentWeek').innerHTML=`<div class="tablewrap"><table class="weektable"><thead><tr><th>Date</th><th>Status</th><th>Shift</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHtml(r.schedule_date)}</td><td><span class="badge ${String(r.schedule_status).toUpperCase()==='WORKING'?'work':String(r.schedule_status).toUpperCase()==='OFF'?'off':'other'}">${escapeHtml(r.schedule_status)}</span></td><td>${r.shift_start?fmtTime(r.shift_start)+' – '+fmtTime(r.shift_end):'—'}</td></tr>`).join('')}</tbody></table></div>`;}
