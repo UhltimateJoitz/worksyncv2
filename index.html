@@ -109,6 +109,10 @@
 .agent-aux-indicator i,.live-aux-indicator i{width:9px;height:9px;display:inline-block;border-radius:50%;background:var(--aux-color,#16a34a);box-shadow:0 0 0 3px color-mix(in srgb,var(--aux-color,#16a34a) 16%,transparent)}
 .agent-aux-confirm{padding:9px 13px;border:0;border-radius:9px;background:#35c58a;color:#062d27;font-weight:800;font-size:11px;cursor:pointer}
 .agent-aux-message{margin-top:7px;color:#b9cce0;font-size:10px;line-height:1.4}
+.agent-aux-timer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:9px;padding:9px 11px;border:1px solid rgba(190,215,238,.22);border-radius:9px;background:rgba(5,20,42,.24)}
+.agent-aux-timer-label{font-size:9px;letter-spacing:.8px;text-transform:uppercase;color:#b9cce0;font-weight:800}
+.agent-aux-timer-value{font-size:20px;line-height:1.1;font-weight:900;letter-spacing:.6px;color:#fff;font-variant-numeric:tabular-nums}
+.agent-aux-timer-start{font-size:9px;color:#b9cce0;margin-top:3px}
 </style>
 
 <style id="worksync-settings-schedule-hover-fix">
@@ -915,6 +919,10 @@
               </select>
               <span class="agent-aux-indicator" id="agentAuxIndicator"><i></i><b>Available</b></span>
               <button type="button" class="agent-aux-confirm" id="agentAuxConfirm">Confirm</button>
+            </div>
+            <div class="agent-aux-timer" id="agentAuxTimer" aria-live="off">
+              <div><div class="agent-aux-timer-label">Time in current AUX · local preview</div><div class="agent-aux-timer-start" id="agentAuxTimerStart">Timer starts after confirmation</div></div>
+              <div class="agent-aux-timer-value" id="agentAuxTimerValue">00:00:00</div>
             </div>
             <div class="agent-aux-message" id="agentAuxMessage" role="status">AUX changes will be enabled after the environment-aware activity API is connected.</div>
           </div>
@@ -5948,8 +5956,13 @@ body{min-width:320px}
 .live-aux-row{display:flex;align-items:center;gap:8px}
 .live-aux-row select{flex:1;min-width:0;padding:9px;border:1px solid #cbd8e5;border-radius:9px;background:#fff;color:#17324f;font-weight:700;font-size:12px}
 .live-aux-indicator{display:flex;align-items:center;gap:7px;min-width:96px;padding:8px 9px;border-radius:9px;background:#f2f6fa;color:#17324f;font-size:11px;font-weight:800}
+.live-aux-indicator i{width:9px;height:9px;flex:0 0 9px;display:inline-block;border-radius:50%;background:var(--aux-color,#16a34a);box-shadow:0 0 0 3px color-mix(in srgb,var(--aux-color,#16a34a) 16%,transparent)}
 .live-aux-confirm{margin-top:8px;width:100%;padding:9px;border:0;border-radius:9px;background:#173d65;color:#fff;font-weight:800;font-size:11px}
 .live-aux-note{font-size:10px;line-height:1.4;color:#8291a3;margin-top:6px}
+.live-aux-timer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;padding:9px 10px;border:1px solid #e3ebf2;border-radius:9px;background:#f4f8fb}
+.live-aux-timer-label{font-size:9px;letter-spacing:.7px;text-transform:uppercase;color:#7b8da2;font-weight:900}
+.live-aux-timer-start{font-size:9px;color:#8291a3;margin-top:3px}
+.live-aux-timer-value{font-size:20px;font-weight:900;color:#17324f;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 @media(max-width:340px){.card{padding:15px}.time{white-space:normal}}
 </style>
@@ -5975,6 +5988,10 @@ body{min-width:320px}
         <option value="AVAILABLE">Available</option><option value="ON_CALL">On Call</option><option value="BREAK">Break</option><option value="LUNCH">Lunch</option><option value="COACHING">Coaching</option><option value="MEETING">Meeting</option><option value="TRAINING">Training</option><option value="BACK_OFFICE">Back Office</option><option value="PERSONAL">Personal</option><option value="OTHER">Other</option>
       </select>
       <span class="live-aux-indicator" id="liveAuxIndicator" style="--aux-color:#16a34a"><i></i><b>Available</b></span>
+    </div>
+    <div class="live-aux-timer" aria-live="off">
+      <div><div class="live-aux-timer-label">Time in current AUX · local preview</div><div class="live-aux-timer-start" id="liveAuxTimerStart">Timer starts after confirmation</div></div>
+      <div class="live-aux-timer-value" id="liveAuxTimerValue">00:00:00</div>
     </div>
     <button type="button" class="live-aux-confirm" id="liveAuxConfirm">Confirm AUX</button>
     <div class="live-aux-note" id="liveAuxNote">AUX changes are not yet connected to the environment-aware activity API.</div>
@@ -6002,13 +6019,17 @@ body{min-width:320px}
 var auxColors={AVAILABLE:"#16a34a",ON_CALL:"#2563eb",BREAK:"#d97706",LUNCH:"#dc2626",COACHING:"#9333ea",MEETING:"#6366f1",TRAINING:"#0891b2",BACK_OFFICE:"#64748b",PERSONAL:"#ea580c",OTHER:"#78716c"};
 var auxLabels={AVAILABLE:"Available",ON_CALL:"On Call",BREAK:"Break",LUNCH:"Lunch",COACHING:"Coaching",MEETING:"Meeting",TRAINING:"Training",BACK_OFFICE:"Back Office",PERSONAL:"Personal",OTHER:"Other"};
 function paintLiveAux(value){var c=auxColors[value]||auxColors.AVAILABLE;var el=document.getElementById("liveAuxIndicator");if(!el)return;el.style.setProperty("--aux-color",c);el.querySelector("b").textContent=auxLabels[value]||"Available";}
+function formatAuxElapsed(ms){var total=Math.max(0,Math.floor(ms/1000));var h=String(Math.floor(total/3600)).padStart(2,"0");var m=String(Math.floor((total%3600)/60)).padStart(2,"0");var sec=String(total%60).padStart(2,"0");return h+":"+m+":"+sec;}
+var liveAuxStartedAt=null;
+function renderLiveAuxTimer(){var value=document.getElementById("liveAuxTimerValue");if(value)value.textContent=liveAuxStartedAt?formatAuxElapsed(Date.now()-liveAuxStartedAt):"00:00:00";}
+function syncLiveAuxTimer(startedAt){liveAuxStartedAt=Number(startedAt)||null;var start=document.getElementById("liveAuxTimerStart");if(start)start.textContent=liveAuxStartedAt?"Started "+new Date(liveAuxStartedAt).toLocaleTimeString("en-GB",{hour12:false}):"Timer starts after confirmation";renderLiveAuxTimer();} setInterval(renderLiveAuxTimer,1000);
 var liveAuxSelect=document.getElementById("liveAuxSelect");
 if(liveAuxSelect){liveAuxSelect.addEventListener("change",function(){paintLiveAux(this.value);window.opener&&window.opener.postMessage({type:"WORKSYNC_AUX_PREVIEW",value:this.value},"*");});}
 var liveAuxConfirm=document.getElementById("liveAuxConfirm");
 if(liveAuxConfirm){liveAuxConfirm.addEventListener("click",function(){window.opener&&window.opener.postMessage({type:"WORKSYNC_AUX_CONFIRM",value:liveAuxSelect.value},"*");});}
 window.addEventListener("message",function(e){
   var p=e.data||{};
-  if(p.type==="WORKSYNC_AUX_SYNC"){if(liveAuxSelect){liveAuxSelect.value=p.value||"AVAILABLE";paintLiveAux(liveAuxSelect.value);}var note=document.getElementById("liveAuxNote");if(note&&p.message)note.textContent=p.message;return;}
+  if(p.type==="WORKSYNC_AUX_SYNC"){if(liveAuxSelect){liveAuxSelect.value=p.value||"AVAILABLE";paintLiveAux(liveAuxSelect.value);}if(Object.prototype.hasOwnProperty.call(p,"startedAt"))syncLiveAuxTimer(p.startedAt);var note=document.getElementById("liveAuxNote");if(note&&p.message)note.textContent=p.message;return;}
   if(p.type!=="WORKSYNC_LIVE_SCHEDULE") return;
 
   var shift=document.querySelector("#shift .value");
@@ -6018,7 +6039,7 @@ window.addEventListener("message",function(e){
   var next=document.getElementById("next");
 
   if(shift) shift.textContent=p.shift||"No schedule for today";
-  if(p.aux&&liveAuxSelect){liveAuxSelect.value=p.aux;paintLiveAux(p.aux);}
+  if(p.aux&&liveAuxSelect){liveAuxSelect.value=p.aux;paintLiveAux(p.aux);}if(Object.prototype.hasOwnProperty.call(p,"auxStartedAt"))syncLiveAuxTimer(p.auxStartedAt);
 
   if(p.current){
     currentBlock.className="now-card";
@@ -6071,25 +6092,36 @@ window.addEventListener("message",function(e){
 const WORKSYNC_AUX_OPTIONS={AVAILABLE:"Available",ON_CALL:"On Call",BREAK:"Break",LUNCH:"Lunch",COACHING:"Coaching",MEETING:"Meeting",TRAINING:"Training",BACK_OFFICE:"Back Office",PERSONAL:"Personal",OTHER:"Other"};
 const WORKSYNC_AUX_COLORS={AVAILABLE:"#16a34a",ON_CALL:"#2563eb",BREAK:"#d97706",LUNCH:"#dc2626",COACHING:"#9333ea",MEETING:"#6366f1",TRAINING:"#0891b2",BACK_OFFICE:"#64748b",PERSONAL:"#ea580c",OTHER:"#78716c"};
 let workSyncAuxSelection="AVAILABLE";
+const WORKSYNC_AUX_TIMER_KEY="worksync.agentAuxTimer.preview.v1";
+let workSyncAuxStartedAt=null;
+function formatAgentAuxElapsed(ms){const total=Math.max(0,Math.floor(ms/1000));const h=String(Math.floor(total/3600)).padStart(2,"0");const m=String(Math.floor((total%3600)/60)).padStart(2,"0");const sec=String(total%60).padStart(2,"0");return `${h}:${m}:${sec}`;}
+function readAgentAuxTimer(){try{const saved=JSON.parse(sessionStorage.getItem(WORKSYNC_AUX_TIMER_KEY)||"null");if(saved&&WORKSYNC_AUX_OPTIONS[saved.aux]&&Number.isFinite(saved.startedAt)){workSyncAuxSelection=saved.aux;workSyncAuxStartedAt=saved.startedAt;}}catch(e){}}
+function renderAgentAuxTimer(){const value=$("agentAuxTimerValue"),start=$("agentAuxTimerStart");if(value)value.textContent=workSyncAuxStartedAt?formatAgentAuxElapsed(Date.now()-workSyncAuxStartedAt):"00:00:00";if(start)start.textContent=workSyncAuxStartedAt?`Started ${new Date(workSyncAuxStartedAt).toLocaleTimeString("en-GB",{hour12:false})}`:"Timer starts after confirmation";if(liveScheduleWindow&&!liveScheduleWindow.closed){try{liveScheduleWindow.postMessage({type:"WORKSYNC_AUX_SYNC",value:workSyncAuxSelection,startedAt:workSyncAuxStartedAt},"*");}catch(e){}}}
+function startAgentAuxPreviewTimer(value){workSyncAuxStartedAt=Date.now();try{sessionStorage.setItem(WORKSYNC_AUX_TIMER_KEY,JSON.stringify({aux:value,startedAt:workSyncAuxStartedAt}));}catch(e){}renderAgentAuxTimer();}
+readAgentAuxTimer();
+setInterval(renderAgentAuxTimer,1000);
 function paintAgentAux(value){
   workSyncAuxSelection=WORKSYNC_AUX_OPTIONS[value]?value:"AVAILABLE";
   const label=WORKSYNC_AUX_OPTIONS[workSyncAuxSelection],color=WORKSYNC_AUX_COLORS[workSyncAuxSelection];
   const select=$("agentAuxSelect"),indicator=$("agentAuxIndicator");
   if(select&&select.value!==workSyncAuxSelection)select.value=workSyncAuxSelection;
   if(indicator){indicator.style.setProperty("--aux-color",color);indicator.querySelector("b").textContent=label;}
-  if(liveScheduleWindow&&!liveScheduleWindow.closed){try{liveScheduleWindow.postMessage({type:"WORKSYNC_AUX_SYNC",value:workSyncAuxSelection},"*");}catch(e){}}
+  if(liveScheduleWindow&&!liveScheduleWindow.closed){try{liveScheduleWindow.postMessage({type:"WORKSYNC_AUX_SYNC",value:workSyncAuxSelection,startedAt:workSyncAuxStartedAt},"*");}catch(e){}}
 }
+paintAgentAux(workSyncAuxSelection);
+renderAgentAuxTimer();
 function setAgentAuxMessage(message){const el=$("agentAuxMessage");if(el)el.textContent=message;if(liveScheduleWindow&&!liveScheduleWindow.closed){try{liveScheduleWindow.postMessage({type:"WORKSYNC_AUX_SYNC",value:workSyncAuxSelection,message},"*");}catch(e){}}}
 function requestAgentAuxConfirmation(){
   const label=WORKSYNC_AUX_OPTIONS[workSyncAuxSelection]||"Available";
   const env=(window.WorkSyncDB&&window.WorkSyncDB.getEnvironment())||"production";
   // Never send an activity write to Neon while production is selected, or vice versa.
   // The current activity API is Neon-only; production Supabase activity routing must be deployed first.
+  startAgentAuxPreviewTimer(workSyncAuxSelection);
   if(env==="production"){
-    setAgentAuxMessage(`Selected ${label}. Not saved: production Supabase activity storage is not yet connected.`);
+    setAgentAuxMessage(`Preview only: ${label} timer started locally. Not saved to production Supabase; activity API connection is still required.`);
     return;
   }
-  setAgentAuxMessage(`Selected ${label}. Not saved: sandbox activity API integration is awaiting the verified session/AUX-code mapping.`);
+  setAgentAuxMessage(`Preview only: ${label} timer started locally. Not saved to Neon; activity API integration is still required.`);
 }
 $("agentAuxSelect")?.addEventListener("change",e=>paintAgentAux(e.target.value));
 $("agentAuxConfirm")?.addEventListener("click",requestAgentAuxConfirmation);
@@ -6108,6 +6140,7 @@ function sendLiveScheduleUpdate(){
       liveScheduleWindow.postMessage({
         type:"WORKSYNC_LIVE_SCHEDULE",
         aux:workSyncAuxSelection,
+        auxStartedAt:workSyncAuxStartedAt,
         shift:payload.shift,
         current:payload.current?{name:payload.current.name,remainingText:countdownText(payload.current.remaining),end:payload.current.end}:null,
         next:payload.next?{name:payload.next.name,start:payload.next.start,untilText:countdownText(payload.next.until),near:payload.next.near}:null
