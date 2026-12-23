@@ -83,17 +83,6 @@
 .wfm-aux-pill.on_call{background:#e8f0ff;color:#2459ad}.wfm-aux-pill.break{background:#fff4df;color:#a66300}.wfm-aux-pill.lunch{background:#fff0e9;color:#b34d20}.wfm-aux-pill.other{background:#f0edff;color:#6048a5}.wfm-aux-pill.logged_out{background:#edf0f3;color:#667085}
 @media(max-width:900px){.wfm-aux-live-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){.wfm-aux-live{padding:12px}.wfm-aux-live-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.wfm-aux-live-table-wrap{max-height:320px}}
-
-.wfm-agent-live-tools{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
-.wfm-agent-live-state{display:inline-flex;align-items:center;padding:5px 9px;border-radius:20px;background:#e9f8f0;color:#087b50;font-size:10px;font-weight:850}
-.wfm-agent-live-state.error{background:#fff0ef;color:#b42318}
-.wfm-agent-refresh{padding:6px 10px;border:1px solid #cbd8e5;border-radius:8px;background:#f8fafc;color:#17324f;font-size:10px;font-weight:800;cursor:pointer}
-.wfm-agent-live-summary{margin:0 0 9px;padding:8px 10px;border:1px solid #e1e8ef;border-radius:8px;background:#f8fafc;color:#53677d;font-size:10px;font-weight:700}
-.wfm-agent-actual{display:inline-flex;padding:4px 8px;border-radius:20px;background:#e8f5ed;color:#087b50;font-size:10px;font-weight:900;white-space:nowrap}
-.wfm-agent-actual.on_call{background:#e8f0ff;color:#2459ad}.wfm-agent-actual.break{background:#fff4df;color:#a66300}.wfm-agent-actual.lunch{background:#fff0e9;color:#b34d20}.wfm-agent-actual.other{background:#f0edff;color:#6048a5}.wfm-agent-actual.logged_out,.wfm-agent-actual.missing{background:#edf0f3;color:#667085}
-.wfm-agent-elapsed{font-variant-numeric:tabular-nums;font-weight:800;color:#17324f;white-space:nowrap}
-@media(max-width:760px){.wfm-agent-live-tools{justify-content:flex-start}.wfm-agent-table-wrap{overflow-x:auto}.wfm-agent-table{min-width:650px}}
-
 </style>
 
 </head>
@@ -982,6 +971,26 @@
           <button class="wfm-branch-btn" data-wfm-branch="CMIP">CMIP</button>
           <button class="wfm-branch-btn" data-wfm-branch="CDI">CDI</button>
         </div>
+        <section class="wfm-aux-live" id="wfmAuxLivePanel" aria-labelledby="wfmAuxLiveTitle">
+          <div class="wfm-aux-live-head">
+            <div><h2 id="wfmAuxLiveTitle">LIVE AUX MONITORING</h2><p>Actual agent activity from WorkSync · independent of published schedules</p></div>
+            <div class="wfm-aux-live-meta"><span id="wfmAuxLiveStatus" class="wfm-aux-live-state">Connecting…</span><span id="wfmAuxLiveRefresh">Waiting for first sync</span><button type="button" id="wfmAuxLiveRefreshBtn">Refresh</button></div>
+          </div>
+          <div class="wfm-aux-live-kpis" id="wfmAuxLiveKpis">
+            <div><strong id="wfmAuxTotal">—</strong><span>Agents monitored</span></div>
+            <div><strong id="wfmAuxAvailable">—</strong><span>Available</span></div>
+            <div><strong id="wfmAuxOnCall">—</strong><span>On Call</span></div>
+            <div><strong id="wfmAuxBreak">—</strong><span>Break</span></div>
+            <div><strong id="wfmAuxLunch">—</strong><span>Lunch</span></div>
+            <div><strong id="wfmAuxOther">—</strong><span>Other AUX</span></div>
+          </div>
+          <div class="wfm-aux-live-table-wrap">
+            <table class="wfm-aux-live-table" aria-label="Live agent AUX monitoring">
+              <thead><tr><th>AGENT</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>STARTED AT</th></tr></thead>
+              <tbody id="wfmAuxLiveBody"><tr><td colspan="6" class="wfm-agent-empty">Connecting to live activity data…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
         <div class="wfm-cmd-layout">
           <section class="wfm-now-panel" aria-labelledby="wfmNowTitle">
             <div class="wfm-now-head">
@@ -1007,10 +1016,9 @@
             </div>
             <div class="wfm-agent-section">
               <div class="wfm-agent-head">
-                <div><h3>Agent activity &amp; live AUX</h3><span id="wfmStatusHeader" class="wfm-agent-subtitle">Scheduled status and actual agent AUX</span></div>
-                <div class="wfm-agent-live-tools"><span class="wfm-agent-scheduled"><strong id="wfmCurrentScheduled">—</strong> scheduled · <span id="wfmAgentResultsCount">— shown</span></span><span id="wfmAuxLiveStatus" class="wfm-agent-live-state">Connecting to live AUX…</span><button type="button" id="wfmAuxLiveRefreshBtn" class="wfm-agent-refresh">Refresh AUX</button></div>
+                <div><h3>Agent activity</h3><span id="wfmStatusHeader" class="wfm-agent-subtitle">Current interval roster</span></div>
+                <span class="wfm-agent-scheduled"><strong id="wfmCurrentScheduled">—</strong> scheduled · <span id="wfmAgentResultsCount">— shown</span></span>
               </div>
-              <div class="wfm-agent-live-summary" id="wfmAuxLiveSummary">Actual AUX: waiting for first sync.</div>
               <label class="wfm-agent-search" for="wfmAgentSearch">
                 <span class="wfm-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span>
                 <input type="search" id="wfmAgentSearch" autocomplete="off" placeholder="Search agent, ID, or LOB…" aria-label="Search agents by name, employee ID, or LOB">
@@ -1025,8 +1033,8 @@
               <div class="wfm-agent-focus" id="wfmAgentFocus" hidden><span id="wfmAgentFocusText">Showing agents in the selected upcoming activity.</span><button type="button" data-wfm-clear-upcoming>Clear selection</button></div>
               <div class="wfm-agent-table-wrap">
                 <table class="wfm-agent-table" aria-label="Current interval agent activity">
-                  <thead><tr><th>AGENT</th><th>LOB</th><th>SCHEDULED STATUS</th><th>ACTUAL AUX</th><th>TIME IN AUX</th></tr></thead>
-                  <tbody id="wfmAgentTableBody"><tr><td colspan="5" class="wfm-agent-empty">Loading published schedule and live AUX…</td></tr></tbody>
+                  <thead><tr><th>AGENT</th><th>LOB</th><th>STATUS</th></tr></thead>
+                  <tbody id="wfmAgentTableBody"><tr><td colspan="3" class="wfm-agent-empty">Loading published schedule…</td></tr></tbody>
                 </table>
               </div>
             </div>
@@ -5093,7 +5101,7 @@ function wfmRenderAgentRoster(){
   const resultLabel=$("wfmAgentResultsCount");
   if(resultLabel)resultLabel.textContent=`${list.length} shown`;
   if(!list.length){
-    body.innerHTML=`<tr><td colspan="5" class="wfm-agent-empty">${query?"No agents match your search.":selectedGroup?"No affected agents match the current filter.":"No agents match this activity filter in the current interval."}</td></tr>`;
+    body.innerHTML=`<tr><td colspan="3" class="wfm-agent-empty">${query?"No agents match your search.":selectedGroup?"No affected agents match the current filter.":"No agents match this activity filter in the current interval."}</td></tr>`;
     return;
   }
   body.innerHTML=list.map(item=>{
@@ -5101,11 +5109,7 @@ function wfmRenderAgentRoster(){
     const statusClass=bucket==="CALL"?"call":bucket==="BREAK"?"break":bucket==="LUNCH"?"lunch":bucket==="OTHER"?"other":"off";
     const label=wfmDisplayStatus(status);
     const rowId=String(r.employee_id||"");
-    const live=(wfmAuxLiveState.agents||[]).find(a=>String(a.employee_id||"")===rowId);
-    const actualKey=live?wfmAuxStatusKey(live.current_status):"missing";
-    const actualLabel=live?wfmAuxStatusLabel(live):"No live state";
-    const elapsed=live?.state_since?wfmAuxElapsed(live.state_since):"—";
-    return `<tr tabindex="0" role="button" aria-label="Locate ${escapeHtml(r.name||"agent")} in the intraday schedule" data-wfm-agent-id="${escapeHtml(rowId)}"><td><span class="wfm-agent-name">${escapeHtml(r.name||"—")}</span><span class="wfm-agent-id">${escapeHtml(rowId||"—")}</span></td><td>${escapeHtml(wfmBranchLabel(r.branch))}</td><td><span class="wfm-agent-status ${statusClass}">${escapeHtml(label)}</span></td><td><span class="wfm-agent-actual ${actualKey}">${escapeHtml(actualLabel)}</span></td><td class="wfm-agent-elapsed" data-wfm-aux-since="${escapeHtml(live?.state_since||"")}">${escapeHtml(elapsed)}</td></tr>`;
+    return `<tr tabindex="0" role="button" aria-label="Locate ${escapeHtml(r.name||"agent")} in the intraday schedule" data-wfm-agent-id="${escapeHtml(rowId)}"><td><span class="wfm-agent-name">${escapeHtml(r.name||"—")}</span><span class="wfm-agent-id">${escapeHtml(rowId||"—")}</span></td><td>${escapeHtml(wfmBranchLabel(r.branch))}</td><td><span class="wfm-agent-status ${statusClass}">${escapeHtml(label)}</span></td></tr>`;
   }).join("");
 }
 function wfmUpcomingGroupHtml(group,index){
@@ -5300,15 +5304,20 @@ function wfmRenderLiveAux(){
   const rows=wfmAuxFilteredAgents();
   const counts={available:0,on_call:0,break:0,lunch:0,other:0,logged_out:0};
   rows.forEach(a=>{const k=wfmAuxStatusKey(a.current_status);counts[k]=(counts[k]||0)+1;});
-  const status=$('wfmAuxLiveStatus');
-  if(status){status.textContent=wfmAuxLiveState.error?'AUX sync error':`Live AUX · ${rows.length} states`;status.classList.toggle('error',!!wfmAuxLiveState.error);}
-  const summary=$('wfmAuxLiveSummary');
-  if(summary){
-    summary.textContent=wfmAuxLiveState.error
-      ? `Actual AUX unavailable: ${wfmAuxLiveState.error}`
-      : `Actual AUX · ${counts.available} Available · ${counts.on_call} On Call · ${counts.break} Break · ${counts.lunch} Lunch · ${counts.other+counts.logged_out} Other / Logged out · Last sync ${wfmAuxLiveState.loadedAt?new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(wfmAuxLiveState.loadedAt)+' PHT':'pending'}`;
+  const set=(id,value)=>{const el=$(id);if(el)el.textContent=String(value);};
+  set('wfmAuxTotal',rows.length);set('wfmAuxAvailable',counts.available);set('wfmAuxOnCall',counts.on_call);set('wfmAuxBreak',counts.break);set('wfmAuxLunch',counts.lunch);set('wfmAuxOther',counts.other+counts.logged_out);
+  const body=$('wfmAuxLiveBody');
+  if(body){
+    if(wfmAuxLiveState.error){body.innerHTML=`<tr><td colspan="6" class="wfm-agent-empty">Live AUX data unavailable: ${escapeHtml(wfmAuxLiveState.error)}</td></tr>`;}
+    else if(!rows.length){body.innerHTML='<tr><td colspan="6" class="wfm-agent-empty">No live activity records returned for this view. This is not a scheduled-activity count.</td></tr>';}
+    else{body.innerHTML=rows.slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''))).map(a=>{
+      const key=wfmAuxStatusKey(a.current_status),label=wfmAuxStatusLabel(a),started=a.state_since?new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(new Date(a.state_since)):'—';
+      return `<tr><td><span class="wfm-aux-agent">${escapeHtml(a.name||'—')}</span><span class="wfm-aux-id">${escapeHtml(a.employee_id||'—')}</span></td><td>${escapeHtml(a.lob||'—')}</td><td>${escapeHtml(a.team_leader||'—')}</td><td><span class="wfm-aux-pill ${key}">${escapeHtml(label)}</span></td><td data-aux-since="${escapeHtml(a.state_since||'')}">${escapeHtml(wfmAuxElapsed(a.state_since))}</td><td>${escapeHtml(started)}</td></tr>`;
+    }).join('');}
   }
-  if(typeof wfmRenderAgentRoster==='function')wfmRenderAgentRoster();
+  const status=$('wfmAuxLiveStatus');
+  if(status){status.textContent=wfmAuxLiveState.error?'Sync error':'Live data';status.classList.toggle('error',!!wfmAuxLiveState.error);}
+  set('wfmAuxLiveRefresh',wfmAuxLiveState.loadedAt?`Last sync ${new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(wfmAuxLiveState.loadedAt)} PHT`:'Waiting for first sync');
 }
 async function loadWFMActualAux(force=false){
   if(wfmAuxLiveState.loading&&!force)return;
@@ -5336,7 +5345,7 @@ function startWFMActualAuxMonitoring(){
     if($('wfmCommandCenterView')?.classList.contains('active'))loadWFMActualAux();
   },15000);
   if(!wfmAuxLiveState.clockTimer)wfmAuxLiveState.clockTimer=setInterval(()=>{
-    document.querySelectorAll('#wfmAgentTableBody [data-wfm-aux-since]').forEach(cell=>{if(cell.dataset.wfmAuxSince)cell.textContent=wfmAuxElapsed(cell.dataset.wfmAuxSince);});
+    document.querySelectorAll('#wfmAuxLiveBody [data-aux-since]').forEach(cell=>{cell.textContent=wfmAuxElapsed(cell.dataset.auxSince);});
   },1000);
 }
 
