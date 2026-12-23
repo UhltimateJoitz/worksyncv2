@@ -85,6 +85,12 @@
 @media(max-width:560px){.wfm-aux-live{padding:12px}.wfm-aux-live-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.wfm-aux-live-table-wrap{max-height:320px}}
 </style>
 
+
+<style id="worksync-agent-aux-controls">
+.agent-aux-panel{margin-top:18px;padding:18px 20px;border:1px solid #d8e2ec;border-radius:15px;background:#fff;box-shadow:0 3px 12px rgba(22,48,74,.045)}
+.agent-aux-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:13px}.agent-aux-head h3{margin:0;color:#17324f;font-size:15px;font-weight:900}.agent-aux-meta{font-size:11px;color:#718197}.agent-aux-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}.agent-aux-current{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:13px;padding:12px;border:1px solid #e1e8ef;border-radius:10px;background:#f8fafc}.agent-aux-current strong{color:#17324f;font-size:16px}.agent-aux-current span{font-size:11px;color:#718197}.agent-aux-select-wrap label{display:block;margin-bottom:6px;color:#607187;font-size:10px;font-weight:900;letter-spacing:.4px}.agent-aux-select-wrap select{width:100%;min-height:40px;padding:8px 10px;border:1px solid #cbd8e5;border-radius:8px;background:#fff;color:#17324f}.agent-aux-btn{min-height:40px;padding:9px 16px;border:0;border-radius:8px;background:#087b50;color:#fff;font-weight:800;cursor:pointer}.agent-aux-btn:disabled{opacity:.55;cursor:not-allowed}.agent-aux-message{min-height:16px;margin-top:10px;color:#718197;font-size:11px}.agent-aux-message.error{color:#b42318}.agent-aux-message.success{color:#087b50}@media(max-width:560px){.agent-aux-controls{grid-template-columns:1fr}.agent-aux-btn{width:100%}}
+</style>
+
 </head>
 <body>
 
@@ -939,30 +945,11 @@
           <div class="detail"><span>Site</span><strong id="agentSite">—</strong></div>
         </div></section>
       </div>
-      <style>
-        .agent-aux-panel{margin-top:18px;border:1px solid #d9e4ef;border-radius:16px;background:#fff;padding:18px;box-shadow:0 5px 18px rgba(20,48,78,.05)}
-        .agent-aux-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-        .agent-aux-head h3{margin:0;color:#183653;font-size:16px}
-        .agent-aux-live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#18b981;margin-right:6px}
-        .agent-aux-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
-        .agent-aux-current{min-width:180px;flex:1;padding:12px 14px;border:1px solid #dce7f0;border-radius:12px;background:#f6f9fc}
-        .agent-aux-current small{display:block;color:#71849a;font-size:10px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}
-        .agent-aux-current strong{display:block;margin-top:4px;color:#087b51;font-size:20px}
-        .agent-aux-current span{display:block;margin-top:3px;color:#71849a;font-size:11px}
-        .agent-aux-select{min-width:210px;flex:1;padding:12px;border:1px solid #cbd8e5;border-radius:10px;background:#fff;color:#183653;font:inherit}
-        .agent-aux-btn{padding:12px 18px;border:0;border-radius:10px;background:#087b51;color:#fff;font-weight:800;cursor:pointer}
-        .agent-aux-btn:disabled{opacity:.55;cursor:not-allowed}
-        .agent-aux-message{margin-top:10px;font-size:12px;color:#71849a;min-height:16px}
-        .agent-aux-message.error{color:#b42318}
-      </style>
-      <section class="agent-aux-panel" aria-labelledby="agentAuxTitle">
-        <div class="agent-aux-head"><h3 id="agentAuxTitle">Actual AUX Status</h3><span style="font-size:11px;color:#71849a"><i class="agent-aux-live-dot"></i>Live activity tracking</span></div>
-        <div class="agent-aux-controls">
-          <div class="agent-aux-current"><small>Current AUX</small><strong id="agentAuxCurrent">Connecting…</strong><span id="agentAuxElapsed">Waiting for activity data</span></div>
-          <select id="agentAuxSelect" class="agent-aux-select" aria-label="Select AUX status" disabled><option value="">Loading AUX codes…</option></select>
-          <button id="agentAuxApply" class="agent-aux-btn" type="button" disabled>Change AUX</button>
-        </div>
-        <div id="agentAuxMessage" class="agent-aux-message" role="status" aria-live="polite"></div>
+      <section class="agent-aux-panel" id="agentAuxPanel" aria-labelledby="agentAuxTitle">
+        <div class="agent-aux-head"><h3 id="agentAuxTitle">My Live AUX Status</h3><span class="agent-aux-meta" id="agentAuxSync">Connecting to activity service…</span></div>
+        <div class="agent-aux-current"><div><span>ACTUAL AUX</span><br><strong id="agentAuxCurrent">Loading…</strong></div><div><span>TIME IN STATUS</span><br><strong id="agentAuxElapsed">—</strong></div><div><span>WORKSYNC SESSION</span><br><strong id="agentAuxSession">Checking…</strong></div></div>
+        <div class="agent-aux-controls"><div class="agent-aux-select-wrap"><label for="agentAuxSelect">CHANGE YOUR AUX STATUS</label><select id="agentAuxSelect" disabled><option value="">Loading active AUX codes…</option></select></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="agent-aux-btn" id="agentAuxClockIn" style="background:#2459ad">Start Session</button><button type="button" class="agent-aux-btn" id="agentAuxApply" disabled>Change AUX</button></div></div>
+        <div class="agent-aux-message" id="agentAuxMessage" role="status" aria-live="polite">Your actual AUX status is separate from your published schedule.</div>
       </section>
       <div class="agent-grid" style="margin-top:18px">
         <section class="agent-card"><h3>Today's Activities &amp; Special Events <span style="float:right;color:#8291a3;font-size:10px;font-weight:600">Today · Schedule-driven</span></h3><div id="agentActivities" class="agent-empty"><strong>No activities or special events today.</strong>Your assigned training and other scheduled activities for today will appear here.</div></section>
@@ -5351,7 +5338,7 @@ async function loadWFMActualAux(force=false){
     const {data:{session}={},error}=await sb.auth.getSession();
     if(error)throw error;
     if(!session?.access_token)throw new Error('WorkSync session expired. Sign in again.');
-    const response=await fetch('/api/worksync-activity',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({action:'get_activity'}),cache:'no-store'});
+    const response=await fetch('/api/worksync-activity',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({action:'list_activity'}),cache:'no-store'});
     const result=await response.json().catch(()=>({}));
     if(!response.ok||result.success===false)throw new Error(result.error||`Activity API returned HTTP ${response.status}.`);
     if(!Array.isArray(result.agents))throw new Error('Activity API did not return an agents array.');
@@ -5788,72 +5775,19 @@ function phtNowSeconds(){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"
 function activitySeconds(t){const p=String(t||"").slice(0,8).split(":");return Number(p[0]||0)*3600+Number(p[1]||0)*60+Number(p[2]||0);}
 function countdownText(seconds){const s=Math.max(0,Math.ceil(seconds));const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return `${String(h).padStart(2,"0")}-${String(m).padStart(2,"0")}-${String(sec).padStart(2,"0")}`;}
 function friendlyStatus(s){const x=String(s||"").toUpperCase();return x==="WORKING"?"WORKING":x||"—";}
-const agentAuxState={codes:[],current:null,loading:false,initialized:false,timer:null,clockTimer:null};
-function agentAuxRequestKey(){return (globalThis.crypto?.randomUUID?.()||`ws-${Date.now()}-${Math.random().toString(36).slice(2)}`);}
-async function agentAuxApi(action,extra={}){
-  const {data:{session}={},error}=await sb.auth.getSession();
-  if(error)throw error;
-  if(!session?.access_token)throw new Error('Your WorkSync session has expired. Sign in again.');
-  const response=await fetch('/api/worksync-activity',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({action,...extra}),cache:'no-store'});
-  const result=await response.json().catch(()=>({}));
-  if(!response.ok||result.success===false)throw new Error(result.error||`Activity API returned HTTP ${response.status}.`);
-  return result;
-}
-function agentAuxElapsed(since){
-  if(!since)return '—';const seconds=Math.max(0,Math.floor((Date.now()-new Date(since).getTime())/1000));
-  const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60),s=seconds%60;
-  return h?`${h}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`:m?`${m}m ${String(s).padStart(2,'0')}s`:`${s}s`;
-}
-function renderAgentAux(){
-  const state=agentAuxState.current,code=state?.aux_code||'—',label=state?.aux_label||code;
-  const current=$('agentAuxCurrent'),elapsed=$('agentAuxElapsed');
-  if(current)current.textContent=label;
-  if(elapsed)elapsed.textContent=state?.state_since?`Time in status: ${agentAuxElapsed(state.state_since)}`:'No active AUX session';
-  const select=$('agentAuxSelect'),apply=$('agentAuxApply');
-  if(select){const selected=select.value;select.innerHTML='<option value="">Select an AUX status…</option>'+agentAuxState.codes.map(c=>`<option value="${escapeHtml(c.code)}">${escapeHtml(c.label||c.code)} (${escapeHtml(c.code)})</option>`).join('');if(agentAuxState.codes.some(c=>c.code===selected))select.value=selected;select.disabled=!agentAuxState.codes.length;}
-  if(apply)apply.disabled=!agentAuxState.codes.length||agentAuxState.loading;
-}
-async function refreshAgentAux(){
-  if(agentAuxState.loading)return;agentAuxState.loading=true;
-  try{const result=await agentAuxApi('get_activity');agentAuxState.current=result.current_activity||null;renderAgentAux();}
-  catch(error){const msg=$('agentAuxMessage');if(msg){msg.textContent=error.message||String(error);msg.classList.add('error');}}
-  finally{agentAuxState.loading=false;renderAgentAux();}
-}
-async function initAgentAux(){
-  const msg=$('agentAuxMessage');
-  if(agentAuxState.initialized){await refreshAgentAux();return;}
-  if(msg){msg.textContent='Initializing actual activity status…';msg.classList.remove('error');}
-  try{
-    const list=await agentAuxApi('list_aux_codes');agentAuxState.codes=Array.isArray(list.codes)?list.codes:[];
-    if(!agentAuxState.codes.some(c=>c.code==='AVAILABLE'))throw new Error('The AVAILABLE AUX code is not active. Ask WFM to enable it before testing.');
-    await agentAuxApi('clock_in',{idempotency_key:agentAuxRequestKey(),timezone:'Asia/Manila',utc_offset_minutes:-480});
-    await refreshAgentAux();
-    if(msg){msg.textContent='Your actual AUX status is active. Changes are recorded separately from your published schedule.';msg.classList.remove('error');}
-    agentAuxState.initialized=true;
-    if(!agentAuxState.timer)agentAuxState.timer=setInterval(()=>{if($('agentHomeView')?.classList.contains('active'))refreshAgentAux();},15000);
-    if(!agentAuxState.clockTimer)agentAuxState.clockTimer=setInterval(()=>{if(agentAuxState.current?.state_since){const el=$('agentAuxElapsed');if(el)el.textContent=`Time in status: ${agentAuxElapsed(agentAuxState.current.state_since)}`;}},1000);
-    renderAgentAux();
-  }catch(error){if(msg){msg.textContent=error.message||String(error);msg.classList.add('error');}console.error('WorkSync agent AUX initialization failed:',error);}
-}
-$('agentAuxApply')?.addEventListener('click',async()=>{
-  const select=$('agentAuxSelect'),button=$('agentAuxApply'),msg=$('agentAuxMessage'),code=select?.value;
-  if(!code)return;
-  if(agentAuxState.current?.aux_code===code){if(msg)msg.textContent='You are already in that AUX status.';return;}
-  agentAuxState.loading=true;if(button)button.disabled=true;if(select)select.disabled=true;
-  if(msg){msg.textContent='Saving AUX change…';msg.classList.remove('error');}
-  try{
-    await agentAuxApi('change_activity',{code,idempotency_key:agentAuxRequestKey()});
-    agentAuxState.loading=false;
-    await refreshAgentAux();
-    if(msg){msg.textContent=`AUX changed to ${agentAuxState.current?.aux_label||code}.`;msg.classList.remove('error');}
-    if(select)select.value='';
-  }catch(error){if(msg){msg.textContent=error.message||String(error);msg.classList.add('error');}}
-  finally{agentAuxState.loading=false;renderAgentAux();}
-});
-
+// Agent-only live AUX controls. Deliberately isolated from WFM Command Center code.
+const agentAuxState={codes:[],current:null,timer:null,clockTimer:null,busy:false};
+function agentAuxElapsed(since){const t=Date.parse(since||'');if(!Number.isFinite(t))return '—';let n=Math.max(0,Math.floor((Date.now()-t)/1000));const h=Math.floor(n/3600);n%=3600;const m=Math.floor(n/60),sec=n%60;return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;}
+function agentAuxMessage(message,type=''){const el=$('agentAuxMessage');if(el){el.textContent=message;el.className=`agent-aux-message ${type}`.trim();}}
+async function agentAuxRequest(action,extra={}){const {data:{session}={},error}=await sb.auth.getSession();if(error)throw error;if(!session?.access_token)throw new Error('WorkSync session expired. Sign in again.');const response=await fetch('/api/worksync-activity',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({action,...extra}),cache:'no-store'});const result=await response.json().catch(()=>({}));if(!response.ok||result.success===false)throw new Error(result.error||`Activity service returned HTTP ${response.status}.`);return result;}
+function renderAgentAux(){const state=agentAuxState.current;const current=$('agentAuxCurrent'),elapsed=$('agentAuxElapsed'),session=$('agentAuxSession'),select=$('agentAuxSelect'),apply=$('agentAuxApply'),clockIn=$('agentAuxClockIn');if(current)current.textContent=state?.current_activity?.aux_label||state?.current_activity?.aux_code||state?.current_activity?.current_status?.replaceAll('_',' ')||'Not clocked in';if(elapsed)elapsed.textContent=agentAuxElapsed(state?.current_activity?.state_since);const open=!!state?.current_activity?.session_id;if(session)session.textContent=open?'Clocked in':'Not clocked in';if(select){const chosen=select.value;select.innerHTML='<option value="">Select AUX status…</option>'+agentAuxState.codes.map(c=>`<option value="${escapeHtml(c.code)}">${escapeHtml(c.label||c.code)}</option>`).join('');if(agentAuxState.codes.some(c=>c.code===chosen))select.value=chosen;select.disabled=!open||agentAuxState.busy||!agentAuxState.codes.length;}if(apply)apply.disabled=!open||agentAuxState.busy||!select?.value;if(clockIn){clockIn.disabled=open||agentAuxState.busy;clockIn.textContent=open?'Session Active':'Start Session';}}
+async function refreshAgentAux(){if(agentAuxState.busy)return;try{const [codes,state]=await Promise.all([agentAuxState.codes.length?Promise.resolve({codes:agentAuxState.codes}):agentAuxRequest('list_aux_codes'),agentAuxRequest('get_activity')]);agentAuxState.codes=codes.codes||[];agentAuxState.current=state;const sync=$('agentAuxSync');if(sync)sync.textContent=`Synced ${new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(new Date())} PHT`;renderAgentAux();}catch(err){const sync=$('agentAuxSync');if(sync)sync.textContent='Activity service unavailable';agentAuxMessage(err?.message||String(err),'error');console.error('Agent AUX refresh failed:',err);}}
+async function startAgentAux(){await refreshAgentAux();if(!agentAuxState.timer)agentAuxState.timer=setInterval(()=>{if($('agentHomeView')?.classList.contains('active'))refreshAgentAux();},15000);if(!agentAuxState.clockTimer)agentAuxState.clockTimer=setInterval(()=>{const el=$('agentAuxElapsed');if(el)el.textContent=agentAuxElapsed(agentAuxState.current?.current_activity?.state_since);},1000);}
+$('agentAuxClockIn')?.addEventListener('click',async()=>{if(agentAuxState.busy)return;agentAuxState.busy=true;renderAgentAux();agentAuxMessage('Starting your WorkSync session…');try{await agentAuxRequest('clock_in',{timezone:'Asia/Manila',utc_offset_minutes:480});agentAuxMessage('WorkSync session started. Your initial AUX is AVAILABLE.','success');agentAuxState.busy=false;await refreshAgentAux();}catch(err){agentAuxMessage(err?.message||String(err),'error');}finally{agentAuxState.busy=false;await refreshAgentAux();renderAgentAux();}});
+$('agentAuxApply')?.addEventListener('click',async()=>{const select=$('agentAuxSelect');const code=select?.value;if(!code||agentAuxState.busy)return;agentAuxState.busy=true;renderAgentAux();agentAuxMessage('Saving your AUX status…');try{await agentAuxRequest('change_activity',{code});agentAuxMessage('AUX status updated.','success');agentAuxState.busy=false;await refreshAgentAux();}catch(err){agentAuxMessage(err?.message||String(err),'error');}finally{agentAuxState.busy=false;renderAgentAux();}});
 async function loadAgentHome(){
   if(!currentProfile?.employee_id)return;
-  await initAgentAux();
+  startAgentAux();
   $("agentNameHeading").textContent=currentProfile.display_name||"Agent";$("agentSubheading").textContent="CCAC · Agent";
   $("agentEmployee").textContent=currentProfile.employee_id;
   const {data:roster}=await sb.from("roster").select("employee_id,name,group_name,subgroup,site,team_leader,lob").eq("employee_id",currentProfile.employee_id).maybeSingle();
