@@ -148,6 +148,30 @@
 </style>
 
 <meta name="worksync-performance-build" content="2026-12-17-perf-r1">
+<style id="worksync-live-aux-monitor-restoration">
+.ws-live-aux-panel{margin:16px 0 18px;padding:18px;background:#fff;border:1px solid #dce5ee;border-radius:15px;box-shadow:0 5px 18px rgba(20,48,76,.045)}
+.ws-live-aux-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:14px;flex-wrap:wrap}
+.ws-live-aux-head h2{margin:0;color:#17324f;font-size:18px;font-weight:850}
+.ws-live-aux-head p{margin:5px 0 0;color:#718197;font-size:11px}
+.ws-live-aux-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#718197;font-size:10px}
+.ws-live-aux-connection{padding:5px 9px;border-radius:999px;background:#eef3f7;color:#53677c;font-weight:850}
+.ws-live-aux-connection.ok{background:#e8f7ef;color:#168354}.ws-live-aux-connection.error{background:#fff0ef;color:#bd3c35}
+.ws-live-aux-meta button{padding:7px 11px;border:1px solid #d7e1eb;border-radius:8px;background:#fff;color:#17324f;font-size:10px;font-weight:800;cursor:pointer}
+.ws-live-aux-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin-bottom:13px}
+.ws-live-aux-kpis>div{padding:10px 12px;border:1px solid #e4ebf1;border-radius:10px;background:#f8fafc;min-width:0}
+.ws-live-aux-kpis strong{display:block;color:#17324f;font-size:22px;line-height:1.1;font-weight:900;font-variant-numeric:tabular-nums}
+.ws-live-aux-kpis span{display:block;margin-top:5px;color:#738398;font-size:10px;font-weight:750}
+.ws-live-aux-table-wrap{overflow:auto;border:1px solid #e2e9ef;border-radius:10px}
+.ws-live-aux-table{width:100%;border-collapse:collapse;min-width:720px}
+.ws-live-aux-table th{padding:10px 12px;background:#f4f7fa;color:#718197;text-align:left;font-size:9px;letter-spacing:.5px;font-weight:900}
+.ws-live-aux-table td{padding:10px 12px;border-top:1px solid #edf1f5;color:#34465b;font-size:11px;font-weight:650}
+.ws-live-aux-table .ws-live-aux-empty{text-align:center;padding:18px;color:#7b8999;font-weight:600}
+.ws-aux-status{display:inline-flex;align-items:center;gap:7px;padding:5px 9px;border-radius:999px;background:#f0f4f7;color:#41566d;font-size:10px;font-weight:850;white-space:nowrap}
+.ws-aux-status:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--aux-dot,#8291a3)}
+.ws-live-aux-foot{margin-top:9px;color:#8592a1;font-size:10px}
+@media(max-width:850px){.ws-live-aux-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.ws-live-aux-head{display:block}.ws-live-aux-meta{margin-top:10px}}
+@media(max-width:480px){.ws-live-aux-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 </head>
 <body>
 
@@ -990,31 +1014,6 @@
               <section class="wfm-live-kpi lunch"><div class="wfm-live-kpi-top"><span class="wfm-live-kpi-num" id="wfmLunchCount">—</span><span class="wfm-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 3v7M7 3v7M10 3v7M7 10v11"/><path d="M17 3c-2 2-3 5-3 8h5M18 3v18"/></svg></span></div><div class="wfm-live-kpi-label">Lunch</div><div class="wfm-live-kpi-meta" id="wfmLunchMeta">—</div></section>
               <section class="wfm-live-kpi other"><div class="wfm-live-kpi-top"><span class="wfm-live-kpi-num" id="wfmOtherCount">—</span><span class="wfm-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M7 2v4M14 2v4M3 9h15"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.5 1"/></svg></span></div><div class="wfm-live-kpi-label">Other</div><div class="wfm-live-kpi-meta" id="wfmOtherMeta">—</div></section>
             </div>
-
-          </section>
-          <aside class="wfm-upnext-panel" aria-labelledby="wfmUpNextTitle">
-            <div class="wfm-upnext-title">
-              <span class="wfm-symbol blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M7 2v4M14 2v4M3 9h15"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.5 1"/></svg></span>
-              <h2 id="wfmUpNextTitle">UP NEXT</h2>
-            </div>
-            <div class="wfm-upnext-interval">
-              <div class="interval-time" id="wfmNextInterval">—</div>
-              <div class="interval-sub">Next scheduled interval</div>
-            </div>
-            <div class="wfm-distribution-card">
-              <div class="wfm-distribution-eyebrow">WORKFORCE DISTRIBUTION</div>
-              <div class="wfm-distribution-total" id="wfmNextScheduled">—</div>
-              <div class="wfm-distribution-caption">Scheduled agents</div>
-              <div class="wfm-dist-bar" id="wfmNextDistBar" aria-label="Next interval workforce distribution"></div>
-              <div class="wfm-distribution-meta" id="wfmNextMeta">—</div>
-            </div>
-            <div class="wfm-upcoming-area">
-              <div class="wfm-upcoming-head"><h3 id="wfmNextBreaks">Upcoming activities</h3><p id="wfmNextBreaksMeta">Next scheduled transitions</p></div>
-              <div class="wfm-upcoming-list" id="wfmUpcomingList"><div class="wfm-upcoming-empty">Reading upcoming scheduled activities…</div></div>
-            </div>
-            <button type="button" class="wfm-view-schedule" id="wfmViewFullSchedule"><span><strong>View full schedule</strong><small>Explore upcoming agents and activity times</small></span><span class="arrow" aria-hidden="true">→</span></button>
-          </aside>
-        </div>
             <div class="wfm-agent-section">
               <div class="wfm-agent-head">
                 <div><h3>Agent activity</h3><span id="wfmStatusHeader" class="wfm-agent-subtitle">Current interval roster</span></div>
@@ -1039,6 +1038,51 @@
                 </table>
               </div>
             </div>
+          </section>
+          <aside class="wfm-upnext-panel" aria-labelledby="wfmUpNextTitle">
+            <div class="wfm-upnext-title">
+              <span class="wfm-symbol blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M7 2v4M14 2v4M3 9h15"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.5 1"/></svg></span>
+              <h2 id="wfmUpNextTitle">UP NEXT</h2>
+            </div>
+            <div class="wfm-upnext-interval">
+              <div class="interval-time" id="wfmNextInterval">—</div>
+              <div class="interval-sub">Next scheduled interval</div>
+            </div>
+            <div class="wfm-distribution-card">
+              <div class="wfm-distribution-eyebrow">WORKFORCE DISTRIBUTION</div>
+              <div class="wfm-distribution-total" id="wfmNextScheduled">—</div>
+              <div class="wfm-distribution-caption">Scheduled agents</div>
+              <div class="wfm-dist-bar" id="wfmNextDistBar" aria-label="Next interval workforce distribution"></div>
+              <div class="wfm-distribution-meta" id="wfmNextMeta">—</div>
+            </div>
+            <div class="wfm-upcoming-area">
+              <div class="wfm-upcoming-head"><h3 id="wfmNextBreaks">Upcoming activities</h3><p id="wfmNextBreaksMeta">Next scheduled transitions</p></div>
+              <div class="wfm-upcoming-list" id="wfmUpcomingList"><div class="wfm-upcoming-empty">Reading upcoming scheduled activities…</div></div>
+            </div>
+            <button type="button" class="wfm-view-schedule" id="wfmViewFullSchedule"><span><strong>View full schedule</strong><small>Explore upcoming agents and activity times</small></span><span class="arrow" aria-hidden="true">→</span></button>
+          </aside>
+        </div>
+<section class="ws-live-aux-panel" id="wsLiveAuxPanel" aria-labelledby="wsLiveAuxTitle">
+          <div class="ws-live-aux-head">
+            <div><h2 id="wsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states from the Activity API · separate from scheduled activities.</p></div>
+            <div class="ws-live-aux-meta"><span id="wsLiveAuxConnection" class="ws-live-aux-connection">Waiting for data</span><span id="wsLiveAuxUpdated">Not yet refreshed</span><button type="button" id="wsLiveAuxRefresh" class="secondary">Refresh</button></div>
+          </div>
+          <div class="ws-live-aux-kpis">
+            <div><strong id="wsAuxTotal">—</strong><span>Tracked agents</span></div>
+            <div><strong id="wsAuxAvailable">—</strong><span>Available</span></div>
+            <div><strong id="wsAuxCalls">—</strong><span>On call</span></div>
+            <div><strong id="wsAuxBreak">—</strong><span>Break</span></div>
+            <div><strong id="wsAuxLunch">—</strong><span>Lunch</span></div>
+            <div><strong id="wsAuxOther">—</strong><span>Other</span></div>
+          </div>
+          <div class="ws-live-aux-table-wrap">
+            <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
+              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th></tr></thead>
+              <tbody id="wsLiveAuxBody"><tr><td colspan="6" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="ws-live-aux-foot" id="wsLiveAuxFoot">Read-only monitoring. Scheduled activities above remain unchanged.</div>
+        </section>
         <section class="wfm-map-panel" id="wfmIntradayMapPanel" aria-labelledby="wfmIntradayMapTitle">
           <div class="wfm-panel-head">
             <div><h2 id="wfmIntradayMapTitle">Intraday Schedule</h2><span id="wfmIntervalHelp">30-minute scheduled interval view · scroll horizontally for the full day</span></div>
@@ -3082,7 +3126,7 @@ async function loadViewData(name){
     else if(name==="tlSchedule") await loadTLTeamSchedule();
     else if(name==="myTeam") await loadMyTeam();
     else if(name==="omHome" || name==="omDailyStaffing" || name==="omMyTLs") await loadOMHome();
-    else if(name==="wfmCommandCenter") await loadWFMCommandCenter();
+    else if(name==="wfmCommandCenter"){ await loadWFMCommandCenter(); await loadLiveAuxMonitor(); startLiveAuxMonitorPolling(); }
     else if(name==="access") await loadAccess();
     else if(name==="requestsHub") { setupRequestsHub(); }
     else if(name==="breakDispersion") { initBreakDispersion(); }
@@ -10013,6 +10057,94 @@ if(nav)nav.addEventListener('click',()=>{
   };
   if('PerformanceObserver'in window){try{const observer=new PerformanceObserver(list=>{for(const e of list.getEntries()){if(e.duration>=100)console.warn('[WorkSync perf] Long task',Math.round(e.duration)+'ms');}});observer.observe({entryTypes:['longtask']});}catch(_){}}
   window.addEventListener('load',()=>setTimeout(()=>console.info('[WorkSync perf] Initial load',window.WorkSyncPerf.summary()),0),{once:true});
+})();
+</script>
+<script id="worksync-live-aux-monitor-restoration-js">
+(function(){
+  const endpoint='/api/worksync-activity';
+  let pollingTimer=null;
+  let requestBusy=false;
+  const statusColors={available:'#16a34a',on_call:'#2563eb',break:'#d97706',lunch:'#dc2626',coaching:'#9333ea',meeting:'#6366f1',training:'#0891b2',back_office:'#64748b',personal:'#ea580c',other:'#78716c',logged_out:'#94a3b8'};
+  const statusLabels={available:'Available',on_call:'On Call',break:'Break',lunch:'Lunch',coaching:'Coaching',meeting:'Meeting',training:'Training',back_office:'Back Office',personal:'Personal',other:'Other',logged_out:'Logged Out'};
+  function el(id){return document.getElementById(id);}
+  function durationSince(value){
+    const start=Date.parse(value||'');
+    if(!Number.isFinite(start))return '—';
+    const seconds=Math.max(0,Math.floor((Date.now()-start)/1000));
+    const h=String(Math.floor(seconds/3600)).padStart(2,'0');
+    const m=String(Math.floor((seconds%3600)/60)).padStart(2,'0');
+    const s=String(seconds%60).padStart(2,'0');
+    return `${h}:${m}:${s}`;
+  }
+  function setConnection(message,kind){
+    const node=el('wsLiveAuxConnection');if(!node)return;
+    node.textContent=message;node.className='ws-live-aux-connection'+(kind?' '+kind:'');
+  }
+  function setCounts(rows){
+    const counts={available:0,on_call:0,break:0,lunch:0,other:0};
+    rows.forEach(row=>{
+      const key=String(row.current_status||'other').toLowerCase();
+      if(key in counts)counts[key]++;else if(key!=='logged_out')counts.other++;
+    });
+    if(el('wsAuxTotal'))el('wsAuxTotal').textContent=String(rows.length);
+    if(el('wsAuxAvailable'))el('wsAuxAvailable').textContent=String(counts.available);
+    if(el('wsAuxCalls'))el('wsAuxCalls').textContent=String(counts.on_call);
+    if(el('wsAuxBreak'))el('wsAuxBreak').textContent=String(counts.break);
+    if(el('wsAuxLunch'))el('wsAuxLunch').textContent=String(counts.lunch);
+    if(el('wsAuxOther'))el('wsAuxOther').textContent=String(counts.other);
+  }
+  function renderRows(rows){
+    const body=el('wsLiveAuxBody');if(!body)return;
+    const selected=String(wfmCommandState?.selectedBranch||'ALL').toUpperCase();
+    const filtered=selected==='ALL'?rows:rows.filter(r=>String(r.lob||'').toUpperCase()===selected);
+    setCounts(filtered);
+    if(!filtered.length){
+      body.innerHTML='<tr><td colspan="6" class="ws-live-aux-empty">No live AUX state records are currently available for this view.</td></tr>';
+      return;
+    }
+    body.innerHTML=filtered.map(row=>{
+      const status=String(row.current_status||'other').toLowerCase();
+      const label=String(row.aux_label||statusLabels[status]||statusLabels.other);
+      const color=statusColors[status]||statusColors.other;
+      const name=String(row.name||'—');
+      return `<tr data-state-since="${escapeHtml(row.state_since||'')}"><td>${escapeHtml(name)}</td><td>${escapeHtml(row.employee_id||'—')}</td><td>${escapeHtml(row.lob||'—')}</td><td>${escapeHtml(row.team_leader||'—')}</td><td><span class="ws-aux-status" style="--aux-dot:${color}">${escapeHtml(label)}</span></td><td>${durationSince(row.state_since)}</td></tr>`;
+    }).join('');
+  }
+  window.loadLiveAuxMonitor=async function(){
+    if(requestBusy||!el('wsLiveAuxPanel'))return;
+    if(!['admin','wfm'].includes(String(currentProfile?.role||'').toLowerCase()))return;
+    requestBusy=true;setConnection('Refreshing…','');
+    try{
+      const {data:{session}={}}=await sb.auth.getSession();
+      if(!session?.access_token)throw new Error('WorkSync session expired. Sign in again.');
+      const response=await fetch(endpoint,{
+        method:'POST',cache:'no-store',
+        headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`,apikey:SUPABASE_KEY},
+        body:JSON.stringify({action:'get_activity'})
+      });
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok||data.success===false)throw new Error(data.error||`Activity API returned HTTP ${response.status}.`);
+      const agents=Array.isArray(data.agents)?data.agents:[];
+      renderRows(agents);
+      setConnection('LIVE · API connected','ok');
+      if(el('wsLiveAuxUpdated'))el('wsLiveAuxUpdated').textContent='Updated '+new Date().toLocaleTimeString('en-US',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit',second:'2-digit'})+' PHT';
+      if(el('wsLiveAuxFoot'))el('wsLiveAuxFoot').textContent=`${agents.length} agent state record${agents.length===1?'':'s'} returned. Refreshes every 30 seconds while Command Center is open.`;
+    }catch(error){
+      setConnection('API ERROR','error');
+      if(el('wsLiveAuxBody'))el('wsLiveAuxBody').innerHTML=`<tr><td colspan="6" class="ws-live-aux-empty">${escapeHtml(error.message||String(error))}</td></tr>`;
+      if(el('wsLiveAuxFoot'))el('wsLiveAuxFoot').textContent='Live AUX monitoring could not be refreshed. Scheduled Command Center data is unaffected.';
+      console.error('[WorkSync Live AUX Monitor]',error);
+    }finally{requestBusy=false;}
+  };
+  window.startLiveAuxMonitorPolling=function(){
+    if(pollingTimer)clearInterval(pollingTimer);
+    pollingTimer=setInterval(()=>{
+      if(document.visibilityState==='visible'&&el('wfmCommandCenterView')?.classList.contains('active'))window.loadLiveAuxMonitor();
+      const rows=el('wsLiveAuxBody');
+      if(rows){rows.querySelectorAll('tr[data-state-since]').forEach(tr=>{const cells=tr.querySelectorAll('td');if(cells.length===6)cells[5].textContent=durationSince(tr.dataset.stateSince);});}
+    },30000);
+  };
+  document.addEventListener('click',event=>{if(event.target?.id==='wsLiveAuxRefresh')window.loadLiveAuxMonitor();if(event.target?.closest?.('#wfmBranchBar .wfm-branch-btn'))setTimeout(()=>window.loadLiveAuxMonitor(),0);});
 })();
 </script>
 </body>
