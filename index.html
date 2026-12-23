@@ -3529,39 +3529,68 @@ function toast(t){let x=document.getElementById("message");if(x)x.innerHTML=`<di
 // the API treats sessions as active for 5 minutes to tolerate browser throttling.
 let workSyncUsageTimer = null;
 let workSyncUsageSessionKey = null;
+let workSyncUsageStarting = false;
+let workSyncUsageHeartbeatBusy = false;
+
 async function workSyncUsageRequest(action){
   const {data:{session}={}} = await sb.auth.getSession();
-  if(!session?.access_token) return null;
-  const request = () => fetch('/api/worksync-usage',{
-    method:'POST',
-    headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},
-    body:JSON.stringify({action,session_key:workSyncUsageSessionKey,client_timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||null})
-  });
-  const response = window.Sentry?.startSpan
-    ? await Sentry.startSpan({name:`WorkSync Usage ${action}`,op:'http.client'},request)
-    : await request();
-  const result = await response.json().catch(()=>({success:false}));
-  if(!response.ok || !result.success) throw new Error(result.error||'Usage telemetry request failed.');
-  return result;
+  if(!session?.access_token) throw new Error('No active authenticated session.');
+  if(!workSyncUsageSessionKey) throw new Error('Usage session key is not initialized.');
+
+  const controller = new AbortController();
+  const timeout = setTimeout(()=>controller.abort(),15000);
+  try{
+    const request = () => fetch('/api/worksync-usage',{
+      method:'POST',
+      cache:'no-store',
+      headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},
+      body:JSON.stringify({action,session_key:workSyncUsageSessionKey,client_timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Manila'}),
+      signal:controller.signal
+    });
+    const response = window.Sentry?.startSpan
+      ? await Sentry.startSpan({name:`WorkSync Usage ${action}`,op:'http.client'},request)
+      : await request();
+    const result = await response.json().catch(()=>({success:false,error:`Usage API returned HTTP ${response.status}.`}));
+    if(!response.ok || !result.success) throw new Error(result.error||`Usage API returned HTTP ${response.status}.`);
+    return result;
+  }catch(error){
+    if(error?.name==='AbortError') throw new Error('Usage telemetry request timed out after 15 seconds.');
+    throw error;
+  }finally{
+    clearTimeout(timeout);
+  }
 }
+
 async function startWorkSyncUsageTracking(){
-  if(!currentUser?.id || !currentProfile?.role) return;
-  if(!workSyncUsageSessionKey){
+  if(!currentUser?.id || !currentProfile?.role || workSyncUsageStarting) return false;
+  workSyncUsageStarting=true;
+  if(workSyncUsageTimer){clearInterval(workSyncUsageTimer);workSyncUsageTimer=null;}
+  try{
     workSyncUsageSessionKey = sessionStorage.getItem('worksync.usageSessionKey');
     if(!workSyncUsageSessionKey){
       workSyncUsageSessionKey = crypto.randomUUID();
       sessionStorage.setItem('worksync.usageSessionKey',workSyncUsageSessionKey);
     }
+    // A heartbeat is valid only after the server confirms this exact session key.
+    await workSyncUsageRequest('start');
+    workSyncUsageTimer = setInterval(async()=>{
+      if(document.visibilityState==='hidden' || workSyncUsageHeartbeatBusy) return;
+      workSyncUsageHeartbeatBusy=true;
+      try{await workSyncUsageRequest('heartbeat');}
+      catch(error){console.warn('[WorkSync Usage] Heartbeat failed:',error.message);}
+      finally{workSyncUsageHeartbeatBusy=false;}
+    },120000);
+    return true;
+  }catch(error){
+    console.warn('[WorkSync Usage] Session start was not recorded; heartbeat disabled:',error.message);
+    if(workSyncUsageTimer){clearInterval(workSyncUsageTimer);workSyncUsageTimer=null;}
+    // Keep the key so a later authenticated retry can resume the same browser session.
+    return false;
+  }finally{
+    workSyncUsageStarting=false;
   }
-  try{ await workSyncUsageRequest('start'); }
-  catch(error){ console.warn('[WorkSync Usage] Session start was not recorded:',error.message); }
-  if(workSyncUsageTimer) clearInterval(workSyncUsageTimer);
-  workSyncUsageTimer = setInterval(async()=>{
-    if(document.visibilityState==='hidden') return;
-    try{ await workSyncUsageRequest('heartbeat'); }
-    catch(error){ console.warn('[WorkSync Usage] Heartbeat failed:',error.message); }
-  },120000);
 }
+
 async function stopWorkSyncUsageTracking(){
   if(workSyncUsageTimer){clearInterval(workSyncUsageTimer);workSyncUsageTimer=null;}
   if(workSyncUsageSessionKey){
@@ -3571,6 +3600,7 @@ async function stopWorkSyncUsageTracking(){
   workSyncUsageSessionKey=null;
   sessionStorage.removeItem('worksync.usageSessionKey');
 }
+
 
 async function loadSession(){
   const nav=performance.getEntriesByType("navigation")[0];
