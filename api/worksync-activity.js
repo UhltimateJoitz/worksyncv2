@@ -30,8 +30,24 @@ function getPool() {
 
 const sql = {
   async query(queryText, params = []) {
-    const result = await getPool().query(queryText, params);
-    return result.rows;
+    try {
+      const result = await getPool().query(queryText, params);
+      return result.rows;
+    } catch (error) {
+      // Log query identity and PostgreSQL diagnostics, never parameter values.
+      console.error('[WorkSync Activity SQL]', {
+        code: error.code || null,
+        severity: error.severity || null,
+        position: error.position || null,
+        routine: error.routine || null,
+        message: error.message || 'Database query failed',
+        detail: error.detail || null,
+        hint: error.hint || null,
+        parameterCount: params.length,
+        queryStart: String(queryText).replace(/\s+/g, ' ').slice(0, 220)
+      });
+      throw error;
+    }
   }
 };
 
@@ -84,6 +100,9 @@ async function authenticate(req) {
   });
 
   if (!authResponse.ok) {
+    console.warn('[WorkSync Activity Auth] Supabase token validation failed', {
+      status: authResponse.status
+    });
     fail('Your WorkSync session is invalid or expired.', 401);
   }
 
@@ -104,7 +123,12 @@ async function authenticate(req) {
   });
 
   if (!profileResponse.ok) {
-    fail('Unable to verify your WorkSync profile.', 403);
+    const diagnostic = await profileResponse.text().catch(() => '');
+    console.error('[WorkSync Activity Auth] Profile lookup rejected', {
+      status: profileResponse.status,
+      body: diagnostic.slice(0, 1200)
+    });
+    fail(`Unable to verify your WorkSync profile (HTTP ${profileResponse.status}).`, 403);
   }
 
   const profiles = await profileResponse.json();
@@ -139,7 +163,12 @@ async function authenticate(req) {
     });
 
     if (!branchResponse.ok) {
-      fail('Unable to verify Operations branch access.', 403);
+      const diagnostic = await branchResponse.text().catch(() => '');
+      console.error('[WorkSync Activity Auth] Branch lookup rejected', {
+        status: branchResponse.status,
+        body: diagnostic.slice(0, 1200)
+      });
+      fail(`Unable to verify Operations branch access (HTTP ${branchResponse.status}).`, 403);
     }
 
     branches = (await branchResponse.json()).map(row => row.branch);
@@ -1034,10 +1063,14 @@ module.exports = async function handler(req, res) {
     });
 
   } catch (error) {
-    console.error(
-      '[WorkSync Activity API]',
-      error.message || error
-    );
+    console.error('[WorkSync Activity API]', {
+      message: error.message || String(error),
+      code: error.code || null,
+      statusCode: error.statusCode || null,
+      detail: error.detail || null,
+      hint: error.hint || null,
+      position: error.position || null
+    });
 
     const status = Number(error.statusCode) || 500;
 
