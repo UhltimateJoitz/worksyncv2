@@ -5940,6 +5940,7 @@ body{min-width:320px}
 .live-aux-header-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:999px;background:#f2f6fa;color:#17324f;font-size:10px;font-weight:900;white-space:nowrap}
 .live-aux-header-pill i{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:var(--aux-color,#16a34a);box-shadow:0 0 0 3px color-mix(in srgb,var(--aux-color,#16a34a) 16%,transparent)}
 .label{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:#7b8da2;font-weight:900}
+.current-aux-summary{display:flex;align-items:center;justify-content:space-between;gap:12px}.current-aux-elapsed{text-align:right;min-width:105px}.current-aux-elapsed-value{font-size:22px;font-weight:900;line-height:1.2;color:#17324f;font-variant-numeric:tabular-nums}@media(max-width:360px){.current-aux-elapsed-value{font-size:19px}.current-aux-elapsed{min-width:90px}}
 .now-card{padding:14px;border-radius:13px;background:#f3faf6;border:1px solid #ccebdc;margin-bottom:12px}
 .now-name{font-size:23px;font-weight:900;color:#0b7a4a;margin-top:5px;line-height:1.15}
 .now-time{font-size:12px;font-weight:900;color:#0b7a4a;margin-top:7px}
@@ -5977,8 +5978,16 @@ body{min-width:320px}
 
   <!-- PRIMARY: current agent status/activity -->
   <div id="currentBlock" class="now-card">
-    <div class="label">Current AUX</div>
-    <div id="currentName" class="now-name">Available</div>
+    <div class="current-aux-summary">
+      <div>
+        <div class="label">Current AUX</div>
+        <div id="currentName" class="now-name">Available</div>
+      </div>
+      <div class="current-aux-elapsed">
+        <div class="label">DURATION</div>
+        <div id="currentAuxElapsed" class="current-aux-elapsed-value">00:00:00</div>
+      </div>
+    </div>
   </div>
 
   <div class="live-aux" id="liveAuxControl">
@@ -6020,7 +6029,7 @@ var auxLabels={AVAILABLE:"Available",ON_CALL:"On Call",BREAK:"Break",LUNCH:"Lunc
 function paintLiveAux(value){var c=auxColors[value]||auxColors.AVAILABLE;var label=auxLabels[value]||"Available";var el=document.getElementById("liveAuxIndicator");if(el){el.style.setProperty("--aux-color",c);el.querySelector("b").textContent=label;}var pill=document.getElementById("liveAuxHeaderPill");if(pill){pill.style.setProperty("--aux-color",c);pill.querySelector("b").textContent=label;}}
 function formatAuxElapsed(ms){var total=Math.max(0,Math.floor(ms/1000));var h=String(Math.floor(total/3600)).padStart(2,"0");var m=String(Math.floor((total%3600)/60)).padStart(2,"0");var sec=String(total%60).padStart(2,"0");return h+":"+m+":"+sec;}
 var liveAuxStartedAt=null;
-function renderLiveAuxTimer(){var elapsed=liveAuxStartedAt?formatAuxElapsed(Date.now()-liveAuxStartedAt):"00:00:00";var value=document.getElementById("liveAuxTimerValue");if(value)value.textContent=elapsed;var currentName=document.getElementById("currentName");var selected=liveAuxSelect&&liveAuxSelect.value||"AVAILABLE";if(currentName)currentName.textContent=auxLabels[selected]||"Available";}
+function renderLiveAuxTimer(){var elapsed=liveAuxStartedAt?formatAuxElapsed(Date.now()-liveAuxStartedAt):"00:00:00";var value=document.getElementById("liveAuxTimerValue");if(value)value.textContent=elapsed;var summaryValue=document.getElementById("currentAuxElapsed");if(summaryValue)summaryValue.textContent=elapsed;var currentName=document.getElementById("currentName");var selected=liveAuxSelect&&liveAuxSelect.value||"AVAILABLE";if(currentName)currentName.textContent=auxLabels[selected]||"Available";}
 function syncLiveAuxTimer(startedAt){liveAuxStartedAt=Number(startedAt)||null;var start=document.getElementById("liveAuxTimerStart");if(start)start.textContent=liveAuxStartedAt?"Started "+new Date(liveAuxStartedAt).toLocaleTimeString("en-GB",{hour12:false}):"Timer starts after confirmation";renderLiveAuxTimer();} setInterval(renderLiveAuxTimer,1000);
 var liveAuxSelect=document.getElementById("liveAuxSelect");
 if(liveAuxSelect){liveAuxSelect.addEventListener("change",function(){paintLiveAux(this.value);window.opener&&window.opener.postMessage({type:"WORKSYNC_AUX_PREVIEW",value:this.value},"*");});}
