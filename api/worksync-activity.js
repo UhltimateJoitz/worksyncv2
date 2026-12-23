@@ -1,3 +1,4 @@
+
 'use strict';
 
 const { Pool } = require('pg');
@@ -367,6 +368,7 @@ async function clockIn(sql, ctx, body) {
     409
   );
 }
+
 async function changeActivity(sql, ctx, body) {
   const employeeId = ctx.role === 'user'
     ? ctx.profile.employee_id
@@ -717,7 +719,7 @@ async function getActivity(sql, ctx, body) {
   const agents = rows.filter(row => canReadEmployee(ctx, row));
 
   const history = await sql.query(
-    `SELECT e.employee_id, r.name, r.lob,
+    `SELECT e.employee_id, r.name, r.lob, r.team_leader,
             e.event_type, e.source, e.occurred_at,
             e.details, c.code AS aux_code, c.label AS aux_label
      FROM public.agent_activity_events e
@@ -737,6 +739,7 @@ async function getActivity(sql, ctx, body) {
     to: to.toISOString()
   };
 }
+
 async function correctActivity(sql, ctx, body) {
   if (ctx.role !== 'admin') {
     fail('Only administrators can correct historical activity.', 403);
