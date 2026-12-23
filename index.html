@@ -7,7 +7,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>WorkSync | Alpha 10</title>
-<meta name="worksync-build" content="BD-DEMO-R6-OVERLAP-RECOVERY-20261215">
+<meta name="worksync-build" content="BD-DEMO-R6-OVERLAP-RECOVERY-ACTIVITY-API-20261223">
 <!-- Sentry browser monitoring. The build step writes the Vercel environment here. -->
 <script src="/sentry-env.js"></script>
 <script>
@@ -232,6 +232,7 @@
     <button class="admin-only" id="scheduleNav">▣ Schedule Management</button>
     <button class="admin-only" id="briefsNav">▦ Coverage &amp; Allocation</button>
     <button class="admin-only" id="verintWorkspaceNav">▦ Command Center</button>
+    <button class="admin-only" id="agentActivityNav">◷ Agent Activity</button>
     <button class="roster-access" id="rosterNav">♙ Roster</button>
     <button class="admin-only" id="requestsNav">✎ Requests</button>
     <button class="admin-only" id="accessNav">⌁ Access</button>    
@@ -1067,7 +1068,32 @@
         </section>
 </section>
 
-     <section id="settingsView" class="view">
+     <section id="agentActivityAdminView" class="view">
+        <div class="heading">
+          <div><h1>Agent Activity</h1><p>Activity API connectivity and active AUX definitions. This verification page is read-only.</p></div>
+          <div class="pill">API · READ ONLY</div>
+        </div>
+        <section class="access-card" style="max-width:1100px">
+          <div class="access-card-head">
+            <div><h2>Supabase AUX Codes</h2><p>Load active AUX codes through the deployed WorkSync Activity API.</p></div>
+            <span class="access-pill unlinked" id="activityApiBadge">NOT TESTED</span>
+          </div>
+          <div class="settings-card-body">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+              <button type="button" class="primary" id="loadAgentAuxCodesBtn">Load AUX Codes</button>
+              <span id="agentAuxCodesStatus" class="status-text muted" role="status" aria-live="polite">Not loaded. No activity records will be changed.</span>
+            </div>
+            <div class="tablewrap">
+              <table class="weektable" aria-label="Active AUX codes">
+                <thead><tr><th>Code</th><th>Label</th><th>Category</th><th>Description</th><th>Sort Order</th></tr></thead>
+                <tbody id="agentAuxCodesTableBody"><tr><td colspan="5">Click “Load AUX Codes” to run the read-only API check.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <section id="settingsView" class="view">
   <div class="heading settings-hub-heading">
     <div>
       <h1>Settings</h1>
@@ -3032,6 +3058,7 @@ chgSetSwapFields();
   document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
   const map={
     verintWorkspace:["verintWorkspaceView","verintWorkspaceNav"],
+    agentActivityAdmin:["agentActivityAdminView","agentActivityNav"],
     scheduleChanges:["scheduleChangesView","scheduleNav"],
     requestsHub:["requestsHubView","requestsNav"],
     home:["homeView","homeNav"],
@@ -3082,6 +3109,7 @@ async function loadViewData(name){
     else if(name==="myTeam") await loadMyTeam();
     else if(name==="omHome" || name==="omDailyStaffing" || name==="omMyTLs") await loadOMHome();
     else if(name==="wfmCommandCenter") await loadWFMCommandCenter();
+    else if(name==="agentActivityAdmin") { /* Explicit button initiates the read-only AUX lookup. */ }
     else if(name==="access") await loadAccess();
     else if(name==="requestsHub") { setupRequestsHub(); }
     else if(name==="breakDispersion") { initBreakDispersion(); }
@@ -5940,7 +5968,6 @@ body{min-width:320px}
 .live-aux-header-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:999px;background:#f2f6fa;color:#17324f;font-size:10px;font-weight:900;white-space:nowrap}
 .live-aux-header-pill i{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:var(--aux-color,#16a34a);box-shadow:0 0 0 3px color-mix(in srgb,var(--aux-color,#16a34a) 16%,transparent)}
 .label{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:#7b8da2;font-weight:900}
-.current-aux-summary{display:flex;align-items:center;justify-content:space-between;gap:12px}.current-aux-elapsed{text-align:right;min-width:105px}.current-aux-elapsed-value{font-size:22px;font-weight:900;line-height:1.2;color:#17324f;font-variant-numeric:tabular-nums}@media(max-width:360px){.current-aux-elapsed-value{font-size:19px}.current-aux-elapsed{min-width:90px}}
 .now-card{padding:14px;border-radius:13px;background:#f3faf6;border:1px solid #ccebdc;margin-bottom:12px}
 .now-name{font-size:23px;font-weight:900;color:#0b7a4a;margin-top:5px;line-height:1.15}
 .now-time{font-size:12px;font-weight:900;color:#0b7a4a;margin-top:7px}
@@ -5978,16 +6005,9 @@ body{min-width:320px}
 
   <!-- PRIMARY: current agent status/activity -->
   <div id="currentBlock" class="now-card">
-    <div class="current-aux-summary">
-      <div>
-        <div class="label">Current AUX</div>
-        <div id="currentName" class="now-name">Available</div>
-      </div>
-      <div class="current-aux-elapsed">
-        <div class="label">DURATION</div>
-        <div id="currentAuxElapsed" class="current-aux-elapsed-value">00:00:00</div>
-      </div>
-    </div>
+    <div class="label">Current AUX</div>
+    <div id="currentName" class="now-name">Available</div>
+    <div id="currentTime" class="now-time">Timer starts after confirmation</div>
   </div>
 
   <div class="live-aux" id="liveAuxControl">
@@ -5997,6 +6017,10 @@ body{min-width:320px}
         <option value="AVAILABLE">Available</option><option value="ON_CALL">On Call</option><option value="BREAK">Break</option><option value="LUNCH">Lunch</option><option value="COACHING">Coaching</option><option value="MEETING">Meeting</option><option value="TRAINING">Training</option><option value="BACK_OFFICE">Back Office</option><option value="PERSONAL">Personal</option><option value="OTHER">Other</option>
       </select>
       <span class="live-aux-indicator" id="liveAuxIndicator" style="--aux-color:#16a34a"><i></i><b>Available</b></span>
+    </div>
+    <div class="live-aux-timer" aria-live="off">
+      <div><div class="live-aux-timer-label">Time in current AUX · local preview</div><div class="live-aux-timer-start" id="liveAuxTimerStart">Timer starts after confirmation</div></div>
+      <div class="live-aux-timer-value" id="liveAuxTimerValue">00:00:00</div>
     </div>
     <button type="button" class="live-aux-confirm" id="liveAuxConfirm">Confirm AUX</button>
   </div>
@@ -6022,11 +6046,11 @@ body{min-width:320px}
 <scr` + `ipt>
 var auxColors={AVAILABLE:"#16a34a",ON_CALL:"#2563eb",BREAK:"#d97706",LUNCH:"#dc2626",COACHING:"#9333ea",MEETING:"#6366f1",TRAINING:"#0891b2",BACK_OFFICE:"#64748b",PERSONAL:"#ea580c",OTHER:"#78716c"};
 var auxLabels={AVAILABLE:"Available",ON_CALL:"On Call",BREAK:"Break",LUNCH:"Lunch",COACHING:"Coaching",MEETING:"Meeting",TRAINING:"Training",BACK_OFFICE:"Back Office",PERSONAL:"Personal",OTHER:"Other"};
-function paintLiveAux(value){var c=auxColors[value]||auxColors.AVAILABLE;var label=auxLabels[value]||"Available";var el=document.getElementById("liveAuxIndicator");if(el){el.style.setProperty("--aux-color",c);el.style.backgroundColor="color-mix(in srgb, "+c+" 11%, white)";el.style.color=c;el.querySelector("b").textContent=label;}var pill=document.getElementById("liveAuxHeaderPill");if(pill){pill.style.setProperty("--aux-color",c);pill.style.backgroundColor="color-mix(in srgb, "+c+" 12%, white)";pill.style.color=c;pill.querySelector("b").textContent=label;}var card=document.getElementById("currentBlock");var name=document.getElementById("currentName");if(card){card.style.backgroundColor="color-mix(in srgb, "+c+" 7%, white)";card.style.borderColor="color-mix(in srgb, "+c+" 28%, white)";}if(name)name.style.color=c;}
+function paintLiveAux(value){var c=auxColors[value]||auxColors.AVAILABLE;var label=auxLabels[value]||"Available";var el=document.getElementById("liveAuxIndicator");if(el){el.style.setProperty("--aux-color",c);el.querySelector("b").textContent=label;}var pill=document.getElementById("liveAuxHeaderPill");if(pill){pill.style.setProperty("--aux-color",c);pill.querySelector("b").textContent=label;}}
 function formatAuxElapsed(ms){var total=Math.max(0,Math.floor(ms/1000));var h=String(Math.floor(total/3600)).padStart(2,"0");var m=String(Math.floor((total%3600)/60)).padStart(2,"0");var sec=String(total%60).padStart(2,"0");return h+":"+m+":"+sec;}
 var liveAuxStartedAt=null;
-function renderLiveAuxTimer(){var elapsed=liveAuxStartedAt?formatAuxElapsed(Date.now()-liveAuxStartedAt):"00:00:00";var summaryValue=document.getElementById("currentAuxElapsed");if(summaryValue)summaryValue.textContent=elapsed;var currentName=document.getElementById("currentName");var selected=liveAuxSelect&&liveAuxSelect.value||"AVAILABLE";if(currentName)currentName.textContent=auxLabels[selected]||"Available";}
-function syncLiveAuxTimer(startedAt){liveAuxStartedAt=Number(startedAt)||null;renderLiveAuxTimer();} setInterval(renderLiveAuxTimer,1000);
+function renderLiveAuxTimer(){var elapsed=liveAuxStartedAt?formatAuxElapsed(Date.now()-liveAuxStartedAt):"00:00:00";var value=document.getElementById("liveAuxTimerValue");if(value)value.textContent=elapsed;var currentName=document.getElementById("currentName");var currentTime=document.getElementById("currentTime");var selected=liveAuxSelect&&liveAuxSelect.value||"AVAILABLE";if(currentName)currentName.textContent=auxLabels[selected]||"Available";if(currentTime)currentTime.textContent=liveAuxStartedAt?"Duration "+elapsed:"Timer starts after confirmation";}
+function syncLiveAuxTimer(startedAt){liveAuxStartedAt=Number(startedAt)||null;var start=document.getElementById("liveAuxTimerStart");if(start)start.textContent=liveAuxStartedAt?"Started "+new Date(liveAuxStartedAt).toLocaleTimeString("en-GB",{hour12:false}):"Timer starts after confirmation";renderLiveAuxTimer();} setInterval(renderLiveAuxTimer,1000);
 var liveAuxSelect=document.getElementById("liveAuxSelect");
 if(liveAuxSelect){liveAuxSelect.addEventListener("change",function(){paintLiveAux(this.value);window.opener&&window.opener.postMessage({type:"WORKSYNC_AUX_PREVIEW",value:this.value},"*");});}
 var liveAuxConfirm=document.getElementById("liveAuxConfirm");
@@ -6087,6 +6111,46 @@ window.addEventListener("message",function(e){
 </body>
 </html>`;
 }
+async function callWorkSyncActivityApi(payload){
+  if(!sb?.auth?.getSession) throw new Error("Supabase session is not available. Sign out and sign in again.");
+  const {data,error}=await sb.auth.getSession();
+  if(error) throw error;
+  const token=data?.session?.access_token;
+  if(!token) throw new Error("Your WorkSync session has expired. Sign in again.");
+  const response=await fetch("/api/worksync-activity",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":`Bearer ${token}`},
+    body:JSON.stringify(payload),
+    cache:"no-store"
+  });
+  let result={};
+  try{result=await response.json();}catch(_){throw new Error(`Activity API returned a non-JSON response (HTTP ${response.status}).`);}
+  if(!response.ok||result.success===false) throw new Error(result.error||`Activity API request failed (HTTP ${response.status}).`);
+  return result;
+}
+
+async function loadAdminAgentAuxCodes(){
+  const button=$("loadAgentAuxCodesBtn"),status=$("agentAuxCodesStatus"),badge=$("activityApiBadge"),body=$("agentAuxCodesTableBody");
+  if(!button||!status||!badge||!body)return;
+  button.disabled=true;button.textContent="Loading…";status.textContent="Calling the deployed read-only AUX lookup…";
+  badge.textContent="CHECKING";badge.className="access-pill unlinked";
+  try{
+    const result=await callWorkSyncActivityApi({action:"list_aux_codes"});
+    const codes=Array.isArray(result.codes)?result.codes:[];
+    body.innerHTML=codes.length?codes.map(code=>`<tr><td><strong>${escapeHtml(code.code||"—")}</strong></td><td>${escapeHtml(code.label||"—")}</td><td>${escapeHtml(code.category||"—")}</td><td>${escapeHtml(code.description||"—")}</td><td>${escapeHtml(code.sort_order??"—")}</td></tr>`).join(""):'<tr><td colspan="5">The API responded successfully, but no active AUX codes were returned.</td></tr>';
+    status.textContent=`Success · ${codes.length} active AUX code(s) loaded from Supabase. No agent activity was changed.`;
+    badge.textContent="API CONNECTED";badge.className="access-pill linked";
+  }catch(error){
+    console.error("WorkSync AUX lookup failed",error);
+    body.innerHTML=`<tr><td colspan="5">${escapeHtml(error.message||String(error))}</td></tr>`;
+    status.textContent="AUX lookup failed. Check the Vercel Function Logs for the matching request.";
+    badge.textContent="API ERROR";badge.className="access-pill none";
+  }finally{button.disabled=false;button.textContent="Load AUX Codes";}
+}
+
+$("agentActivityNav")?.addEventListener("click",()=>showView("agentActivityAdmin"));
+$("loadAgentAuxCodesBtn")?.addEventListener("click",loadAdminAgentAuxCodes);
+
 const WORKSYNC_AUX_OPTIONS={AVAILABLE:"Available",ON_CALL:"On Call",BREAK:"Break",LUNCH:"Lunch",COACHING:"Coaching",MEETING:"Meeting",TRAINING:"Training",BACK_OFFICE:"Back Office",PERSONAL:"Personal",OTHER:"Other"};
 const WORKSYNC_AUX_COLORS={AVAILABLE:"#16a34a",ON_CALL:"#2563eb",BREAK:"#d97706",LUNCH:"#dc2626",COACHING:"#9333ea",MEETING:"#6366f1",TRAINING:"#0891b2",BACK_OFFICE:"#64748b",PERSONAL:"#ea580c",OTHER:"#78716c"};
 let workSyncAuxSelection="AVAILABLE";
@@ -6103,7 +6167,7 @@ function paintAgentAux(value){
   const label=WORKSYNC_AUX_OPTIONS[workSyncAuxSelection],color=WORKSYNC_AUX_COLORS[workSyncAuxSelection];
   const select=$("agentAuxSelect"),indicator=$("agentAuxIndicator"),topPill=$("agentState");
   if(select&&select.value!==workSyncAuxSelection)select.value=workSyncAuxSelection;
-  if(indicator){indicator.style.setProperty("--aux-color",color);indicator.style.backgroundColor=`color-mix(in srgb, ${color} 11%, white)`;indicator.style.color=color;indicator.querySelector("b").textContent=label;}if(topPill){topPill.style.setProperty("--aux-color",color);topPill.style.backgroundColor=`color-mix(in srgb, ${color} 12%, white)`;topPill.style.color=color;topPill.innerHTML=`<i style="width:9px;height:9px;flex:0 0 9px;display:inline-block;border-radius:50%;background:${color};box-shadow:0 0 0 3px ${color}33"></i><b>${label}</b>`;}
+  if(indicator){indicator.style.setProperty("--aux-color",color);indicator.querySelector("b").textContent=label;}if(topPill){topPill.style.setProperty("--aux-color",color);topPill.innerHTML=`<i style="width:9px;height:9px;flex:0 0 9px;display:inline-block;border-radius:50%;background:${color};box-shadow:0 0 0 3px ${color}33"></i><b>${label}</b>`;}
   if(liveScheduleWindow&&!liveScheduleWindow.closed){try{liveScheduleWindow.postMessage({type:"WORKSYNC_AUX_SYNC",value:workSyncAuxSelection,startedAt:workSyncAuxStartedAt},"*");}catch(e){}}
 }
 paintAgentAux(workSyncAuxSelection);
