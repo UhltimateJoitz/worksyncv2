@@ -3,9 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "dependencies": {
-  "@sentry/node": "^11.27.0",
-  "pg": "^8.16.3"
-},
+    "@sentry/node": "^11.27.0",
+    "pg": "^8.16.3"
+  },
   "engines": {
     "node": ">=20"
   },
