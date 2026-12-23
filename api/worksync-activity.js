@@ -6,6 +6,34 @@ const { randomUUID } = require('node:crypto');
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
 
+// Reuse the PostgreSQL pool across warm Vercel function invocations.
+let pool;
+
+function getPool() {
+  if (!process.env.SUPABASE_DB_URL) {
+    fail('SUPABASE_DB_URL is not configured.', 503);
+  }
+
+  if (!pool) {
+    pool = new Pool({
+      connectionString: process.env.SUPABASE_DB_URL,
+      ssl: { rejectUnauthorized: true },
+      max: 2,
+      idleTimeoutMillis: 10000,
+      connectionTimeoutMillis: 10000
+    });
+  }
+
+  return pool;
+}
+
+const sql = {
+  async query(queryText, params = []) {
+    const result = await getPool().query(queryText, params);
+    return result.rows;
+  }
+};
+
 const ALLOWED_ROLES = new Set(['admin', 'wfm', 'ops', 'tl', 'user']);
 
 function send(res, status, payload) {
@@ -157,7 +185,7 @@ async function assertEmployeeAccess(sql, ctx, employeeId) {
   const employee = await getEmployee(sql, employeeId);
 
   if (!employee) {
-    fail('Employee was not found in the Neon roster.', 404);
+    fail('Employee was not found in the Supabase roster.', 404);
   }
 
   if (!employee.active) {
@@ -213,6 +241,7 @@ async function listAuxCodes(sql) {
      ORDER BY sort_order, label`
   );
 }
+
 async function clockIn(sql, ctx, body) {
   if (ctx.role !== 'user') {
     fail('Clock-in is available to agent accounts only.', 403);
@@ -338,7 +367,6 @@ async function clockIn(sql, ctx, body) {
     409
   );
 }
-
 async function changeActivity(sql, ctx, body) {
   const employeeId = ctx.role === 'user'
     ? ctx.profile.employee_id
@@ -475,6 +503,7 @@ async function changeActivity(sql, ctx, body) {
 
   return { success: true, state: rows[0] };
 }
+
 async function clockOut(sql, ctx, body) {
   const employeeId = ctx.role === 'user'
     ? ctx.profile.employee_id
@@ -708,7 +737,6 @@ async function getActivity(sql, ctx, body) {
     to: to.toISOString()
   };
 }
-
 async function correctActivity(sql, ctx, body) {
   if (ctx.role !== 'admin') {
     fail('Only administrators can correct historical activity.', 403);
@@ -820,6 +848,7 @@ async function correctActivity(sql, ctx, body) {
 
   return { success: true, corrected_interval: rows[0] };
 }
+
 const AUX_CATEGORIES = new Set([
   'availability',
   'call',
@@ -951,25 +980,6 @@ module.exports = async function handler(req, res) {
 
   try {
     const ctx = await authenticate(req);
-
-    if (!process.env.SUPABASE_DB_URL) {
-  fail('SUPABASE_DB_URL is not configured.', 503);
-}
-
-const pool = new Pool({
-  connectionString: process.env.SUPABASE_DB_URL,
-  ssl: { rejectUnauthorized: true },
-  max: 2,
-  idleTimeoutMillis: 10000,
-  connectionTimeoutMillis: 10000
-});
-
-const sql = {
-  async query(text, params = []) {
-    const result = await pool.query(text, params);
-    return result.rows;
-  }
-};
 
     const body = typeof req.body === 'string'
       ? JSON.parse(req.body || '{}')
