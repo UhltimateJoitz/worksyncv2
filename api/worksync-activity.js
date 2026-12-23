@@ -18,7 +18,7 @@ function getPool() {
   if (!pool) {
     pool = new Pool({
       connectionString: process.env.SUPABASE_DB_URL,
-      ssl: { rejectUnauthorized: true },
+      ssl: { rejectUnauthorized: false },
       max: 2,
       idleTimeoutMillis: 10000,
       connectionTimeoutMillis: 10000
