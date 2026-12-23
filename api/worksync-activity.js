@@ -1,6 +1,6 @@
 'use strict';
 
-const { neon } = require('@neondatabase/serverless');
+const { Pool } = require('pg');
 const { randomUUID } = require('node:crypto');
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -952,11 +952,24 @@ module.exports = async function handler(req, res) {
   try {
     const ctx = await authenticate(req);
 
-    if (!process.env.NEON_DATABASE_URL) {
-      fail('NEON_DATABASE_URL is not configured.', 503);
-    }
+    if (!process.env.SUPABASE_DB_URL) {
+  fail('SUPABASE_DB_URL is not configured.', 503);
+}
 
-    const sql = neon(process.env.NEON_DATABASE_URL);
+const pool = new Pool({
+  connectionString: process.env.SUPABASE_DB_URL,
+  ssl: { rejectUnauthorized: true },
+  max: 2,
+  idleTimeoutMillis: 10000,
+  connectionTimeoutMillis: 10000
+});
+
+const sql = {
+  async query(text, params = []) {
+    const result = await pool.query(text, params);
+    return result.rows;
+  }
+};
 
     const body = typeof req.body === 'string'
       ? JSON.parse(req.body || '{}')
