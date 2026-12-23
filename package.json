@@ -3,9 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "dependencies": {
-    "@neondatabase/serverless": "^1.0.2",
-    "@sentry/node": "^11.27.0"
-  },
+  "@sentry/node": "^11.27.0",
+  "pg": "^8.13.1"
+},
   "engines": {
     "node": ">=20"
   },
