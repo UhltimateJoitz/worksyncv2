@@ -7,6 +7,46 @@
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>WorkSync | Alpha 10</title>
+<meta name="worksync-build" content="BD-DEMO-R6-OVERLAP-RECOVERY-20261215">
+<!-- Sentry browser monitoring. The build step writes the Vercel environment here. -->
+<script src="/sentry-env.js"></script>
+<script>
+  window.sentryOnLoad = function () {
+    if (!window.Sentry || window.__WORKSYNC_SENTRY_INITIALIZED__) return;
+    window.__WORKSYNC_SENTRY_INITIALIZED__ = true;
+    var build = document.querySelector('meta[name="worksync-build"]')?.content || 'unknown';
+    var environment = window.WORKSYNC_SENTRY_ENV || 'development';
+    Sentry.init({
+      environment: environment,
+      release: 'worksync@' + build,
+      tracesSampleRate: 0.05,
+      sendDefaultPii: false,
+      tracePropagationTargets: [/^\//, /^https:\/\/[^/]*\.supabase\.co\//],
+      beforeSend: function (event) {
+        // Do not send request bodies, cookies, authorization headers, or query strings.
+        if (event.request) {
+          delete event.request.data;
+          delete event.request.cookies;
+          if (event.request.headers) {
+            delete event.request.headers.Authorization;
+            delete event.request.headers.authorization;
+            delete event.request.headers.Cookie;
+            delete event.request.headers.cookie;
+          }
+          if (event.request.url) {
+            try { var u = new URL(event.request.url); u.search = ''; u.hash = ''; event.request.url = u.toString(); } catch (_) {}
+          }
+        }
+        return event;
+      }
+    });
+    // Loader v8+ exposes optional integrations through lazyLoadIntegration.
+    Sentry.lazyLoadIntegration('captureConsoleIntegration')
+      .then(function (integration) { Sentry.addIntegration(integration({ levels: ['error'] })); })
+      .catch(function () { /* Monitoring must never block WorkSync if this optional bundle is unavailable. */ });
+  };
+</script>
+<script src="https://js.sentry-cdn.com/91b78ecf5fb27ff12cfa5700927edbdd.min.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -58,39 +98,56 @@
 :where(input[type="checkbox"], input[type="radio"]):not(:disabled):hover {
   filter: drop-shadow(0 0 4px rgba(33,184,122,.7));
 }
+
+/* Agent AUX selector — shared visual language with the Live Schedule popup */
+.agent-aux-control{margin-top:12px;padding:12px 14px;border:1px solid rgba(190,215,238,.28);border-radius:12px;background:rgba(255,255,255,.075)}
+.agent-aux-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;color:#fff;font-size:12px}
+.agent-aux-heading span{font-size:10px;color:#b9cce0;font-weight:600}
+.agent-aux-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.agent-aux-row select{flex:1 1 150px;min-width:140px;padding:9px 11px;border:1px solid #cbd8e5;border-radius:9px;background:#fff;color:#17324f;font-weight:700;font-size:12px}
+.agent-aux-indicator{display:inline-flex;align-items:center;gap:7px;min-width:112px;padding:8px 10px;border-radius:9px;background:rgba(255,255,255,.96);color:#17324f;font-size:12px}
+.agent-aux-indicator i,.live-aux-indicator i{width:9px;height:9px;display:inline-block;border-radius:50%;background:var(--aux-color,#16a34a);box-shadow:0 0 0 3px color-mix(in srgb,var(--aux-color,#16a34a) 16%,transparent)}
+.agent-aux-confirm{padding:9px 13px;border:0;border-radius:9px;background:#35c58a;color:#062d27;font-weight:800;font-size:11px;cursor:pointer}
+.agent-aux-message{margin-top:7px;color:#b9cce0;font-size:10px;line-height:1.4}
+.agent-aux-timer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:9px;padding:9px 11px;border:1px solid rgba(190,215,238,.22);border-radius:9px;background:rgba(5,20,42,.24)}
+.agent-aux-timer-label{font-size:9px;letter-spacing:.8px;text-transform:uppercase;color:#b9cce0;font-weight:800}
+.agent-aux-timer-value{font-size:20px;line-height:1.1;font-weight:900;letter-spacing:.6px;color:#fff;font-variant-numeric:tabular-nums}
+.agent-aux-timer-start{font-size:9px;color:#b9cce0;margin-top:3px}
 </style>
 
-<style id="worksync-live-aux-monitoring">
-.wfm-aux-live{margin:14px 0 18px;padding:16px 18px;border:1px solid #d8e2ec;border-radius:15px;background:#fff;box-shadow:0 3px 12px rgba(22,48,74,.045)}
-.wfm-aux-live-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:13px}
-.wfm-aux-live-head h2{margin:0;color:#17324f;font-size:15px;font-weight:900;letter-spacing:.35px}
-.wfm-aux-live-head p{margin:4px 0 0;color:#718197;font-size:11px}
-.wfm-aux-live-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#7b8da2;font-size:10px}
-.wfm-aux-live-state{padding:5px 9px;border-radius:20px;background:#e9f8f0;color:#087b50;font-weight:800}
-.wfm-aux-live-state.error{background:#fff0ef;color:#b42318}
-#wfmAuxLiveRefreshBtn{padding:6px 11px;border:1px solid #cbd8e5;border-radius:8px;background:#f8fafc;color:#17324f;font-size:10px;font-weight:800;cursor:pointer}
-.wfm-aux-live-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin-bottom:13px}
-.wfm-aux-live-kpis>div{padding:10px 12px;border:1px solid #e1e8ef;border-radius:10px;background:#f8fafc;min-width:0}
-.wfm-aux-live-kpis strong{display:block;color:#17324f;font-size:22px;line-height:1.15;font-weight:900;font-variant-numeric:tabular-nums}
-.wfm-aux-live-kpis span{display:block;margin-top:4px;color:#65778b;font-size:10px;font-weight:700}
-.wfm-aux-live-table-wrap{max-height:390px;overflow:auto;border:1px solid #e1e8ef;border-radius:10px}
-.wfm-aux-live-table{width:100%;border-collapse:collapse;font-size:11px}
-.wfm-aux-live-table th{position:sticky;top:0;z-index:1;padding:10px;text-align:left;background:#eef2f7;color:#607187;font-size:9px;font-weight:900;letter-spacing:.45px}
-.wfm-aux-live-table td{padding:9px 10px;border-top:1px solid #e8edf2;color:#233b55;white-space:nowrap}
-.wfm-aux-live-table tbody tr:nth-child(even){background:#fbfcfd}
-.wfm-aux-agent{display:block;font-weight:800;color:#17324f}.wfm-aux-id{display:block;margin-top:2px;color:#8795a5;font-size:9px}
-.wfm-aux-pill{display:inline-flex;padding:4px 8px;border-radius:20px;background:#e8f5ed;color:#087b50;font-size:10px;font-weight:900}
-.wfm-aux-pill.on_call{background:#e8f0ff;color:#2459ad}.wfm-aux-pill.break{background:#fff4df;color:#a66300}.wfm-aux-pill.lunch{background:#fff0e9;color:#b34d20}.wfm-aux-pill.other{background:#f0edff;color:#6048a5}.wfm-aux-pill.logged_out{background:#edf0f3;color:#667085}
-@media(max-width:900px){.wfm-aux-live-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:560px){.wfm-aux-live{padding:12px}.wfm-aux-live-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.wfm-aux-live-table-wrap{max-height:320px}}
+<style id="worksync-settings-schedule-hover-fix">
+/* Targeted restoration: Settings and Schedule Management cards stay white at rest and turn navy on hover/focus. */
+#scheduleView .sm-hub-grid > button.sm-hub-card,
+#scheduleView .sm-hub-grid > button#openScheduleManager { background:#fff !important; color:#17324f !important; border-color:#d9e4ee !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card small,
+#scheduleView .sm-hub-grid > button#openScheduleManager small { color:#6c7d91 !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card .sm-hub-icon,
+#scheduleView .sm-hub-grid > button#openScheduleManager .sm-hub-icon { background:#eaf5fb !important; color:#127bb0 !important; filter:none !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card .sm-hub-arrow,
+#scheduleView .sm-hub-grid > button#openScheduleManager .sm-hub-arrow { color:#6c7d91 !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card:is(:hover,:focus-visible),
+#scheduleView .sm-hub-grid > button#openScheduleManager:is(:hover,:focus-visible) { background:#071a31 !important; color:#fff !important; border-color:#071a31 !important; box-shadow:0 0 0 3px rgba(33,184,122,.18),0 0 15px rgba(33,184,122,.34) !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card:is(:hover,:focus-visible) strong,
+#scheduleView .sm-hub-grid > button#openScheduleManager:is(:hover,:focus-visible) strong { color:#fff !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card:is(:hover,:focus-visible) small,
+#scheduleView .sm-hub-grid > button#openScheduleManager:is(:hover,:focus-visible) small { color:#b8cadc !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card:is(:hover,:focus-visible) .sm-hub-icon,
+#scheduleView .sm-hub-grid > button#openScheduleManager:is(:hover,:focus-visible) .sm-hub-icon { background:#123e63 !important; color:#65c6ef !important; filter:none !important; }
+#scheduleView .sm-hub-grid > button.sm-hub-card:is(:hover,:focus-visible) .sm-hub-arrow,
+#scheduleView .sm-hub-grid > button#openScheduleManager:is(:hover,:focus-visible) .sm-hub-arrow { color:#fff !important; }
+#settingsView #settingsMenu > button.settings-menu-card { background:#fff !important; color:#17324f !important; border-color:#d9e4ee !important; }
+#settingsView #settingsMenu > button.settings-menu-card .settings-menu-copy strong { color:#17324f !important; }
+#settingsView #settingsMenu > button.settings-menu-card .settings-menu-copy > span { color:#6c7d91 !important; }
+#settingsView #settingsMenu > button.settings-menu-card .settings-menu-icon { background:#eaf5fb !important; color:#127bb0 !important; filter:none !important; }
+#settingsView #settingsMenu > button.settings-menu-card .settings-menu-arrow { color:#6c7d91 !important; }
+#settingsView #settingsMenu > button.settings-menu-card:is(:hover,:focus-visible) { background:#071a31 !important; color:#fff !important; border-color:#071a31 !important; box-shadow:0 0 0 3px rgba(33,184,122,.18),0 0 15px rgba(33,184,122,.34) !important; }
+#settingsView #settingsMenu > button.settings-menu-card:is(:hover,:focus-visible) .settings-menu-copy strong { color:#fff !important; }
+#settingsView #settingsMenu > button.settings-menu-card:is(:hover,:focus-visible) .settings-menu-copy > span { color:#b8cadc !important; }
+#settingsView #settingsMenu > button.settings-menu-card:is(:hover,:focus-visible) .settings-menu-icon { background:#123e63 !important; color:#65c6ef !important; opacity:1 !important; filter:none !important; }
+#settingsView #settingsMenu > button.settings-menu-card:is(:hover,:focus-visible) .settings-menu-arrow { color:#fff !important; }
 </style>
 
-
-<style id="worksync-agent-aux-controls">
-.agent-aux-panel{margin-top:18px;padding:18px 20px;border:1px solid #d8e2ec;border-radius:15px;background:#fff;box-shadow:0 3px 12px rgba(22,48,74,.045)}
-.agent-aux-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:13px}.agent-aux-head h3{margin:0;color:#17324f;font-size:15px;font-weight:900}.agent-aux-meta{font-size:11px;color:#718197}.agent-aux-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}.agent-aux-current{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:13px;padding:12px;border:1px solid #e1e8ef;border-radius:10px;background:#f8fafc}.agent-aux-current strong{color:#17324f;font-size:16px}.agent-aux-current span{font-size:11px;color:#718197}.agent-aux-select-wrap label{display:block;margin-bottom:6px;color:#607187;font-size:10px;font-weight:900;letter-spacing:.4px}.agent-aux-select-wrap select{width:100%;min-height:40px;padding:8px 10px;border:1px solid #cbd8e5;border-radius:8px;background:#fff;color:#17324f}.agent-aux-btn{min-height:40px;padding:9px 16px;border:0;border-radius:8px;background:#087b50;color:#fff;font-weight:800;cursor:pointer}.agent-aux-btn:disabled{opacity:.55;cursor:not-allowed}.agent-aux-message{min-height:16px;margin-top:10px;color:#718197;font-size:11px}.agent-aux-message.error{color:#b42318}.agent-aux-message.success{color:#087b50}@media(max-width:560px){.agent-aux-controls{grid-template-columns:1fr}.agent-aux-btn{width:100%}}
-</style>
-
+<meta name="worksync-performance-build" content="2026-12-17-perf-r1">
 </head>
 <body>
 
@@ -173,7 +230,7 @@
   <nav class="nav">
     <button class="active" id="homeNav">⌂ Home</button>
     <button class="admin-only" id="scheduleNav">▣ Schedule Management</button>
-    <button class="admin-only" id="briefsNav">☰ Briefs</button>
+    <button class="admin-only" id="briefsNav">▦ Coverage &amp; Allocation</button>
     <button class="admin-only" id="verintWorkspaceNav">▦ Command Center</button>
     <button class="roster-access" id="rosterNav">♙ Roster</button>
     <button class="admin-only" id="requestsNav">✎ Requests</button>
@@ -242,15 +299,15 @@
         <button id="openCommandCenterHome">Open Command Center</button>
       </section>
       <section class="feature real admin-card-only">
-        <div class="icon">📊</div><h2>Briefs Hub</h2>
-        <p>Executive coverage briefs, morning SOD summaries, and agent login timeliness reports.</p>
-        <span class="tag">Reporting</span>
+        <div class="icon">📊</div><h2>Coverage &amp; Allocation</h2>
+        <p>Schedule-based interval coverage and off-phone allocation visibility for CCAC.</p>
+        <span class="tag">Schedule Visibility</span>
         <div class="subgrid">
-          <div class="subcard"><strong>Coverage Brief</strong><span>Hourly agent dispersion</span></div>
-          <div class="subcard"><strong>Login Brief</strong><span>First activity audit</span></div>
-          <div class="subcard"><strong>Export</strong><span>Excel & CSV</span></div>
+          <div class="subcard"><strong>Interval Coverage</strong><span>Scheduled staffing</span></div>
+          <div class="subcard"><strong>Off-phone Allocation</strong><span>Breaks and lunches</span></div>
+          <div class="subcard"><strong>Coverage Export</strong><span>CSV visibility</span></div>
         </div>
-        <button id="openBriefsHome">Open Briefs Hub</button>
+        <button id="openBriefsHome">Open Coverage &amp; Allocation</button>
       </section>
       <section class="feature real admin-card-only">
         <div class="icon">🧪</div><h2>Break Dispersion Engine</h2>
@@ -274,7 +331,7 @@
 <!-- Weekly schedule browser / day detail surface -->
 <section id="scheduleManageView" class="view">
   <div style="margin-bottom:12px">
-    <button type="button" class="secondary" id="scheduleManageBackBtn">← Back to Schedule Management</button>
+    <button type="button" class="secondary" onclick="showView('schedule')">← Schedule Management</button>
   </div>
   <div class="heading">
     <div>
@@ -575,7 +632,7 @@
 </section>
     
     <section id="scheduleEngineView" class="view">
-  <iframe id="scheduleEngineFrame" class="schedule-engine-frame" title="WorkSync WFM Schedule Ingestion" src="schedule-engine.html"></iframe>
+  <iframe id="scheduleEngineFrame" class="schedule-engine-frame" title="WorkSync WFM Schedule Ingestion" src="/schedule-engine.html"></iframe>
   <div id="legacyScheduleManagement" style="display:none !important">
 
       <div class="heading">
@@ -754,7 +811,7 @@
     </section>
     <section id="scheduleChangesView" class="view">
       <div style="margin-bottom:12px">
-        <button type="button" class="secondary" id="scheduleChangesBackBtn">← Back to Schedule Management</button>
+        <button type="button" class="secondary" onclick="showView('schedule')">← Schedule Management</button>
       </div>
       <div style="margin-bottom:12px">
         <h1 style="margin:0">Schedule Changes</h1>
@@ -805,29 +862,11 @@
         <tbody id="chgLogBody"><tr><td colspan="10" class="muted">Load the log to see changes.</td></tr></tbody>
       </table></div>
     </section>
-    <section id="briefsHubView" class="view">
-      <div class="heading">
-        <div><h1>WorkSync Briefs</h1><p>Operational documents generated from schedule, roster, and login data.</p></div>
-        <div class="pill">WFM · BRIEFS</div>
-      </div>
-      <div class="briefs-grid">
-        <button type="button" class="brief-card" id="briefOpenCoverage">
-          <strong>Coverage &amp; allocation</strong>
-          <span>CCAC interval coverage: who is off-phone, who remains available to cover, and where SL risk is elevated.</span>
-        </button>
-        <button type="button" class="brief-card" id="briefOpenAttendance">
-          <strong>Login vs schedule</strong>
-          <span>Intalk login history matched to published schedule: on time, late, absent, leave, OFF and training.</span>
-        </button>
-      </div>
-      <div class="sm-note" style="max-width:960px;margin-top:16px">Briefs grow as a suite. First brief uses published WorkSync schedules. The Login vs schedule brief uses an Intalk login export.</div>
-    </section>
     <section id="coverageBriefView" class="view">
       <div class="heading">
         <div><h1>Coverage &amp; allocation</h1><p>CCAC · compromised 15-minute intervals · who is on break and which breaks are conflicting</p></div>
-        <div class="pill">BRIEF · CCAC</div>
+        <div class="pill">COVERAGE · CCAC</div>
       </div>
-      <div style="margin-bottom:12px"><button type="button" class="secondary" id="coverageBackBriefs">← Back to Briefs</button></div>
       <div class="cov-toolbar">
         <div class="field"><label>Date (PHT)</label><input type="date" id="covDate"></div>
         <button type="button" class="publish" id="covRunBtn">Run brief</button>
@@ -851,70 +890,7 @@
       </div>
       <div class="sm-note" style="margin-top:12px"><strong>How status is set:</strong> Available = scheduled CIT voice agents minus everyone off-phone in the interval (breaks, lunches, BOPs, training, other). Red is below the team minimum of 2 available. Amber is 2 up to the green level. Green is at or above the green level, so green intervals are not listed. A break is conflicting only when removing it would lift cover to a better level. This brief uses the published schedule, so borrowed or manual off-phone counts are not included.</div>
     </section>
-    <section id="loginBriefView" class="view">
-      <div class="heading">
-        <div><h1>Intalk Login vs Schedule</h1><p>WFM attendance reconciliation across CCAC, CMIP, and CDI · presence, tardiness, absence, leave, OFF, and training</p></div>
-        <div class="pill">WFM · MULTI-LOB</div>
-      </div>
-      <div style="margin-bottom:12px"><button type="button" class="secondary" id="loginBackBriefs">← Back to Briefs</button></div>
-      <div class="cov-toolbar">
-        <div class="field"><label>Date (PHT)</label><input type="date" id="liDate"></div>
-        <div class="field"><label>LOB scope</label>
-          <select id="liLob" style="min-width:190px;background:#fff;color:#18304a;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:38px">
-            <option value="ALL">All LOBs</option>
-            <option value="CCAC">CCAC CCAC</option>
-            <option value="CMIP">CCAC CMIP</option>
-            <option value="CDI">CCAC CDI</option>
-          </select>
-        </div>
-        <div class="field"><label>Run</label><select id="liSession" style="min-width:150px;background:#fff;color:#18304a;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:38px"><option value="">Select run…</option><option value="AM">AM check</option><option value="PM">PM check</option><option value="EOS">EOS (final)</option></select></div>
-        <div class="field"><label>Intalk login export (CSV)</label>
-          <div style="display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap">
-            <button type="button" class="secondary" id="liPickBtn">Choose CSV…</button>
-            <span id="liFileName" style="font-size:12px;color:#53677c">No file chosen</span>
-            <input type="file" id="liFile" accept=".csv,text/csv" style="display:none">
-          </div>
-        </div>
-        <button type="button" class="publish" id="liRunBtn">Run attendance check</button>
-        <button type="button" class="secondary" id="liExportBtn" disabled>Export CSV</button>
-      </div>
-      <div id="liMsg"></div>
-      <div class="cov-stat-row" id="liStats" style="display:none">
-        <div class="cov-stat"><b id="liStatPresent">0</b><span>Present · any login</span></div>
-        <div class="cov-stat"><b id="liStatOnTime">0</b><span>Present · on time</span></div>
-        <div class="cov-stat"><b id="liStatLate">0</b><span>Tardy</span></div>
-        <div class="cov-stat"><b id="liStatEarly">0</b><span>Early · outside window</span></div>
-        <div class="cov-stat"><b id="liStatAbsent">0</b><span>Absent · no login</span></div>
-        <div class="cov-stat"><b id="liStatLeave">0</b><span>Leave / OFF / no schedule</span></div>
-        <div class="cov-stat"><b id="liStatTraining">0</b><span>Training agents</span></div>
-      </div>
-      <div class="sm-note" id="liBasis" style="display:none;margin-top:10px"></div>
-      <h3 style="margin:18px 0 6px">Attendance · scheduled to work</h3>
-      <div class="cov-table-wrap"><table class="cov-table">
-        <thead><tr><th>Status</th><th>LOB</th><th>Agent</th><th>Group / Subgroup</th><th>Team Leader</th><th>Shift</th><th>First login</th><th>vs start</th><th>Intalk username</th></tr></thead>
-        <tbody id="liAttBody"><tr><td colspan="9" class="muted">Choose the LOB scope, upload the Intalk export, and run the attendance check.</td></tr></tbody>
-      </table></div>
-      <h3 style="margin:18px 0 6px">Leave · OFF · training status · missing schedule rows</h3>
-      <div class="cov-table-wrap"><table class="cov-table">
-        <thead><tr><th>LOB</th><th>Agent</th><th>Group / Subgroup</th><th>Schedule status</th><th>First login</th><th>Flag / detail</th></tr></thead>
-        <tbody id="liLeaveBody"><tr><td colspan="6" class="muted">—</td></tr></tbody>
-      </table></div>
-      <h3 style="margin:18px 0 6px">Training scheduled</h3>
-      <div class="cov-table-wrap"><table class="cov-table">
-        <thead><tr><th>LOB</th><th>Agent</th><th>Activity</th><th>Time</th></tr></thead>
-        <tbody id="liTrainBody"><tr><td colspan="4" class="muted">—</td></tr></tbody>
-      </table></div>
-      <h3 style="margin:18px 0 6px">Intalk logins outside the selected scheduled population / requiring review</h3>
-      <div class="cov-table-wrap"><table class="cov-table">
-        <thead><tr><th>Intalk username</th><th>Intalk name</th><th>First login</th><th>Queues</th><th>Match / schedule note</th><th>Map to employee ID</th></tr></thead>
-        <tbody id="liOtherBody"><tr><td colspan="6" class="muted">—</td></tr></tbody>
-      </table></div>
-      <div class="sm-note" style="margin-top:12px"><strong>Classification rules:</strong> Working agents are Present / On time when their first login is within 5 minutes after shift start, Tardy when later than 5 minutes, and Early when more than 60 minutes before shift start. An employee without a login is marked Absent only after the report cut-off reaches shift start + 5 minutes; otherwise they remain Not yet due. VL, SL, ML, other non-working schedule statuses, OFF, and missing schedule rows are listed separately. Name matching is exact after normalizing case and punctuation, with the existing username-to-employee-ID map taking priority. Review unmatched Intalk logins before treating the absent count as final.</div>
-
-      
-    </section>
-
-        <section id="agentHomeView" class="view">
+    <section id="agentHomeView" class="view">
       <div class="heading">
         <div><h1>Good day, <span id="agentNameHeading">Agent</span></h1><p id="agentSubheading">CCAC · Agent</p></div>
         <div class="pill" id="agentDatePill">PHT</div>
@@ -933,8 +909,22 @@
             </button>
           </div>
           <div id="agentShiftSub" style="color:#b3cbe0;font-size:13px">Your schedule will appear here once Workforce publishes one.</div>
-          <div class="shiftline"><div><div class="shiftlabel">Scheduled Shift</div><div class="shiftbig" id="agentShift">—</div></div><div class="state" id="agentState">WAITING</div></div>
+          <div class="shiftline"><div><div class="shiftlabel">Scheduled Shift</div><div class="shiftbig" id="agentShift">—</div></div><div class="state" id="agentState" aria-label="Current AUX status" style="display:inline-flex;align-items:center;gap:8px"><i style="width:9px;height:9px;display:inline-block;border-radius:50%;background:#16a34a"></i><b>Available</b></div></div>
           <div class="activitybar"><strong id="agentCurrentActivity">Scheduled Status</strong><span id="agentActivityDetail">—</span></div>
+          <div class="agent-aux-control" id="agentAuxControl">
+            <div class="agent-aux-heading"><strong>My AUX Status</strong><span id="agentAuxSavedNote">Not connected</span></div>
+            <div class="agent-aux-row">
+              <select id="agentAuxSelect" aria-label="Select your AUX status">
+                <option value="AVAILABLE">Available</option><option value="ON_CALL">On Call</option><option value="BREAK">Break</option><option value="LUNCH">Lunch</option><option value="COACHING">Coaching</option><option value="MEETING">Meeting</option><option value="TRAINING">Training</option><option value="BACK_OFFICE">Back Office</option><option value="PERSONAL">Personal</option><option value="OTHER">Other</option>
+              </select>
+              <span class="agent-aux-indicator" id="agentAuxIndicator"><i></i><b>Available</b></span>
+              <button type="button" class="agent-aux-confirm" id="agentAuxConfirm">Confirm</button>
+            </div>
+            <div class="agent-aux-timer" id="agentAuxTimer" aria-live="off">
+              <div><div class="agent-aux-timer-label">Time in current AUX · local preview</div><div class="agent-aux-timer-start" id="agentAuxTimerStart">Timer starts after confirmation</div></div>
+              <div class="agent-aux-timer-value" id="agentAuxTimerValue">00:00:00</div>
+            </div>
+          </div>
         </section>
         <section class="agent-card"><h3>Your Details</h3><div class="detailsgrid">
           <div class="detail"><span>Employee ID</span><strong id="agentEmployee">—</strong></div>
@@ -945,12 +935,6 @@
           <div class="detail"><span>Site</span><strong id="agentSite">—</strong></div>
         </div></section>
       </div>
-      <section class="agent-aux-panel" id="agentAuxPanel" aria-labelledby="agentAuxTitle">
-        <div class="agent-aux-head"><h3 id="agentAuxTitle">My Live AUX Status</h3><span class="agent-aux-meta" id="agentAuxSync">Connecting to activity service…</span></div>
-        <div class="agent-aux-current"><div><span>ACTUAL AUX</span><br><strong id="agentAuxCurrent">Loading…</strong></div><div><span>TIME IN STATUS</span><br><strong id="agentAuxElapsed">—</strong></div><div><span>WORKSYNC SESSION</span><br><strong id="agentAuxSession">Checking…</strong></div></div>
-        <div class="agent-aux-controls"><div class="agent-aux-select-wrap"><label for="agentAuxSelect">CHANGE YOUR AUX STATUS</label><select id="agentAuxSelect" disabled><option value="">Loading active AUX codes…</option></select></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="agent-aux-btn" id="agentAuxClockIn" style="background:#2459ad">Start Session</button><button type="button" class="agent-aux-btn" id="agentAuxApply" disabled>Change AUX</button></div></div>
-        <div class="agent-aux-message" id="agentAuxMessage" role="status" aria-live="polite">Your actual AUX status is separate from your published schedule.</div>
-      </section>
       <div class="agent-grid" style="margin-top:18px">
         <section class="agent-card"><h3>Today's Activities &amp; Special Events <span style="float:right;color:#8291a3;font-size:10px;font-weight:600">Today · Schedule-driven</span></h3><div id="agentActivities" class="agent-empty"><strong>No activities or special events today.</strong>Your assigned training and other scheduled activities for today will appear here.</div></section>
         <section class="agent-card"><h3>Weekly Schedule</h3><div id="agentWeek" class="agent-empty"><strong>No published schedule yet.</strong>Your weekly schedule will appear here.</div></section>
@@ -983,26 +967,6 @@
           <button class="wfm-branch-btn" data-wfm-branch="CMIP">CMIP</button>
           <button class="wfm-branch-btn" data-wfm-branch="CDI">CDI</button>
         </div>
-        <section class="wfm-aux-live" id="wfmAuxLivePanel" aria-labelledby="wfmAuxLiveTitle">
-          <div class="wfm-aux-live-head">
-            <div><h2 id="wfmAuxLiveTitle">LIVE AUX MONITORING</h2><p>Actual agent activity from WorkSync · independent of published schedules</p></div>
-            <div class="wfm-aux-live-meta"><span id="wfmAuxLiveStatus" class="wfm-aux-live-state">Connecting…</span><span id="wfmAuxLiveRefresh">Waiting for first sync</span><button type="button" id="wfmAuxLiveRefreshBtn">Refresh</button></div>
-          </div>
-          <div class="wfm-aux-live-kpis" id="wfmAuxLiveKpis">
-            <div><strong id="wfmAuxTotal">—</strong><span>Agents monitored</span></div>
-            <div><strong id="wfmAuxAvailable">—</strong><span>Available</span></div>
-            <div><strong id="wfmAuxOnCall">—</strong><span>On Call</span></div>
-            <div><strong id="wfmAuxBreak">—</strong><span>Break</span></div>
-            <div><strong id="wfmAuxLunch">—</strong><span>Lunch</span></div>
-            <div><strong id="wfmAuxOther">—</strong><span>Other AUX</span></div>
-          </div>
-          <div class="wfm-aux-live-table-wrap">
-            <table class="wfm-aux-live-table" aria-label="Live agent AUX monitoring">
-              <thead><tr><th>AGENT</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>STARTED AT</th></tr></thead>
-              <tbody id="wfmAuxLiveBody"><tr><td colspan="6" class="wfm-agent-empty">Connecting to live activity data…</td></tr></tbody>
-            </table>
-          </div>
-        </section>
         <div class="wfm-cmd-layout">
           <section class="wfm-now-panel" aria-labelledby="wfmNowTitle">
             <div class="wfm-now-head">
@@ -1074,6 +1038,27 @@
             <button type="button" class="wfm-view-schedule" id="wfmViewFullSchedule"><span><strong>View full schedule</strong><small>Explore upcoming agents and activity times</small></span><span class="arrow" aria-hidden="true">→</span></button>
           </aside>
         </div>
+        <section class="ws-live-aux-panel" id="wsLiveAuxPanel" aria-labelledby="wsLiveAuxTitle">
+          <div class="ws-live-aux-head">
+            <div><h2 id="wsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states from the Activity API · separate from scheduled activities.</p></div>
+            <div class="ws-live-aux-meta"><span id="wsLiveAuxConnection" class="ws-live-aux-connection">Waiting for data</span><span id="wsLiveAuxUpdated">Not yet refreshed</span><button type="button" id="wsLiveAuxRefresh" class="secondary">Refresh</button></div>
+          </div>
+          <div class="ws-live-aux-kpis">
+            <div><strong id="wsAuxTotal">—</strong><span>Tracked agents</span></div>
+            <div><strong id="wsAuxAvailable">—</strong><span>Available</span></div>
+            <div><strong id="wsAuxCalls">—</strong><span>On call</span></div>
+            <div><strong id="wsAuxBreak">—</strong><span>Break</span></div>
+            <div><strong id="wsAuxLunch">—</strong><span>Lunch</span></div>
+            <div><strong id="wsAuxOther">—</strong><span>Other</span></div>
+          </div>
+          <div class="ws-live-aux-table-wrap">
+            <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
+              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th></tr></thead>
+              <tbody id="wsLiveAuxBody"><tr><td colspan="6" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="ws-live-aux-foot" id="wsLiveAuxFoot">Read-only monitoring. Scheduled activities above remain unchanged.</div>
+        </section>
         <section class="wfm-map-panel" id="wfmIntradayMapPanel" aria-labelledby="wfmIntradayMapTitle">
           <div class="wfm-panel-head">
             <div><h2 id="wfmIntradayMapTitle">Intraday Schedule</h2><span id="wfmIntervalHelp">30-minute scheduled interval view · scroll horizontally for the full day</span></div>
@@ -1688,7 +1673,7 @@
     </section>
 
   </main>
-</div>
+</section>
 
 <script>  
     window.WorkSyncSandboxFixtures = (() => {
@@ -2023,17 +2008,29 @@ class WorkSyncBlockedSandboxQuery {
   then(resolve,reject){const result=Promise.resolve({data:null,error:{message:`${this.table} is not enabled in Neon Sandbox. No request was sent to Production.`,code:'WORKSYNC_SANDBOX_TABLE_BLOCKED'}});return result.then(resolve,reject);}
 }
 
+// One browser-wide Supabase client shared by WorkSyncDB and the application data proxy.
+// Saved public connection settings are applied at startup. Saving new settings requires a reload.
+const SUPABASE_DEFAULT_URL = "https://zjlauzyixseebifyvvvz.supabase.co";
+const SUPABASE_DEFAULT_KEY = "sb_publishable_cFJ4HQ5nSa3T5GDYJl56sw_OUpXHF7l";
+// Keep authentication on the known-good project credentials used by the previous working build.
+// Do not let stale locally saved settings override the API key used for sign-in.
+const SUPABASE_URL = SUPABASE_DEFAULT_URL;
+const SUPABASE_KEY = SUPABASE_DEFAULT_KEY;
+window.SUPABASE_URL = SUPABASE_URL;
+window.SUPABASE_KEY = SUPABASE_KEY;
+const rawSb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage }
+});
+
 window.WorkSyncDB = (() => {
-  const SUPABASE_DEFAULT_URL = "https://zjlauzyixseebifyvvvz.supabase.co";
-  const SUPABASE_DEFAULT_KEY = "sb_publishable_cFJ4HQ5nSa3T5GDYJl56sw_OUpXHF7l";
   const NEON_TABLES = new Set(['roster','schedule_versions','schedules','schedule_activities','schedule_change_log']);
   let activeEnv = localStorage.getItem('worksync.active_db_env') || 'production';
-  let supabaseUrl = localStorage.getItem('worksync.supabase_url') || SUPABASE_DEFAULT_URL;
-  let supabaseKey = localStorage.getItem('worksync.supabase_key') || SUPABASE_DEFAULT_KEY;
+  let supabaseUrl = SUPABASE_URL;
+  let supabaseKey = SUPABASE_KEY;
   // Remove legacy client-side Neon credentials. The database URL must exist only in Vercel env vars.
   localStorage.removeItem('worksync.neon_db_url');
   localStorage.removeItem('worksync.neon_http_endpoint');
-  let realSupabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+  const realSupabaseClient = rawSb;
   let sandboxStore = new WorkSyncSandboxStore(window.WorkSyncSandboxFixtures);
   let lastNeonHealth = null;
 
@@ -2041,14 +2038,50 @@ window.WorkSyncDB = (() => {
     const {data:{session}={},error:sessionError}=await realSupabaseClient.auth.getSession();
     if(sessionError) throw sessionError;
     if(!session?.access_token) throw new Error('Sign in to WorkSync before using Neon Sandbox.');
-    const response=await fetch('/api/worksync-sandbox',{
-      method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},
-      body:JSON.stringify(payload),cache:'no-store'
-    });
-    const body=await response.json().catch(()=>({}));
-    if(!response.ok) throw new Error(body.error||`Neon Sandbox API returned HTTP ${response.status}.`);
-    if(body.error) throw new Error(body.error);
-    return body;
+    const startedAt = performance.now();
+    const endpoint = '/api/worksync-sandbox';
+    try {
+      const requestOptions = {
+        method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},
+        body:JSON.stringify(payload),cache:'no-store'
+      };
+      const performRequest = async (span) => {
+        const response = await fetch(endpoint, requestOptions);
+        if (span && typeof span.setAttribute === 'function') {
+          span.setAttribute('http.request.method', 'POST');
+          span.setAttribute('http.response.status_code', response.status);
+          span.setAttribute('server.address', window.location.host);
+        }
+        return response;
+      };
+      const response = window.Sentry && typeof Sentry.startSpan === 'function'
+        ? await Sentry.startSpan({ name:'POST /api/worksync-sandbox', op:'http.client' }, performRequest)
+        : await performRequest(null);
+      const durationMs = Math.round(performance.now() - startedAt);
+      if (window.Sentry) {
+        Sentry.addBreadcrumb({ category:'worksync.api', type:'http', level:response.ok ? 'info' : 'warning',
+          message:'Neon sandbox API response', data:{ method:'POST', endpoint:endpoint, status_code:response.status, duration_ms:durationMs } });
+        // Avoid flooding Sentry with expected auth/validation errors. Capture server failures only.
+        if (response.status >= 500) Sentry.captureMessage('WorkSync Neon API returned HTTP ' + response.status, { level:'error', tags:{ component:'neon-api' }, extra:{ duration_ms:durationMs } });
+        if (durationMs >= 8000) Sentry.captureMessage('WorkSync Neon API request was unusually slow', { level:'warning', tags:{ component:'neon-api' }, extra:{ duration_ms:durationMs } });
+      }
+      const body=await response.json().catch(()=>({}));
+      if(!response.ok) {
+        const httpError = new Error(body.error||`Neon Sandbox API returned HTTP ${response.status}.`);
+        httpError.__worksyncHttpStatus = response.status;
+        throw httpError;
+      }
+      if(body.error) throw new Error(body.error);
+      return body;
+    } catch (error) {
+      const httpStatus = Number(error && error.__worksyncHttpStatus) || 0;
+      // 5xx has already been represented by a bounded message event; don't duplicate it.
+      // Expected 4xx responses are not exception events. Network/unexpected errors are captured.
+      if (window.Sentry && !httpStatus) {
+        Sentry.captureException(error, { tags:{ component:'neon-api', action:String(payload?.action || 'unknown') }, extra:{ endpoint:endpoint, duration_ms:Math.round(performance.now()-startedAt) } });
+      }
+      throw error;
+    }
   }
 
   function getEnvironment() { return activeEnv; }
@@ -2100,23 +2133,22 @@ window.WorkSyncDB = (() => {
     getConfig:()=>({supabaseUrl,supabaseKey,sandboxMode:'server'}),
     getNeonHealth:()=>lastNeonHealth,
     saveConfig:(cfg)=>{
-      if(cfg.supabaseUrl){supabaseUrl=cfg.supabaseUrl;localStorage.setItem('worksync.supabase_url',cfg.supabaseUrl);}
-      if(cfg.supabaseKey){supabaseKey=cfg.supabaseKey;localStorage.setItem('worksync.supabase_key',cfg.supabaseKey);}
+      // Authentication and production data use the canonical project configured in this build.
+      // Reject alternate credentials here rather than persisting values that could break sign-in.
+      const requestedUrl=String(cfg.supabaseUrl||'').trim();
+      const requestedKey=String(cfg.supabaseKey||'').trim();
+      if ((requestedUrl && requestedUrl !== SUPABASE_DEFAULT_URL) || (requestedKey && requestedKey !== SUPABASE_DEFAULT_KEY)) {
+        return { saved:false, requiresReload:false, error:'This WorkSync build is locked to its configured Supabase project. Custom project credentials are not supported by the shared-client configuration.' };
+      }
+      localStorage.removeItem('worksync.supabase_url');
+      localStorage.removeItem('worksync.supabase_key');
       localStorage.removeItem('worksync.neon_db_url');localStorage.removeItem('worksync.neon_http_endpoint');
-      realSupabaseClient=supabase.createClient(supabaseUrl,supabaseKey);
+      return { saved:true, requiresReload:true };
     }
   };
 })();
 
-const SUPABASE_URL = "https://zjlauzyixseebifyvvvz.supabase.co";
-const SUPABASE_KEY = "sb_publishable_cFJ4HQ5nSa3T5GDYJl56sw_OUpXHF7l";
-window.SUPABASE_URL = SUPABASE_URL;
-window.SUPABASE_KEY = SUPABASE_KEY;
-// Authentication and production data use the canonical Supabase client directly.
-// Do not route Supabase Auth through the legacy database proxy or saved environment overrides.
-const rawSb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage }
-});
+// Authentication and production data share the single Supabase client initialized above.
 const NEON_SANDBOX_TABLES = new Set(['roster','schedule_versions','schedules','schedule_activities','schedule_change_log']);
 const SUPABASE_IDENTITY_READ_TABLES = new Set(['profiles','user_branches']);
 const sb = new Proxy(rawSb, {
@@ -2164,7 +2196,7 @@ window.WorkSyncModules = (() => {
 WorkSyncModules.register('break-dispersion', { label: 'Break Dispersion', dependencies: ['Supabase Auth', 'schedule_versions', 'schedules', 'schedule_activities'], entryView: 'breakDispersion' });
 
 window.WorkSyncEnvironment = (() => {
-  const CONTROL_ENDPOINT = `${SUPABASE_URL}/functions/v1/environment-control`;
+  const CONTROL_ENDPOINT = `${window.SUPABASE_URL}/functions/v1/environment-control`;
 
   function current() {
     return window.WorkSyncDB ? window.WorkSyncDB.getEnvironment() : (localStorage.getItem('worksync.active_db_env') || 'production');
@@ -2210,51 +2242,27 @@ window.WorkSyncEnvironment = (() => {
 </script>
 <script>
 /* BEGIN inlined: src/modules/break-dispersion-engine.js (source of truth; keep identical, see tests/test_single_file_build.py) */
-/*
- * WorkSync Break Dispersion Engine (re-dispersion of an EXISTING schedule)
- *
- * Scope: Break 1, Lunch 1, Break 2, Lunch 2 only. BOP is owned by the scheduler:
- * it is never moved, never validated, and is treated as a fixed block that
- * breaks/lunches may not overlap.
- *
- * Guarantees (enforced by construction, verified by tests/test_dispersion_engine.js):
- *  - Nothing is invented or dropped: same activities, same durations, same order.
- *  - Anything starting before (now + lead) is frozen (finished or in progress).
- *  - A terminal activity (ends exactly at end of shift) is anchored and never moved.
- *  - Moved activities stay inside the shift, never overlap each other or BOP,
- *    and never get tighter spacing than min(original gap, minGap).
- *  - Agents with dirty/unusable rows are NOT modified; they are returned in `flagged`.
- *  - Pure + deterministic: same input -> same output. No DOM, no network, no DB.
- */
+/* WorkSync Break Dispersion Engine — partial activity rows are valid. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.WorkSyncDispersionEngine = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-
   const KEYS = ['break1', 'lunch1', 'break2', 'lunch2'];
   const GRID = 15;
   const DEFAULTS = {
     durations: { break1: 15, lunch1: 30, break2: 15, lunch2: 30 },
-    leadMin: 0,          // activities starting before now+lead are frozen
-    maxMoveMin: 60,      // max distance any activity may move from its scheduled start
-    minGapMin: 30,       // spacing floor between consecutive activities (never tighter than original)
-    edgeBufferMin: 15,   // keep moved activities this far from shift start / end (never tighter than original)
-    minAvailable: null,  // optional soft coverage floor: on-shift - pulledOff - off-phone >= minAvailable
-    pulledOff: 0,        // agents pulled off the phone for the whole day (training etc.), subtracted from coverage
-    clashAt: 4,          // a slot with this many break/lunch/BOP off at once counts as a clash; the engine never adds clashes
-    movePenalty: 0.001,  // tiny tie-breaker: prefer staying put
-    maxPasses: 25
+    leadMin: 0, maxMoveMin: 120, minGapMin: 30, edgeBufferMin: 15,
+    minAvailable: null, pulledOff: 0, clashAt: 4, movePenalty: 0.02, maxPasses: 40
   };
-
-  // ---------- parsing helpers (shared with the UI later) ----------
   function parseClock(s) {
     const m = /^\s*(\d{1,2}):(\d{2})\s*(AM|PM)?\s*$/i.exec(String(s == null ? '' : s));
     if (!m) return null;
-    let h = +m[1]; const mi = +m[2]; const ap = (m[3] || '').toUpperCase();
-    if (mi > 59 || h > 24) return null;
+    let h = +m[1]; const mi = +m[2], ap = (m[3] || '').toUpperCase();
+    if (mi > 59 || h > 24 || (h === 24 && mi !== 0)) return null;
     if (ap === 'PM' && h < 12) h += 12;
     if (ap === 'AM' && h === 12) h = 0;
+    if (!ap && h > 23) return null;
     return h * 60 + mi;
   }
   function parseRange(s) {
@@ -2263,7 +2271,7 @@ window.WorkSyncEnvironment = (() => {
     const parts = t.split(/\s+-\s+|-/).map(x => x.trim()).filter(Boolean);
     if (parts.length !== 2) return { bad: true, raw: t };
     const a = parseClock(parts[0]), b = parseClock(parts[1]);
-    if (a == null || b == null) return { bad: true, raw: t };
+    if (a == null || b == null || b <= a) return { bad: true, raw: t };
     return { start: a, end: b };
   }
   function fmt(min) {
@@ -2271,64 +2279,43 @@ window.WorkSyncEnvironment = (() => {
     const m = ((Math.round(min) % 1440) + 1440) % 1440;
     return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   }
-
-  /** Build an engine agent from a raw scheduler row {employee_id,name,shift,cells[5]}. */
   function agentFromRow(row) {
     const out = { employee_id: row.employee_id, name: row.name, group: row.group || null,
-                  shiftStart: null, shiftEnd: null, activities: {}, bop: null, fixed: [], rawProblems: [] };
+      shiftStart: null, shiftEnd: null, activities: {}, bop: null, fixed: [], rawProblems: [] };
     const shift = String(row.shift || '').trim();
-    if (/^off$/i.test(shift) || !shift) { out.off = true; }
+    if (/^off$/i.test(shift) || !shift) out.off = true;
     else {
       const r = parseRange(shift);
       if (r.start == null) out.rawProblems.push('UNPARSEABLE_SHIFT');
       else { out.shiftStart = r.start; out.shiftEnd = r.end; }
     }
-    const cells = row.cells || [];
-    KEYS.forEach((k, i) => {
-      const r = parseRange(cells[i]);
-      if (r.bad) { out.rawProblems.push('UNPARSEABLE_' + k.toUpperCase()); out.activities[k] = null; }
-      else out.activities[k] = r.empty ? null : { start: r.start, end: r.end };
+    (row.cells || []).slice(0, 4).forEach((cell, i) => {
+      const r = parseRange(cell), k = KEYS[i];
+      if (r.bad) out.rawProblems.push('UNPARSEABLE_' + k.toUpperCase());
+      out.activities[k] = r.empty || r.bad ? null : { start: r.start, end: r.end };
     });
-    const b = parseRange(cells[4]);
-    out.bop = (b.start != null) ? { start: b.start, end: b.end } : null; // never validated
+    const b = parseRange((row.cells || [])[4]);
+    out.bop = b.start != null ? { start: b.start, end: b.end } : null;
     return out;
   }
-
-  // ---------- validation (core four only) ----------
-  function validateAgent(a, opts) {
-    const problems = a.rawProblems ? a.rawProblems.slice() : [];
-    const anyCore = KEYS.some(k => a.activities[k]);
-    if (a.off) { if (anyCore) problems.push('BREAKS_ON_OFF_DAY'); return problems; }
-    if (a.shiftStart == null || a.shiftEnd == null) return problems.length ? problems : ['NO_SHIFT'];
-    if (a.shiftEnd <= a.shiftStart) { problems.push('OVERNIGHT_OR_INVALID_SHIFT'); return problems; }
-    if (!anyCore) { problems.push('NO_BREAKS_ON_WORKING_DAY'); return problems; }
-    let prevEnd = -Infinity;
-    for (const k of KEYS) {
-      const p = a.activities[k];
-      if (!p) { problems.push('MISSING_' + k.toUpperCase()); continue; }
-      if (p.end - p.start !== opts.durations[k]) problems.push('NONSTANDARD_DURATION_' + k.toUpperCase());
-      if (p.start < a.shiftStart || p.end > a.shiftEnd) problems.push('OUTSIDE_SHIFT_' + k.toUpperCase());
-      if (p.start < prevEnd) problems.push('ORDER_OR_OVERLAP_' + k.toUpperCase());
-      prevEnd = p.end;
-    }
-    return problems;
-  }
-
-  // ---------- occupancy ----------
   function bucketOf(m) { return Math.floor(m / GRID); }
-  function addOcc(occ, s, e, d) { for (let b = bucketOf(s); b * GRID < e; b++) occ.set(b, (occ.get(b) || 0) + d); }
-
-  function obstaclesOf(a) { // blocks the engine never moves: BOP (scheduler-owned) + training/other off-phone time
-    const o = []; if (a.bop) o.push(a.bop); (a.fixed || []).forEach(f => o.push(f)); return o;
+  function addOcc(occ, s, e, d) {
+    if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) return;
+    for (let b = bucketOf(s); b * GRID < e; b++) occ.set(b, (occ.get(b) || 0) + d);
   }
-  /** Coverage picture for the part of the day still ahead of `now`. */
+  function obstaclesOf(a) {
+    const out = [];
+    if (a.bop) out.push(a.bop);
+    (a.fixed || []).forEach(x => { if (x && Number.isFinite(x.start) && Number.isFinite(x.end) && x.end > x.start) out.push(x); });
+    return out;
+  }
   function metrics(agents, now, minAvail, pulled, clashAt) {
     const occ = new Map(), occB = new Map(), on = new Map();
     agents.forEach(a => {
-      KEYS.forEach(k => { const p = a.activities[k]; if (p) { addOcc(occ, p.start, p.end, 1); addOcc(occB, p.start, p.end, 1); } });
-      obstaclesOf(a).forEach(o => addOcc(occ, o.start, o.end, 1));
+      KEYS.forEach(k => { const p = a.activities && a.activities[k]; if (p) { addOcc(occ, p.start, p.end, 1); addOcc(occB, p.start, p.end, 1); } });
+      obstaclesOf(a).forEach(p => addOcc(occ, p.start, p.end, 1));
       if (a.bop) addOcc(occB, a.bop.start, a.bop.end, 1);
-      if (!a.off && a.shiftStart != null && a.shiftEnd > a.shiftStart) addOcc(on, a.shiftStart, a.shiftEnd, 1);
+      if (!a.off && Number.isFinite(a.shiftStart) && a.shiftEnd > a.shiftStart) addOcc(on, a.shiftStart, a.shiftEnd, 1);
     });
     let C = 0; for (const v of on.values()) C = Math.max(C, v);
     let peakOff = 0, sumCubes = 0, lowest = Infinity, below = 0, clash = 0;
@@ -2340,155 +2327,182 @@ window.WorkSyncEnvironment = (() => {
       const m = (C - cnt) + pulled + n; sumCubes += m * m * m;
       if (minAvail != null && avail < minAvail) below++;
     }
-    return { peakOff, lowestAvailable: lowest === Infinity ? null : lowest, sumCubes, bucketsBelowMinAvail: below, clashBuckets: clash };
+    return { peakOff, lowestAvailable: lowest === Infinity ? null : lowest, sumCubes,
+      bucketsBelowMinAvail: below, clashBuckets: clash };
   }
-
-  // ---------- core ----------
   function disperse(inputAgents, nowMin, userOpts) {
     const opts = Object.assign({}, DEFAULTS, userOpts || {});
     opts.durations = Object.assign({}, DEFAULTS.durations, (userOpts || {}).durations || {});
-    const agents = inputAgents.map(a => JSON.parse(JSON.stringify(a)));
+    opts.maxMoveMin = Math.max(0, Number(opts.maxMoveMin) || DEFAULTS.maxMoveMin);
+    opts.maxPasses = Math.max(1, Math.min(100, Number(opts.maxPasses) || DEFAULTS.maxPasses));
+    const agents = (inputAgents || []).map(a => JSON.parse(JSON.stringify(a)));
+    agents.forEach(a => { a.activities = a.activities || {}; KEYS.forEach(k => { if (!(k in a.activities)) a.activities[k] = null; }); a.fixed = a.fixed || []; });
     const original = JSON.parse(JSON.stringify(agents));
-    const flagged = [], work = [];
+    const flagged = [], work = [], warnings = [];
+    const freezeBefore = Number(nowMin || 0) + Number(opts.leadMin || 0);
 
     agents.forEach(a => {
-      const problems = validateAgent(a, opts);
-      if (a.off && !problems.length) return; // genuinely off: ignore silently
-      if (problems.length) { flagged.push({ employee_id: a.employee_id, name: a.name, problems }); return; }
-      work.push(a);
+      const problems = (a.rawProblems || []).slice();
+      if (a.off) { if (KEYS.some(k => a.activities[k])) flagged.push({employee_id:a.employee_id,name:a.name,problems:problems.concat('BREAKS_ON_OFF_DAY')}); return; }
+      if (!Number.isFinite(a.shiftStart) || !Number.isFinite(a.shiftEnd) || a.shiftEnd <= a.shiftStart) {
+        flagged.push({employee_id:a.employee_id,name:a.name,problems:problems.concat('NO_USABLE_SHIFT')}); return;
+      }
+      if (problems.length) { flagged.push({employee_id:a.employee_id,name:a.name,problems}); return; }
+      const present = KEYS.filter(k => a.activities[k]);
+      if (!present.length) { flagged.push({employee_id:a.employee_id,name:a.name,problems:['NO_BREAK_ACTIVITIES']}); return; }
+      // Do not exclude an otherwise valid voice agent merely because the source
+      // schedule contains an ordering conflict/overlap. The sequence optimizer
+      // below can resolve conflicts involving eligible movable activities.
+      // Invalid ranges are still rejected explicitly; overlaps among locked
+      // activities are retained as-is rather than guessed or rewritten.
+      const invalidRange = present.some(k => {
+        const p = a.activities[k];
+        return !Number.isFinite(p.start) || !Number.isFinite(p.end) || p.end <= p.start;
+      });
+      if (invalidRange) { flagged.push({employee_id:a.employee_id,name:a.name,problems:['ACTIVITY_ORDER_OR_OVERLAP']}); return; }
+      const lastKey = present[present.length - 1], last = a.activities[lastKey];
+      a._presentKeys = present;
+      a._movableKeys = present.filter(k => {
+        const p = a.activities[k];
+        const durationOK = p.end - p.start === opts.durations[k];
+        const withinShift = p.start >= a.shiftStart && p.end <= a.shiftEnd;
+        const terminal = k === lastKey && p.end === a.shiftEnd;
+        if (!durationOK || !withinShift) warnings.push({employee_id:a.employee_id,key:k,reason:!durationOK?'NONSTANDARD_DURATION':'OUTSIDE_SHIFT'});
+        return durationOK && withinShift && p.start >= freezeBefore && !terminal;
+      });
+      a._lastPresentKey = lastKey;
+      work.push(a); // Missing optional activity keys are not an exclusion.
     });
 
-    // coverage (on-shift) per bucket, from every agent with a usable shift
     const on = new Map();
-    agents.forEach(a => { if (!a.off && a.shiftStart != null && a.shiftEnd > a.shiftStart) addOcc(on, a.shiftStart, a.shiftEnd, 1); });
-
-    // occupancy from everything that currently exists (flagged agents + BOP still occupy the phone)
-    const occ = new Map(), occB = new Map();   // occB = breaks/lunches/BOP only (what the clash count measures)
+    agents.forEach(a => { if (!a.off && Number.isFinite(a.shiftStart) && a.shiftEnd > a.shiftStart) addOcc(on, a.shiftStart, a.shiftEnd, 1); });
+    const occ = new Map(), occB = new Map();
     agents.forEach(a => {
-      KEYS.forEach(k => { const p = a.activities[k]; if (p) { addOcc(occ, p.start, p.end, 1); addOcc(occB, p.start, p.end, 1); } });
-      obstaclesOf(a).forEach(o => addOcc(occ, o.start, o.end, 1));
-      if (a.bop) addOcc(occB, a.bop.start, a.bop.end, 1);
+      KEYS.forEach(k => { const p = a.activities[k]; if (p) { addOcc(occ,p.start,p.end,1); addOcc(occB,p.start,p.end,1); } });
+      obstaclesOf(a).forEach(p => addOcc(occ,p.start,p.end,1));
+      if (a.bop) addOcc(occB,a.bop.start,a.bop.end,1);
     });
+    let C = 0; for (const v of on.values()) C = Math.max(C,v);
 
-    const freezeBefore = nowMin + opts.leadMin;
-    // per-agent plan: which activities are movable
-    work.forEach(a => {
-      const list = KEYS.map(k => ({ key: k, p: a.activities[k] }));
-      const last = list[list.length - 1].p;
-      const terminal = last.end === a.shiftEnd;
-      a._movable = list.filter((x, i) => x.p.start >= freezeBefore && !(terminal && i === list.length - 1)).map(x => x.key);
-      a._terminalStart = terminal ? last.start : null;
-    });
-
-        let C = 0; for (const v of on.values()) C = Math.max(C, v);
-    function slotCost(s, dur, orig) {
-      let c = 0;
-      for (let b = bucketOf(s); b * GRID < s + dur; b++) {
-        const o = occ.get(b) || 0, cnt = on.get(b) || 0;
-        const m = (C - cnt) + opts.pulledOff + o;   // agents already missing from the phone in this slot
-        c += 3 * m * m + 3 * m + 1;                 // marginal cost of cubic load: thin slots cost more, stacking costs most
-        if ((occB.get(b) || 0) === opts.clashAt - 1) c += 300;   // would CREATE a new clash slot
-        // heavy penalty only when this placement would CREATE a new below-minimum slot
-        if (opts.minAvailable != null && cnt - opts.pulledOff - o === opts.minAvailable) c += 1000;
+    function violatesFloor(start,dur,allowOriginal,originalStart) {
+      if (opts.minAvailable == null) return false;
+      for (let b=bucketOf(start); b*GRID<start+dur; b++) {
+        const cnt=on.get(b)||0, o=occ.get(b)||0;
+        if (cnt-Number(opts.pulledOff||0)-o-1 < opts.minAvailable && !(allowOriginal && start===originalStart)) return true;
       }
-      return c + opts.movePenalty * Math.abs(s - orig) / GRID;
+      return false;
     }
-    function overlapsBop(a, s, e) { return obstaclesOf(a).some(o => s < o.end && e > o.start); }
-
-    function optimiseAgent(a) {
-      const mv = a._movable; if (!mv.length) return false;
-      // take own movable activities out of the occupancy
-      mv.forEach(k => { addOcc(occ, a.activities[k].start, a.activities[k].end, -1); addOcc(occB, a.activities[k].start, a.activities[k].end, -1); });
-      const first = KEYS.indexOf(mv[0]);
-      const prevEnd = first > 0 ? a.activities[KEYS[first - 1]].end : a.shiftStart;
-      const orig0 = original.find(x => x.employee_id === a.employee_id && x.shiftStart === a.shiftStart && x.name === a.name);
-      const startBuf = Math.min(opts.edgeBufferMin, orig0.activities[KEYS[0]].start - a.shiftStart);
-      const endBuf = Math.min(opts.edgeBufferMin, a.shiftEnd - orig0.activities[KEYS[KEYS.length - 1]].end);
-      const gapReq = (i) => { // spacing between KEYS[i-1] and KEYS[i]
-        const orig = original.find(o => o.employee_id === a.employee_id && o.shiftStart === a.shiftStart && o.name === a.name);
-        const og = orig.activities[KEYS[i]].start - orig.activities[KEYS[i - 1]].end;
-        return Math.min(opts.minGapMin, og);
-      };
-      const lastIdx = first + mv.length - 1;
-      const endBound = a._terminalStart != null
-        ? a._terminalStart - gapReq(lastIdx + 1)   // keep spacing before the anchored terminal activity
-        : a.shiftEnd - endBuf;                      // a non-terminal activity may not drift onto end of shift
-      // candidates per movable activity
-      const cands = mv.map(k => {
-        const o = original.find(x => x.employee_id === a.employee_id && x.shiftStart === a.shiftStart && x.name === a.name).activities[k];
-        const dur = o.end - o.start, set = new Set([o.start]);
-        const lo = Math.max(freezeBefore, o.start - opts.maxMoveMin, a.shiftStart + (k === KEYS[0] ? startBuf : 0));
-        const hi = Math.min(o.start + opts.maxMoveMin, endBound - dur);
-        for (let t = Math.ceil(lo / GRID) * GRID; t <= hi; t += GRID) set.add(t);
-        return [...set].filter(t => t >= lo && t + dur <= endBound && !overlapsBop(a, t, t + dur)).sort((x, y) => x - y)
-                       .map(t => ({ t, dur, cost: slotCost(t, dur, o.start) }));
-      });
-      // exact DP over the ordered chain
-      const dp = cands.map(c => c.map(() => ({ v: Infinity, from: -1 })));
-      cands[0].forEach((c, j) => { const g = first > 0 ? gapReq(first) : 0; if (c.t >= prevEnd + g) dp[0][j] = { v: c.cost, from: -1 }; });
-      for (let i = 1; i < mv.length; i++) {
-        const g = gapReq(first + i);
-        cands[i].forEach((c, j) => {
-          cands[i - 1].forEach((p, pj) => {
-            if (dp[i - 1][pj].v < Infinity && c.t >= p.t + p.dur + g && dp[i - 1][pj].v + c.cost < dp[i][j].v) dp[i][j] = { v: dp[i - 1][pj].v + c.cost, from: pj };
-          });
-        });
+    function overlapsObstacle(a,start,end) {
+      return obstaclesOf(a).some(o => start < o.end && end > o.start);
+    }
+    // Independent per-agent overlap guard. Global staffing occupancy is not
+    // sufficient: it counts breaks across agents, not whether this agent has
+    // two simultaneous activities. Future movable items are temporarily
+    // released; already placed movable items and all locked/non-movable items
+    // remain hard obstacles for this candidate.
+    function overlapsAgentActivity(a, currentKey, start, end, movable, seq, currentIndex) {
+      for (let j = 0; j < seq.length; j++) {
+        const otherKey = seq[j];
+        if (otherKey === currentKey) continue;
+        if (movable.includes(otherKey) && j > currentIndex) continue;
+        const other = a.activities[otherKey];
+        if (other && start < other.end && end > other.start) return true;
       }
-      let bj = -1, bv = Infinity; const L = mv.length - 1;
-      dp[L].forEach((d, j) => { if (d.v < bv) { bv = d.v; bj = j; } });
-      let changed = false;
-      if (bj < 0) { // no feasible placement found: keep the original, add it back unchanged
-        mv.forEach(k => { addOcc(occ, a.activities[k].start, a.activities[k].end, 1); addOcc(occB, a.activities[k].start, a.activities[k].end, 1); }); return false;
+      return false;
+    }
+    function candidateCost(start,dur,originalStart) {
+      let cost=0;
+      for(let b=bucketOf(start);b*GRID<start+dur;b++) {
+        const cnt=on.get(b)||0, o=occ.get(b)||0;
+        const m=(C-cnt)+Number(opts.pulledOff||0)+o;
+        cost += (m+1)*(m+1)*(m+1)-m*m*m;
+        const clash=occB.get(b)||0;
+        if(clash >= opts.clashAt-1) cost += 100*(clash-opts.clashAt+2);
       }
-      const chosen = new Array(mv.length);
-      for (let i = L, j = bj; i >= 0; i--) { chosen[i] = cands[i][j]; j = dp[i][j].from; }
-      mv.forEach((k, i) => {
-        const cur = a.activities[k];
-        if (cur.start !== chosen[i].t) changed = true;
-        a.activities[k] = { start: chosen[i].t, end: chosen[i].t + chosen[i].dur };
-        addOcc(occ, a.activities[k].start, a.activities[k].end, 1); addOcc(occB, a.activities[k].start, a.activities[k].end, 1);
-      });
+      return cost + Number(opts.movePenalty||0)*Math.abs(start-originalStart)/GRID;
+    }
+    function optimizeAgent(a) {
+      const movable=a._movableKeys||[];
+      if(!movable.length) return false;
+      // Greedy water-filling: release this agent's movable intervals, then place
+      // each break into the lowest marginal net-staffing load feasible bucket.
+      movable.forEach(k=>{const p=a.activities[k];addOcc(occ,p.start,p.end,-1);addOcc(occB,p.start,p.end,-1);});
+      const seq=a._presentKeys;
+      const originalByKey=original.find(x=>String(x.employee_id)===String(a.employee_id) && x.shiftStart===a.shiftStart)?.activities || {};
+      const minGap=Math.max(0,Number(opts.minGapMin)||0);
+      let changed=false, failed=false;
+      for(let i=0;i<seq.length;i++){
+        const key=seq[i];
+        if(!movable.includes(key)) {
+          const p=a.activities[key]; if(p){addOcc(occ,p.start,p.end,1);addOcc(occB,p.start,p.end,1);}
+          continue;
+        }
+        const orig=originalByKey[key]||a.activities[key], dur=orig.end-orig.start;
+        const prev=i>0?a.activities[seq[i-1]]:null;
+        const next=i<seq.length-1?a.activities[seq[i+1]]:null;
+        const prevKey=i>0?seq[i-1]:null, nextKey=i<seq.length-1?seq[i+1]:null;
+        const prevMovable=prevKey&&movable.includes(prevKey), nextMovable=nextKey&&movable.includes(nextKey);
+        const prevGap=prev?((prevMovable||movable.includes(key))?minGap:Math.min(minGap,Math.max(0,orig.start-prev.end))):0;
+        const nextGap=next?((nextMovable||movable.includes(key))?minGap:Math.min(minGap,Math.max(0,next.start-orig.end))):0;
+        // Do not use stale neighbor timestamps as candidate bounds: later
+        // movable activities may be redistributed during this same pass.
+        // Validate ordering/spacing against the live placed schedule below.
+        const lo=Math.max(a.shiftStart,orig.start-opts.maxMoveMin,freezeBefore);
+        const hi=Math.min(a.shiftEnd-dur,orig.start+opts.maxMoveMin);
+        const candidates=new Set([orig.start]);
+        for(let t=Math.ceil(lo/GRID)*GRID;t<=hi;t+=GRID)candidates.add(t);
+        let best=null,bestCost=Infinity;
+        for(const t of candidates){
+          if(t<lo||t>hi||t+dur>a.shiftEnd||overlapsObstacle(a,t,t+dur)||
+             overlapsAgentActivity(a,key,t,t+dur,movable,seq,i)||
+             violatesFloor(t,dur,true,orig.start))continue;
+          const cost=candidateCost(t,dur,orig.start);
+          if(cost<bestCost || (cost===bestCost && best!=null && Math.abs(t-orig.start)<Math.abs(best-orig.start))){best=t;bestCost=cost;}
+        }
+        if(best==null){failed=true;const p=orig;addOcc(occ,p.start,p.end,1);addOcc(occB,p.start,p.end,1);a.activities[key]={start:p.start,end:p.end};continue;}
+        const after={start:best,end:best+dur};
+        if(a.activities[key].start!==after.start)changed=true;
+        a.activities[key]=after;addOcc(occ,after.start,after.end,1);addOcc(occB,after.start,after.end,1);
+      }
+      // Failure to place one item is not a reason to exclude the agent; preserve
+      // the original item and allow the remaining feasible items to be dispersed.
       return changed;
     }
-
-    const order = work.slice().sort((x, y) => String(x.employee_id).localeCompare(String(y.employee_id)));
-    // keep original lookups stable (strip helper fields from comparison)
-    let passes = 0;
-    for (; passes < opts.maxPasses; passes++) {
-      let any = false;
-      order.forEach(a => { if (optimiseAgent(a)) any = true; });
-      if (!any) break;
+    const order=work.slice().sort((a,b)=>{
+      const ax=Math.min(...(a._movableKeys||[]).map(k=>a.activities[k].start),Infinity);
+      const bx=Math.min(...(b._movableKeys||[]).map(k=>b.activities[k].start),Infinity);
+      return ax-bx || String(a.employee_id).localeCompare(String(b.employee_id));
+    });
+    let passes=0;
+    for(;passes<opts.maxPasses;passes++){
+      let changed=false;
+      order.forEach(a=>{if(optimizeAgent(a))changed=true;});
+      if(!changed)break;
     }
-
-    const changes = [];
-    work.forEach(a => {
-      const o = original.find(x => x.employee_id === a.employee_id && x.shiftStart === a.shiftStart && x.name === a.name);
-      KEYS.forEach(k => {
-        const f = o.activities[k], t = a.activities[k];
-        if (f.start !== t.start) changes.push({ employee_id: a.employee_id, name: a.name, activity: k, from: f, to: t, movedMin: t.start - f.start });
+    const changes=[];
+    work.forEach(a=>{
+      const o=original.find(x=>String(x.employee_id)===String(a.employee_id) && x.shiftStart===a.shiftStart);
+      KEYS.forEach(k=>{
+        const f=o?.activities?.[k],t=a.activities[k];
+        if(f&&t&&f.start!==t.start) changes.push({employee_id:a.employee_id,name:a.name,activity:k,from:{...f},to:{...t},movedMin:t.start-f.start});
       });
     });
-    work.forEach(a => { delete a._movable; delete a._terminalStart; });
-
-    const before = metrics(original, nowMin, opts.minAvailable, opts.pulledOff, opts.clashAt);
-    let after = metrics(agents, nowMin, opts.minAvailable, opts.pulledOff, opts.clashAt);
-    let reverted = false;
-    // Safety net: never hand back a plan that is worse than what the scheduler gave us.
-    const worseFloor = before.lowestAvailable != null && after.lowestAvailable != null && after.lowestAvailable < before.lowestAvailable;
-    const moreBelowMin = after.bucketsBelowMinAvail > before.bucketsBelowMinAvail;
-    const moreClashes = after.clashBuckets > before.clashBuckets;
-    if (worseFloor || moreBelowMin || moreClashes || after.sumCubes > before.sumCubes) {
-      reverted = true;
-      return { agents: original.map(a => JSON.parse(JSON.stringify(a))), original, flagged, changes: [], reverted,
-               passes: passes + 1, opts, nowMin, before, after: before, rejected: after,
-               summary: { agentsConsidered: work.length, flagged: flagged.length, activitiesMoved: 0, agentsMoved: 0 } };
+    const eligibleActivities=work.reduce((n,a)=>n+(a._movableKeys||[]).length,0);
+    work.forEach(a=>{delete a._presentKeys;delete a._movableKeys;delete a._lastPresentKey;});
+    const before=metrics(original,Number(nowMin||0),opts.minAvailable,Number(opts.pulledOff||0),opts.clashAt);
+    const after=metrics(agents,Number(nowMin||0),opts.minAvailable,Number(opts.pulledOff||0),opts.clashAt);
+    const worseFloor=before.lowestAvailable!=null&&after.lowestAvailable!=null&&after.lowestAvailable<before.lowestAvailable;
+    const moreBelow=after.bucketsBelowMinAvail>before.bucketsBelowMinAvail;
+    const moreClash=after.clashBuckets>before.clashBuckets;
+    const worseObjective=after.sumCubes>before.sumCubes;
+    if(worseFloor||moreBelow||moreClash||worseObjective){
+      return {agents:original,original,flagged,changes:[],reverted:true,passes:passes+1,opts,nowMin,before,after:before,rejected:after,warnings,
+        summary:{agentsConsidered:work.length,flagged:flagged.length,activitiesEligible:eligibleActivities,activitiesMoved:0,agentsMoved:0}};
     }
-    const movedAgents = new Set(changes.map(c => c.employee_id)).size;
-    return { agents, original, flagged, changes, reverted, passes: passes + 1, opts, nowMin, before, after,
-             summary: { agentsConsidered: work.length, flagged: flagged.length, activitiesMoved: changes.length, agentsMoved: movedAgents } };
+    return {agents,original,flagged,changes,reverted:false,passes:passes+1,opts,nowMin,before,after,warnings,
+      summary:{agentsConsidered:work.length,flagged:flagged.length,activitiesEligible:eligibleActivities,activitiesMoved:changes.length,agentsMoved:new Set(changes.map(c=>c.employee_id)).size}};
   }
-
-  return { KEYS, GRID, DEFAULTS, parseClock, parseRange, fmt, agentFromRow, validateAgent, disperse };
+  return {KEYS,GRID,DEFAULTS,parseClock,parseRange,fmt,agentFromRow,disperse};
 });
 /* END inlined: src/modules/break-dispersion-engine.js */
 </script>
@@ -2595,11 +2609,12 @@ function hideWorkSyncSplash(extraDelay=0){
   const minimumVisible=Math.max(0,900-(Date.now()-wsSplashShownAt));
   wsSplashHideTimer=setTimeout(()=>overlay.classList.add("ws-splash-hidden"),Math.max(minimumVisible,Number(extraDelay)||0));
 }
+const workSyncClockFormatter = new Intl.DateTimeFormat("en-PH", {
+  timeZone:"Asia/Manila", hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:true
+});
 function updateLiveClock(){
   const now = new Date();
-  const time = new Intl.DateTimeFormat("en-PH", {
-    timeZone:"Asia/Manila", hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:true
-  }).format(now);
+  const time = workSyncClockFormatter.format(now);
   const el = $("liveClock");
   if(el) el.textContent = time;
 }
@@ -3048,9 +3063,7 @@ chgSetSwapFields();
     scheduleEngine:["scheduleEngineView","scheduleNav"],
     scheduleManage:["scheduleManageView","scheduleNav"],
     breakDispersion:["breakDispersionView","scheduleNav"],
-    briefsHub:["briefsHubView","briefsNav"],
     coverageBrief:["coverageBriefView","briefsNav"],
-    loginBrief:["loginBriefView","briefsNav"],
     access:["accessView","accessNav"],
     accessEmulation:["accessEmulationView","accessNav"],
     databaseSettings:["settingsView","settingsNav"],
@@ -3089,7 +3102,7 @@ async function loadViewData(name){
     else if(name==="tlSchedule") await loadTLTeamSchedule();
     else if(name==="myTeam") await loadMyTeam();
     else if(name==="omHome" || name==="omDailyStaffing" || name==="omMyTLs") await loadOMHome();
-    else if(name==="wfmCommandCenter") await loadWFMCommandCenter();
+    else if(name==="wfmCommandCenter"){ await loadWFMCommandCenter(); await loadLiveAuxMonitor(); startLiveAuxMonitorPolling(); }
     else if(name==="access") await loadAccess();
     else if(name==="requestsHub") { setupRequestsHub(); }
     else if(name==="breakDispersion") { initBreakDispersion(); }
@@ -3165,9 +3178,6 @@ $("homeNav").onclick=()=>{
 };
   
 $("scheduleNav").onclick=()=>{showView("schedule");};
-// Page-local return controls: these two Schedule Management subpages return to their parent hub.
-$("scheduleManageBackBtn")?.addEventListener("click",()=>showView("schedule"));
-$("scheduleChangesBackBtn")?.addEventListener("click",()=>showView("schedule"));
 $("openScheduleChanges")?.addEventListener("click",()=>showView("scheduleChanges"));
 $("openUpload").onclick=()=>showView("schedule");
 $("openScheduleIngester")?.addEventListener("click",()=>showView("scheduleEngine"));
@@ -3410,11 +3420,45 @@ async function accessOpenEmulation(target){
     }else if(target.type==="tl"){
       const branch=target.branch;
       const rosterRows=(target.rows||[]).filter(r=>!branch||branch==="ALL"||r.branch===branch);
-      const grouped=[];
+      const today=phtDate();
+
+      // Batch the TL dashboard lookup by branch/version instead of issuing
+      // one version + schedule request per agent (the previous N+1 pattern).
+      // Preserve the previous fallback for roster rows without a branch:
+      // getPublishedVersionForDate(today) resolves the configured LOB.
+      const branches=[...new Set(rosterRows.map(r=>r.branch||""))];
+      const versionResults=await Promise.all(branches.map(async b=>{
+        const {data,error}=b
+          ? await getPublishedVersionForDate(today,b)
+          : await getPublishedVersionForDate(today);
+        if(error)throw error;
+        return [b,data||null];
+      }));
+      const versionByBranch=new Map(versionResults);
+      const membersByVersion=new Map();
       for(const member of rosterRows){
-        const b=member.branch; const bundle=await accessFetchVersionAndRows(b,member.employee_id,true); const schedule=bundle.rows.find(r=>String(r.schedule_date).slice(0,10)===phtDate())||null;
-        grouped.push({...member,status:schedule?.schedule_status||"NO SCHEDULE",schedule,version:bundle.version});
+        const version=versionByBranch.get(member.branch||"")||null;
+        if(!version)continue;
+        if(!membersByVersion.has(version.id))membersByVersion.set(version.id,{version,members:[]});
+        membersByVersion.get(version.id).members.push(member);
       }
+      const scheduleResults=await Promise.all([...membersByVersion.values()].map(async group=>{
+        const employeeIds=[...new Set(group.members.map(m=>m.employee_id).filter(Boolean))];
+        if(!employeeIds.length)return [group.version.id,new Map()];
+        const {data,error}=await sb.from("schedules")
+          .select("id,employee_id,schedule_date,schedule_status,shift_start,shift_end,schedule_version_id")
+          .eq("schedule_version_id",group.version.id)
+          .eq("schedule_date",today)
+          .in("employee_id",employeeIds);
+        if(error)throw error;
+        return [group.version.id,new Map((data||[]).map(row=>[String(row.employee_id),row]))];
+      }));
+      const schedulesByVersion=new Map(scheduleResults);
+      const grouped=rosterRows.map(member=>{
+        const version=versionByBranch.get(member.branch||"")||null;
+        const schedule=version?(schedulesByVersion.get(version.id)?.get(String(member.employee_id))||null):null;
+        return {...member,status:schedule?.schedule_status||"NO SCHEDULE",schedule,version};
+      });
       accessRenderTLDashboard({rows:grouped},target);
     }
   }catch(err){
@@ -3481,6 +3525,53 @@ $("omStaffingDate").onchange=()=>{if($("omStaffingDate"))loadOMHome($("omStaffin
 
 document.querySelectorAll(".placeholder").forEach(b=>b.onclick=()=>toast("This WorkSync feature is coming soon."));
 function toast(t){let x=document.getElementById("message");if(x)x.innerHTML=`<div class="banner warn">${t}</div>`;else alert(t);}
+// WorkSync Usage & Capacity telemetry. Heartbeats are sent every 2 minutes;
+// the API treats sessions as active for 5 minutes to tolerate browser throttling.
+let workSyncUsageTimer = null;
+let workSyncUsageSessionKey = null;
+async function workSyncUsageRequest(action){
+  const {data:{session}={}} = await sb.auth.getSession();
+  if(!session?.access_token) return null;
+  const request = () => fetch('/api/worksync-usage',{
+    method:'POST',
+    headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},
+    body:JSON.stringify({action,session_key:workSyncUsageSessionKey,client_timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||null})
+  });
+  const response = window.Sentry?.startSpan
+    ? await Sentry.startSpan({name:`WorkSync Usage ${action}`,op:'http.client'},request)
+    : await request();
+  const result = await response.json().catch(()=>({success:false}));
+  if(!response.ok || !result.success) throw new Error(result.error||'Usage telemetry request failed.');
+  return result;
+}
+async function startWorkSyncUsageTracking(){
+  if(!currentUser?.id || !currentProfile?.role) return;
+  if(!workSyncUsageSessionKey){
+    workSyncUsageSessionKey = sessionStorage.getItem('worksync.usageSessionKey');
+    if(!workSyncUsageSessionKey){
+      workSyncUsageSessionKey = crypto.randomUUID();
+      sessionStorage.setItem('worksync.usageSessionKey',workSyncUsageSessionKey);
+    }
+  }
+  try{ await workSyncUsageRequest('start'); }
+  catch(error){ console.warn('[WorkSync Usage] Session start was not recorded:',error.message); }
+  if(workSyncUsageTimer) clearInterval(workSyncUsageTimer);
+  workSyncUsageTimer = setInterval(async()=>{
+    if(document.visibilityState==='hidden') return;
+    try{ await workSyncUsageRequest('heartbeat'); }
+    catch(error){ console.warn('[WorkSync Usage] Heartbeat failed:',error.message); }
+  },120000);
+}
+async function stopWorkSyncUsageTracking(){
+  if(workSyncUsageTimer){clearInterval(workSyncUsageTimer);workSyncUsageTimer=null;}
+  if(workSyncUsageSessionKey){
+    try{await workSyncUsageRequest('end');}
+    catch(error){console.warn('[WorkSync Usage] Session end was not recorded:',error.message);}
+  }
+  workSyncUsageSessionKey=null;
+  sessionStorage.removeItem('worksync.usageSessionKey');
+}
+
 async function loadSession(){
   const nav=performance.getEntriesByType("navigation")[0];
   const isReload=nav?.type==="reload";
@@ -3497,7 +3588,7 @@ async function loadSession(){
   const saved=sessionStorage.getItem("worksync.activeView");
   if(saved){
     const branch=effectiveBranch();
-    const allowed=branch==="wfm"||branch==="admin"?["home","wfmCommandCenter","wfmRequests","requestsHub","schedule","breakDispersion","briefsHub","coverageBrief","rosterAdmin","access"]:["home","agentHome","agentSchedule","requestsHub","agentRequests","viewRequests","tlHome","tlSchedule","myTeam","tlRoster","tlRequests","tlViewRequests","omHome","omMyTLs","omRequests","omViewRequests"];
+    const allowed=branch==="wfm"||branch==="admin"?["home","wfmCommandCenter","wfmRequests","requestsHub","schedule","breakDispersion","coverageBrief","rosterAdmin","access"]:["home","agentHome","agentSchedule","requestsHub","agentRequests","viewRequests","tlHome","tlSchedule","myTeam","tlRoster","tlRequests","tlViewRequests","omHome","omMyTLs","omRequests","omViewRequests"];
     if(allowed.includes(saved)) showView(saved);
   }
 }
@@ -3542,6 +3633,7 @@ async function showApp(user){
   }
   currentProfile=profile;
   currentBranches=await loadUserBranches(user.id);
+  startWorkSyncUsageTracking();
   configureBranchAccessUI();
   updateScheduleChangesNav();
   const friendly=roleTitle(profile.role,profile.display_name);
@@ -3588,6 +3680,7 @@ $("loginBtn").onclick = async ()=>{
 };
 $("password").addEventListener("keydown",e=>{if(e.key==="Enter")$("loginBtn").click()});
 $("logoutBtn").onclick=async()=>{
+  await stopWorkSyncUsageTracking();
   sessionStorage.removeItem("worksync.activeView");
   sessionStorage.removeItem("worksync.simulatedBranch");
   await sb.auth.signOut({scope:"local"});
@@ -3613,6 +3706,10 @@ function teamFilterMatch(status,filter){
 }
 function teamShiftText(row){
   return row?.shift_start ? `${fmtTime(row.shift_start)} – ${fmtTime(row.shift_end)}` : "—";
+}
+function renderTLHomeTeam(filter){
+  // TL Home has its own tbody; reuse the same roster/status rendering logic.
+  renderTLTeam("tlTeamBody",filter||"ALL");
 }
 function renderTLTeam(targetId,filter){
   const body=$(targetId);
@@ -5260,20 +5357,90 @@ async function wfmFetchBranch(branch){
   }));
   return {version,rows};
 }
+async function wfmFetchBranchesBatched(branches){
+  const branchKeys=[...new Set((branches||[]).filter(Boolean))];
+  if(!branchKeys.length)return [];
+  const today=phtDate();
+
+  // Retrieve all currently effective published versions in one request.
+  // Keep the same per-LOB precedence as getPublishedVersionForDate:
+  // newest week_start first, then newest published_at.
+  const {data:versionRows,error:versionError}=await sb.from("schedule_versions")
+    .select("id,version_number,week_start,week_end,published_at,source_file_name,status,lob")
+    .eq("status","published").in("lob",branchKeys)
+    .lte("week_start",today).gte("week_end",today)
+    .order("week_start",{ascending:false})
+    .order("published_at",{ascending:false});
+  if(versionError)throw versionError;
+  const versionsByBranch=new Map();
+  (versionRows||[]).forEach(v=>{
+    const key=branchKeyFromLabel(v.lob);
+    if(branchKeys.includes(key)&&!versionsByBranch.has(key))versionsByBranch.set(key,v);
+  });
+  const versionIds=[...versionsByBranch.values()].map(v=>v.id).filter(Boolean);
+  if(!versionIds.length)return branchKeys.map(b=>({b,data:{version:null,rows:[]}}));
+
+  // One active-roster read for all requested LOBs, preserving the same
+  // active=true and employee fields used by the previous per-branch loader.
+  const {data:roster,error:rosterError}=await sb.from("roster")
+    .select("employee_id,name,group_name,subgroup,team_leader,active,lob")
+    .eq("active",true).in("lob",branchKeys).order("name");
+  if(rosterError)throw rosterError;
+  const rosterRows=roster||[];
+  const employeeIds=[...new Set(rosterRows.map(r=>r.employee_id).filter(Boolean))];
+
+  let schedules=[];
+  if(employeeIds.length){
+    const {data,error}=await sb.from("schedules")
+      .select("id,employee_id,schedule_date,schedule_status,shift_start,shift_end,schedule_version_id")
+      .in("schedule_version_id",versionIds).eq("schedule_date",today).in("employee_id",employeeIds);
+    if(error)throw error;
+    schedules=data||[];
+  }
+
+  const scheduleIds=schedules.map(r=>r.id).filter(Boolean);
+  let activities=[];
+  if(scheduleIds.length){
+    const {data,error}=await sb.from("schedule_activities")
+      .select("schedule_id,activity_type,start_time,end_time")
+      .in("schedule_id",scheduleIds).order("start_time");
+    if(error)throw error;
+    activities=data||[];
+  }
+
+  const scheduleByEmployee=new Map(schedules.map(r=>[`${r.schedule_version_id}|${r.employee_id}`,r]));
+  const activitiesBySchedule=new Map();
+  activities.forEach(a=>{if(!activitiesBySchedule.has(a.schedule_id))activitiesBySchedule.set(a.schedule_id,[]);activitiesBySchedule.get(a.schedule_id).push(a);});
+
+  return branchKeys.map(branch=>{
+    const version=versionsByBranch.get(branch)||null;
+    if(!version)return {b:branch,data:{version:null,rows:[]}};
+    const branchRoster=rosterRows.filter(r=>branchKeyFromLabel(r.lob)===branch);
+    const rows=branchRoster.map(member=>{
+      const schedule=scheduleByEmployee.get(`${version.id}|${member.employee_id}`)||null;
+      return {
+        employee_id:member.employee_id,name:member.name,group_name:member.group_name,
+        subgroup:member.subgroup,team_leader:member.team_leader,lob:member.lob,branch,
+        schedule,activities:schedule?(activitiesBySchedule.get(schedule.id)||[]):[]
+      };
+    });
+    return {b:branch,data:{version,rows}};
+  });
+}
+
 async function loadWFMCommandCenter(force=false){
   if(!["admin","wfm"].includes(effectiveBranch()))return;
   const head=document.getElementById("wfmCommandCenterView"); if(!head)return;
   try{
     if(force || !wfmCommandState.loadedAt){
       const branchKeys=allBranchKeys();
-      const results=await Promise.all(branchKeys.map(async b=>({b,data:await wfmFetchBranch(b)})));
+      const results=await wfmFetchBranchesBatched(branchKeys);
       wfmCommandState.rows=results.flatMap(x=>x.data.rows);
       wfmCommandState.versions=Object.fromEntries(results.map(x=>[x.b,x.data.version]).filter(x=>x[1]));
       wfmCommandState.intervals=wfmBuildIntervals(wfmCommandState.rows);
       wfmCommandState.loadedAt=new Date();
     }
     wfmRenderHeader();wfmRenderNow();wfmRenderTimeline();
-    startWFMActualAuxMonitoring();
     if(!wfmCommandState.timer){
       wfmCommandState.timer=setInterval(()=>{
         if(!document.getElementById("wfmCommandCenterView")?.classList.contains("active")||userIsScrolling())return;
@@ -5286,79 +5453,6 @@ async function loadWFMCommandCenter(force=false){
     $("wfmLastRefresh").textContent=err?.message||String(err);
     $("wfmTimelineBody").innerHTML=`<tr><td colspan="30" style="padding:24px;text-align:center;color:#c33c3c">Could not load the published WFM schedule: ${escapeHtml(err?.message||String(err))}</td></tr>`;
   }
-}
-
-// Live AUX monitoring: reads actual activity state; schedule-derived status remains separate.
-const wfmAuxLiveState={agents:[],loadedAt:null,timer:null,clockTimer:null,loading:false,error:null};
-function wfmAuxStatusKey(value){
-  const s=String(value||'').trim().toLowerCase();
-  if(['available','on_call','break','lunch','logged_out'].includes(s))return s;
-  return 'other';
-}
-function wfmAuxStatusLabel(agent){
-  const label=String(agent.aux_label||'').trim();
-  if(label)return label;
-  return String(agent.current_status||'Unknown').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
-}
-function wfmAuxElapsed(since){
-  const start=Date.parse(since||'');
-  if(!Number.isFinite(start))return '—';
-  let seconds=Math.max(0,Math.floor((Date.now()-start)/1000));
-  const h=Math.floor(seconds/3600);seconds%=3600;
-  const m=Math.floor(seconds/60),sec=seconds%60;
-  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
-}
-function wfmAuxFilteredAgents(){
-  const rows=wfmAuxLiveState.agents||[];
-  return wfmCommandState.selectedBranch==='ALL'?rows:rows.filter(a=>String(a.lob||'').toUpperCase()===wfmCommandState.selectedBranch);
-}
-function wfmRenderLiveAux(){
-  const rows=wfmAuxFilteredAgents();
-  const counts={available:0,on_call:0,break:0,lunch:0,other:0,logged_out:0};
-  rows.forEach(a=>{const k=wfmAuxStatusKey(a.current_status);counts[k]=(counts[k]||0)+1;});
-  const set=(id,value)=>{const el=$(id);if(el)el.textContent=String(value);};
-  set('wfmAuxTotal',rows.length);set('wfmAuxAvailable',counts.available);set('wfmAuxOnCall',counts.on_call);set('wfmAuxBreak',counts.break);set('wfmAuxLunch',counts.lunch);set('wfmAuxOther',counts.other+counts.logged_out);
-  const body=$('wfmAuxLiveBody');
-  if(body){
-    if(wfmAuxLiveState.error){body.innerHTML=`<tr><td colspan="6" class="wfm-agent-empty">Live AUX data unavailable: ${escapeHtml(wfmAuxLiveState.error)}</td></tr>`;}
-    else if(!rows.length){body.innerHTML='<tr><td colspan="6" class="wfm-agent-empty">No live activity records returned for this view. This is not a scheduled-activity count.</td></tr>';}
-    else{body.innerHTML=rows.slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''))).map(a=>{
-      const key=wfmAuxStatusKey(a.current_status),label=wfmAuxStatusLabel(a),started=a.state_since?new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(new Date(a.state_since)):'—';
-      return `<tr><td><span class="wfm-aux-agent">${escapeHtml(a.name||'—')}</span><span class="wfm-aux-id">${escapeHtml(a.employee_id||'—')}</span></td><td>${escapeHtml(a.lob||'—')}</td><td>${escapeHtml(a.team_leader||'—')}</td><td><span class="wfm-aux-pill ${key}">${escapeHtml(label)}</span></td><td data-aux-since="${escapeHtml(a.state_since||'')}">${escapeHtml(wfmAuxElapsed(a.state_since))}</td><td>${escapeHtml(started)}</td></tr>`;
-    }).join('');}
-  }
-  const status=$('wfmAuxLiveStatus');
-  if(status){status.textContent=wfmAuxLiveState.error?'Sync error':'Live data';status.classList.toggle('error',!!wfmAuxLiveState.error);}
-  set('wfmAuxLiveRefresh',wfmAuxLiveState.loadedAt?`Last sync ${new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(wfmAuxLiveState.loadedAt)} PHT`:'Waiting for first sync');
-}
-async function loadWFMActualAux(force=false){
-  if(wfmAuxLiveState.loading&&!force)return;
-  wfmAuxLiveState.loading=true;
-  try{
-    const {data:{session}={},error}=await sb.auth.getSession();
-    if(error)throw error;
-    if(!session?.access_token)throw new Error('WorkSync session expired. Sign in again.');
-    const response=await fetch('/api/worksync-activity',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({action:'list_activity'}),cache:'no-store'});
-    const result=await response.json().catch(()=>({}));
-    if(!response.ok||result.success===false)throw new Error(result.error||`Activity API returned HTTP ${response.status}.`);
-    if(!Array.isArray(result.agents))throw new Error('Activity API did not return an agents array.');
-    wfmAuxLiveState.agents=result.agents;wfmAuxLiveState.loadedAt=new Date();wfmAuxLiveState.error=null;
-  }catch(error){
-    wfmAuxLiveState.error=error?.message||String(error);
-    console.error('WorkSync live AUX monitoring failed:',error);
-  }finally{
-    wfmAuxLiveState.loading=false;wfmRenderLiveAux();
-  }
-}
-$('wfmAuxLiveRefreshBtn')?.addEventListener('click',()=>loadWFMActualAux(true));
-function startWFMActualAuxMonitoring(){
-  loadWFMActualAux(true);
-  if(!wfmAuxLiveState.timer)wfmAuxLiveState.timer=setInterval(()=>{
-    if($('wfmCommandCenterView')?.classList.contains('active'))loadWFMActualAux();
-  },15000);
-  if(!wfmAuxLiveState.clockTimer)wfmAuxLiveState.clockTimer=setInterval(()=>{
-    document.querySelectorAll('#wfmAuxLiveBody [data-aux-since]').forEach(cell=>{cell.textContent=wfmAuxElapsed(cell.dataset.auxSince);});
-  },1000);
 }
 
 const wfmIntervalSelector=$("wfmIntervalSize");
@@ -5376,7 +5470,7 @@ if(wfmIntervalSelector){
 document.querySelectorAll("#wfmBranchBar .wfm-branch-btn").forEach(btn=>btn.addEventListener("click",()=>{
   wfmCommandState.selectedBranch=btn.dataset.wfmBranch||"ALL";
   wfmSelectedUpcomingKey=null;wfmAgentFilter="ALL";
-  wfmRenderHeader();wfmRenderNow();wfmRenderTimeline();wfmRenderLiveAux();
+  wfmRenderHeader();wfmRenderNow();wfmRenderTimeline();
 }));
 
 // Incremental dashboard interactions: search, activity filters, upcoming focus, and map cross-link.
@@ -5503,15 +5597,16 @@ async function loadScheduleManagement(){
       ["currentScheduleVersion","currentScheduleEmployees","currentScheduleRows","currentScheduleActivities"].forEach(id=>$(id).textContent="0");
       $("currentScheduleMeta").textContent="Upload and publish the official scheduler snapshot below to establish the current effective schedule."; return;
     }
-    const [{count:rowCount,error:re},{data:scheduleEmployees,error:ee},{data:activitySchedules,error:ae}]=await Promise.all([
-      sb.from("schedules").select("id",{count:"exact",head:true}).eq("schedule_version_id",version.id),
-      sb.from("schedules").select("employee_id").eq("schedule_version_id",version.id),
-      sb.from("schedules").select("id").eq("schedule_version_id",version.id)
-    ]);
-    if(re) throw re; if(ee) throw ee; if(ae) throw ae;
-    const scheduleIds=(activitySchedules||[]).map(x=>x.id).filter(Boolean); let activityCount=0;
+    // Fetch schedule IDs and employee IDs together. Keep the exact count so the
+    // displayed schedule-row total remains accurate even if PostgREST paginates
+    // the returned records. The returned IDs are reused for the activity count.
+    const {data:scheduleRows,count:rowCount,error:se}=await sb.from("schedules")
+      .select("id,employee_id",{count:"exact"})
+      .eq("schedule_version_id",version.id);
+    if(se) throw se;
+    const scheduleIds=(scheduleRows||[]).map(x=>x.id).filter(Boolean); let activityCount=0;
     if(scheduleIds.length){ const {count,error:ac}=await sb.from("schedule_activities").select("id",{count:"exact",head:true}).in("schedule_id",scheduleIds); if(ac) throw ac; activityCount=count||0; }
-    const employeeCount=new Set((scheduleEmployees||[]).map(x=>x.employee_id).filter(Boolean)).size;
+    const employeeCount=new Set((scheduleRows||[]).map(x=>x.employee_id).filter(Boolean)).size;
     const publishedAt=version.published_at?new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Manila",dateStyle:"medium",timeStyle:"short"}).format(new Date(version.published_at))+" PHT":"—";
     $("currentScheduleBadge").textContent="PUBLISHED"; $("currentScheduleBadge").className="access-badge linked";
     $("currentScheduleSummary").textContent=`Week ${version.week_start||"—"} to ${version.week_end||"—"} · ${version.source_file_name||"Scheduler snapshot"}`;
@@ -5775,19 +5870,8 @@ function phtNowSeconds(){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"
 function activitySeconds(t){const p=String(t||"").slice(0,8).split(":");return Number(p[0]||0)*3600+Number(p[1]||0)*60+Number(p[2]||0);}
 function countdownText(seconds){const s=Math.max(0,Math.ceil(seconds));const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return `${String(h).padStart(2,"0")}-${String(m).padStart(2,"0")}-${String(sec).padStart(2,"0")}`;}
 function friendlyStatus(s){const x=String(s||"").toUpperCase();return x==="WORKING"?"WORKING":x||"—";}
-// Agent-only live AUX controls. Deliberately isolated from WFM Command Center code.
-const agentAuxState={codes:[],current:null,timer:null,clockTimer:null,busy:false};
-function agentAuxElapsed(since){const t=Date.parse(since||'');if(!Number.isFinite(t))return '—';let n=Math.max(0,Math.floor((Date.now()-t)/1000));const h=Math.floor(n/3600);n%=3600;const m=Math.floor(n/60),sec=n%60;return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;}
-function agentAuxMessage(message,type=''){const el=$('agentAuxMessage');if(el){el.textContent=message;el.className=`agent-aux-message ${type}`.trim();}}
-async function agentAuxRequest(action,extra={}){const {data:{session}={},error}=await sb.auth.getSession();if(error)throw error;if(!session?.access_token)throw new Error('WorkSync session expired. Sign in again.');const response=await fetch('/api/worksync-activity',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({action,...extra}),cache:'no-store'});const result=await response.json().catch(()=>({}));if(!response.ok||result.success===false)throw new Error(result.error||`Activity service returned HTTP ${response.status}.`);return result;}
-function renderAgentAux(){const state=agentAuxState.current;const current=$('agentAuxCurrent'),elapsed=$('agentAuxElapsed'),session=$('agentAuxSession'),select=$('agentAuxSelect'),apply=$('agentAuxApply'),clockIn=$('agentAuxClockIn');if(current)current.textContent=state?.current_activity?.aux_label||state?.current_activity?.aux_code||state?.current_activity?.current_status?.replaceAll('_',' ')||'Not clocked in';if(elapsed)elapsed.textContent=agentAuxElapsed(state?.current_activity?.state_since);const open=!!state?.current_activity?.session_id;if(session)session.textContent=open?'Clocked in':'Not clocked in';if(select){const chosen=select.value;select.innerHTML='<option value="">Select AUX status…</option>'+agentAuxState.codes.map(c=>`<option value="${escapeHtml(c.code)}">${escapeHtml(c.label||c.code)}</option>`).join('');if(agentAuxState.codes.some(c=>c.code===chosen))select.value=chosen;select.disabled=!open||agentAuxState.busy||!agentAuxState.codes.length;}if(apply)apply.disabled=!open||agentAuxState.busy||!select?.value;if(clockIn){clockIn.disabled=open||agentAuxState.busy;clockIn.textContent=open?'Session Active':'Start Session';}}
-async function refreshAgentAux(){if(agentAuxState.busy)return;try{const [codes,state]=await Promise.all([agentAuxState.codes.length?Promise.resolve({codes:agentAuxState.codes}):agentAuxRequest('list_aux_codes'),agentAuxRequest('get_activity')]);agentAuxState.codes=codes.codes||[];agentAuxState.current=state;const sync=$('agentAuxSync');if(sync)sync.textContent=`Synced ${new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(new Date())} PHT`;renderAgentAux();}catch(err){const sync=$('agentAuxSync');if(sync)sync.textContent='Activity service unavailable';agentAuxMessage(err?.message||String(err),'error');console.error('Agent AUX refresh failed:',err);}}
-async function startAgentAux(){await refreshAgentAux();if(!agentAuxState.timer)agentAuxState.timer=setInterval(()=>{if($('agentHomeView')?.classList.contains('active'))refreshAgentAux();},15000);if(!agentAuxState.clockTimer)agentAuxState.clockTimer=setInterval(()=>{const el=$('agentAuxElapsed');if(el)el.textContent=agentAuxElapsed(agentAuxState.current?.current_activity?.state_since);},1000);}
-$('agentAuxClockIn')?.addEventListener('click',async()=>{if(agentAuxState.busy)return;agentAuxState.busy=true;renderAgentAux();agentAuxMessage('Starting your WorkSync session…');try{await agentAuxRequest('clock_in',{timezone:'Asia/Manila',utc_offset_minutes:480});agentAuxMessage('WorkSync session started. Your initial AUX is AVAILABLE.','success');agentAuxState.busy=false;await refreshAgentAux();}catch(err){agentAuxMessage(err?.message||String(err),'error');}finally{agentAuxState.busy=false;await refreshAgentAux();renderAgentAux();}});
-$('agentAuxApply')?.addEventListener('click',async()=>{const select=$('agentAuxSelect');const code=select?.value;if(!code||agentAuxState.busy)return;agentAuxState.busy=true;renderAgentAux();agentAuxMessage('Saving your AUX status…');try{await agentAuxRequest('change_activity',{code});agentAuxMessage('AUX status updated.','success');agentAuxState.busy=false;await refreshAgentAux();}catch(err){agentAuxMessage(err?.message||String(err),'error');}finally{agentAuxState.busy=false;renderAgentAux();}});
 async function loadAgentHome(){
   if(!currentProfile?.employee_id)return;
-  startAgentAux();
   $("agentNameHeading").textContent=currentProfile.display_name||"Agent";$("agentSubheading").textContent="CCAC · Agent";
   $("agentEmployee").textContent=currentProfile.employee_id;
   const {data:roster}=await sb.from("roster").select("employee_id,name,group_name,subgroup,site,team_leader,lob").eq("employee_id",currentProfile.employee_id).maybeSingle();
@@ -5802,11 +5886,11 @@ async function loadAgentHome(){
   if(todayRow){
     const st=friendlyStatus(todayRow.schedule_status);$("agentShiftTitle").textContent=st==="WORKING"?"Your schedule today":"Today: "+st;
     $("agentShiftSub").textContent=`Version ${version.version_number ?? "—"} · ${version.week_start||""} to ${version.week_end||""}${version.source_file_name?" · "+version.source_file_name:""}`;
-    $("agentShift").textContent=st==="WORKING"?`${fmtTime(todayRow.shift_start)} – ${fmtTime(todayRow.shift_end)}`:"—";$("agentState").textContent=st;
+    $("agentShift").textContent=st==="WORKING"?`${fmtTime(todayRow.shift_start)} – ${fmtTime(todayRow.shift_end)}`:"—";paintAgentAux(workSyncAuxSelection);
     const {data:acts}=await sb.from("schedule_activities").select("activity_type,start_time,end_time").eq("schedule_id",todayRow.id).order("start_time");
     renderAgentActivities(acts||[]);renderCurrentActivity(acts||[],todayRow);
   }else{
-    $("agentShiftTitle").textContent="No schedule for today";$("agentShiftSub").textContent=`Published week: ${version.week_start||"—"} to ${version.week_end||"—"}`;$("agentShift").textContent="—";$("agentState").textContent="NO SCHEDULE";renderAgentActivities([]);$("agentCurrentActivity").textContent="Scheduled Status";$("agentActivityDetail").textContent="No schedule published for today.";
+    $("agentShiftTitle").textContent="No schedule for today";$("agentShiftSub").textContent=`Published week: ${version.week_start||"—"} to ${version.week_end||"—"}`;$("agentShift").textContent="—";paintAgentAux(workSyncAuxSelection);renderAgentActivities([]);$("agentCurrentActivity").textContent="Scheduled Status";$("agentActivityDetail").textContent="No schedule published for today.";
   }
   renderWeek(rows);
 }
@@ -5874,6 +5958,8 @@ body{min-width:320px}
 .kicker{font-size:9px;letter-spacing:1.5px;font-weight:900;color:#2185b4;text-transform:uppercase}
 .title{font-size:16px;font-weight:900;margin-top:3px}
 .dot{width:9px;height:9px;border-radius:50%;background:#21b87a;box-shadow:0 0 0 4px rgba(33,184,122,.12);margin-top:4px}
+.live-aux-header-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:999px;background:#f2f6fa;color:#17324f;font-size:10px;font-weight:900;white-space:nowrap}
+.live-aux-header-pill i{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:var(--aux-color,#16a34a);box-shadow:0 0 0 3px color-mix(in srgb,var(--aux-color,#16a34a) 16%,transparent)}
 .label{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:#7b8da2;font-weight:900}
 .now-card{padding:14px;border-radius:13px;background:#f3faf6;border:1px solid #ccebdc;margin-bottom:12px}
 .now-name{font-size:23px;font-weight:900;color:#0b7a4a;margin-top:5px;line-height:1.15}
@@ -5887,6 +5973,19 @@ body{min-width:320px}
 .near .name,.near .time{color:#8a5a00}
 .muted .name{color:#7a899c}
 .wait{font-size:10px;color:#8291a3;margin-top:10px}
+.live-aux{padding:11px 12px;border:1px solid #dce7ef;border-radius:12px;background:#fbfdff;margin:0 0 12px}
+.live-aux-title{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#7b8da2;font-weight:900;margin-bottom:8px}
+.live-aux-row{display:flex;align-items:center;gap:8px}
+.live-aux-row select{flex:1;min-width:0;padding:9px;border:1px solid #cbd8e5;border-radius:9px;background:#fff;color:#17324f;font-weight:700;font-size:12px}
+.live-aux-indicator{display:flex;align-items:center;gap:7px;min-width:96px;padding:8px 9px;border-radius:9px;background:#f2f6fa;color:#17324f;font-size:11px;font-weight:800}
+.live-aux-indicator i{width:9px;height:9px;flex:0 0 9px;display:inline-block;border-radius:50%;background:var(--aux-color,#16a34a);box-shadow:0 0 0 3px color-mix(in srgb,var(--aux-color,#16a34a) 16%,transparent)}
+.live-aux-confirm{margin-top:8px;width:100%;padding:9px;border:0;border-radius:9px;background:#173d65;color:#fff;font-weight:800;font-size:11px}
+.live-aux-note{font-size:10px;line-height:1.4;color:#8291a3;margin-top:6px}
+.live-aux-timer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;padding:9px 10px;border:1px solid #e3ebf2;border-radius:9px;background:#f4f8fb}
+.live-aux-timer-label{font-size:9px;letter-spacing:.7px;text-transform:uppercase;color:#7b8da2;font-weight:900}
+.live-aux-timer-start{font-size:9px;color:#8291a3;margin-top:3px}
+.live-aux-timer-value{font-size:20px;font-weight:900;color:#17324f;font-variant-numeric:tabular-nums;white-space:nowrap}
+
 @media(max-width:340px){.card{padding:15px}.time{white-space:normal}}
 </style>
 </head>
@@ -5894,14 +5993,29 @@ body{min-width:320px}
 <div class="card">
   <div class="head">
     <div><div class="kicker">LIVE SCHEDULE · PHT</div><div class="title">Current Status</div></div>
-    <div class="dot"></div>
+    <div class="live-aux-header-pill" id="liveAuxHeaderPill" style="--aux-color:#16a34a"><i></i><b>Available</b></div>
   </div>
 
   <!-- PRIMARY: current agent status/activity -->
   <div id="currentBlock" class="now-card">
-    <div class="label">Now</div>
-    <div id="currentName" class="now-name">Loading…</div>
-    <div id="currentTime" class="now-time">—</div>
+    <div class="label">Current AUX</div>
+    <div id="currentName" class="now-name">Available</div>
+    <div id="currentTime" class="now-time">Timer starts after confirmation</div>
+  </div>
+
+  <div class="live-aux" id="liveAuxControl">
+    <div class="live-aux-title">My AUX Status</div>
+    <div class="live-aux-row">
+      <select id="liveAuxSelect" aria-label="Select your AUX status">
+        <option value="AVAILABLE">Available</option><option value="ON_CALL">On Call</option><option value="BREAK">Break</option><option value="LUNCH">Lunch</option><option value="COACHING">Coaching</option><option value="MEETING">Meeting</option><option value="TRAINING">Training</option><option value="BACK_OFFICE">Back Office</option><option value="PERSONAL">Personal</option><option value="OTHER">Other</option>
+      </select>
+      <span class="live-aux-indicator" id="liveAuxIndicator" style="--aux-color:#16a34a"><i></i><b>Available</b></span>
+    </div>
+    <div class="live-aux-timer" aria-live="off">
+      <div><div class="live-aux-timer-label">Time in current AUX · local preview</div><div class="live-aux-timer-start" id="liveAuxTimerStart">Timer starts after confirmation</div></div>
+      <div class="live-aux-timer-value" id="liveAuxTimerValue">00:00:00</div>
+    </div>
+    <button type="button" class="live-aux-confirm" id="liveAuxConfirm">Confirm AUX</button>
   </div>
 
   <!-- SECONDARY: scheduled shift context -->
@@ -5923,8 +6037,21 @@ body{min-width:320px}
 </div>
 
 <scr` + `ipt>
+var auxColors={AVAILABLE:"#16a34a",ON_CALL:"#2563eb",BREAK:"#d97706",LUNCH:"#dc2626",COACHING:"#9333ea",MEETING:"#6366f1",TRAINING:"#0891b2",BACK_OFFICE:"#64748b",PERSONAL:"#ea580c",OTHER:"#78716c"};
+var auxLabels={AVAILABLE:"Available",ON_CALL:"On Call",BREAK:"Break",LUNCH:"Lunch",COACHING:"Coaching",MEETING:"Meeting",TRAINING:"Training",BACK_OFFICE:"Back Office",PERSONAL:"Personal",OTHER:"Other"};
+function paintLiveAux(value){var c=auxColors[value]||auxColors.AVAILABLE;var label=auxLabels[value]||"Available";var el=document.getElementById("liveAuxIndicator");if(el){el.style.setProperty("--aux-color",c);el.querySelector("b").textContent=label;}var pill=document.getElementById("liveAuxHeaderPill");if(pill){pill.style.setProperty("--aux-color",c);pill.querySelector("b").textContent=label;}}
+function formatAuxElapsed(ms){var total=Math.max(0,Math.floor(ms/1000));var h=String(Math.floor(total/3600)).padStart(2,"0");var m=String(Math.floor((total%3600)/60)).padStart(2,"0");var sec=String(total%60).padStart(2,"0");return h+":"+m+":"+sec;}
+var liveAuxStartedAt=null;
+function renderLiveAuxTimer(){var elapsed=liveAuxStartedAt?formatAuxElapsed(Date.now()-liveAuxStartedAt):"00:00:00";var value=document.getElementById("liveAuxTimerValue");if(value)value.textContent=elapsed;var currentName=document.getElementById("currentName");var currentTime=document.getElementById("currentTime");var selected=liveAuxSelect&&liveAuxSelect.value||"AVAILABLE";if(currentName)currentName.textContent=auxLabels[selected]||"Available";if(currentTime)currentTime.textContent=liveAuxStartedAt?"Duration "+elapsed:"Timer starts after confirmation";}
+function syncLiveAuxTimer(startedAt){liveAuxStartedAt=Number(startedAt)||null;var start=document.getElementById("liveAuxTimerStart");if(start)start.textContent=liveAuxStartedAt?"Started "+new Date(liveAuxStartedAt).toLocaleTimeString("en-GB",{hour12:false}):"Timer starts after confirmation";renderLiveAuxTimer();} setInterval(renderLiveAuxTimer,1000);
+var liveAuxSelect=document.getElementById("liveAuxSelect");
+if(liveAuxSelect){liveAuxSelect.addEventListener("change",function(){paintLiveAux(this.value);window.opener&&window.opener.postMessage({type:"WORKSYNC_AUX_PREVIEW",value:this.value},"*");});}
+var liveAuxConfirm=document.getElementById("liveAuxConfirm");
+if(liveAuxConfirm){liveAuxConfirm.addEventListener("click",function(){window.opener&&window.opener.postMessage({type:"WORKSYNC_AUX_CONFIRM",value:liveAuxSelect.value},"*");});}
 window.addEventListener("message",function(e){
-  var p=e.data||{}; if(p.type!=="WORKSYNC_LIVE_SCHEDULE") return;
+  var p=e.data||{};
+  if(p.type==="WORKSYNC_AUX_SYNC"){if(liveAuxSelect){liveAuxSelect.value=p.value||"AVAILABLE";paintLiveAux(liveAuxSelect.value);}if(Object.prototype.hasOwnProperty.call(p,"startedAt"))syncLiveAuxTimer(p.startedAt);return;}
+  if(p.type!=="WORKSYNC_LIVE_SCHEDULE") return;
 
   var shift=document.querySelector("#shift .value");
   var currentName=document.getElementById("currentName");
@@ -5933,16 +6060,11 @@ window.addEventListener("message",function(e){
   var next=document.getElementById("next");
 
   if(shift) shift.textContent=p.shift||"No schedule for today";
+  if(p.aux&&liveAuxSelect){liveAuxSelect.value=p.aux;paintLiveAux(p.aux);}if(Object.prototype.hasOwnProperty.call(p,"auxStartedAt"))syncLiveAuxTimer(p.auxStartedAt);
 
-  if(p.current){
-    currentBlock.className="now-card";
-    currentName.textContent=p.current.name||"Active";
-    currentTime.textContent="Ends in "+p.current.remainingText+" · "+p.current.end;
-  }else{
-    currentBlock.className="now-card";
-    currentName.textContent="Working";
-    currentTime.textContent="No active activity";
-  }
+  // Current Status is intentionally the agent's AUX state, not the scheduled activity state.
+  currentBlock.className="now-card";
+  renderLiveAuxTimer();
 
   if(p.next){
     next.className="item"+(p.next.near?" near":"");
@@ -5982,6 +6104,47 @@ window.addEventListener("message",function(e){
 </body>
 </html>`;
 }
+const WORKSYNC_AUX_OPTIONS={AVAILABLE:"Available",ON_CALL:"On Call",BREAK:"Break",LUNCH:"Lunch",COACHING:"Coaching",MEETING:"Meeting",TRAINING:"Training",BACK_OFFICE:"Back Office",PERSONAL:"Personal",OTHER:"Other"};
+const WORKSYNC_AUX_COLORS={AVAILABLE:"#16a34a",ON_CALL:"#2563eb",BREAK:"#d97706",LUNCH:"#dc2626",COACHING:"#9333ea",MEETING:"#6366f1",TRAINING:"#0891b2",BACK_OFFICE:"#64748b",PERSONAL:"#ea580c",OTHER:"#78716c"};
+let workSyncAuxSelection="AVAILABLE";
+const WORKSYNC_AUX_TIMER_KEY="worksync.agentAuxTimer.preview.v1";
+let workSyncAuxStartedAt=null;
+function formatAgentAuxElapsed(ms){const total=Math.max(0,Math.floor(ms/1000));const h=String(Math.floor(total/3600)).padStart(2,"0");const m=String(Math.floor((total%3600)/60)).padStart(2,"0");const sec=String(total%60).padStart(2,"0");return `${h}:${m}:${sec}`;}
+function readAgentAuxTimer(){try{const saved=JSON.parse(sessionStorage.getItem(WORKSYNC_AUX_TIMER_KEY)||"null");if(saved&&WORKSYNC_AUX_OPTIONS[saved.aux]&&Number.isFinite(saved.startedAt)){workSyncAuxSelection=saved.aux;workSyncAuxStartedAt=saved.startedAt;}}catch(e){}}
+function renderAgentAuxTimer(){const value=$("agentAuxTimerValue"),start=$("agentAuxTimerStart");if(value)value.textContent=workSyncAuxStartedAt?formatAgentAuxElapsed(Date.now()-workSyncAuxStartedAt):"00:00:00";if(start)start.textContent=workSyncAuxStartedAt?`Started ${new Date(workSyncAuxStartedAt).toLocaleTimeString("en-GB",{hour12:false})}`:"Timer starts after confirmation";if(liveScheduleWindow&&!liveScheduleWindow.closed){try{liveScheduleWindow.postMessage({type:"WORKSYNC_AUX_SYNC",value:workSyncAuxSelection,startedAt:workSyncAuxStartedAt},"*");}catch(e){}}}
+function startAgentAuxPreviewTimer(value){workSyncAuxStartedAt=Date.now();try{sessionStorage.setItem(WORKSYNC_AUX_TIMER_KEY,JSON.stringify({aux:value,startedAt:workSyncAuxStartedAt}));}catch(e){}renderAgentAuxTimer();}
+readAgentAuxTimer();
+setInterval(renderAgentAuxTimer,1000);
+function paintAgentAux(value){
+  workSyncAuxSelection=WORKSYNC_AUX_OPTIONS[value]?value:"AVAILABLE";
+  const label=WORKSYNC_AUX_OPTIONS[workSyncAuxSelection],color=WORKSYNC_AUX_COLORS[workSyncAuxSelection];
+  const select=$("agentAuxSelect"),indicator=$("agentAuxIndicator"),topPill=$("agentState");
+  if(select&&select.value!==workSyncAuxSelection)select.value=workSyncAuxSelection;
+  if(indicator){indicator.style.setProperty("--aux-color",color);indicator.querySelector("b").textContent=label;}if(topPill){topPill.style.setProperty("--aux-color",color);topPill.innerHTML=`<i style="width:9px;height:9px;flex:0 0 9px;display:inline-block;border-radius:50%;background:${color};box-shadow:0 0 0 3px ${color}33"></i><b>${label}</b>`;}
+  if(liveScheduleWindow&&!liveScheduleWindow.closed){try{liveScheduleWindow.postMessage({type:"WORKSYNC_AUX_SYNC",value:workSyncAuxSelection,startedAt:workSyncAuxStartedAt},"*");}catch(e){}}
+}
+paintAgentAux(workSyncAuxSelection);
+renderAgentAuxTimer();
+function setAgentAuxMessage(message){/* Status note intentionally omitted from the agent UI. */}
+function requestAgentAuxConfirmation(){
+  const label=WORKSYNC_AUX_OPTIONS[workSyncAuxSelection]||"Available";
+  const env=(window.WorkSyncDB&&window.WorkSyncDB.getEnvironment())||"production";
+  // Never send an activity write to Neon while production is selected, or vice versa.
+  // The current activity API is Neon-only; production Supabase activity routing must be deployed first.
+  startAgentAuxPreviewTimer(workSyncAuxSelection);
+  if(env==="production"){
+    setAgentAuxMessage(`Preview only: ${label} timer started locally. Not saved to production Supabase; activity API connection is still required.`);
+    return;
+  }
+  setAgentAuxMessage(`Preview only: ${label} timer started locally. Not saved to Neon; activity API integration is still required.`);
+}
+$("agentAuxSelect")?.addEventListener("change",e=>paintAgentAux(e.target.value));
+$("agentAuxConfirm")?.addEventListener("click",requestAgentAuxConfirmation);
+window.addEventListener("message",e=>{
+  const p=e.data||{};
+  if(p.type==="WORKSYNC_AUX_PREVIEW"&&WORKSYNC_AUX_OPTIONS[p.value])paintAgentAux(p.value);
+  if(p.type==="WORKSYNC_AUX_CONFIRM"&&WORKSYNC_AUX_OPTIONS[p.value]){paintAgentAux(p.value);requestAgentAuxConfirmation();}
+});
 function sendLiveScheduleUpdate(){
   const payload=liveSchedulePayload(agentActivityState.row,agentActivityState.acts||[],phtNowSeconds());
   const launcherText=payload.current?`NOW ${countdownText(payload.current.remaining)}`:(payload.next?.near?`NEXT ${countdownText(payload.next.until)}`:"");
@@ -5991,6 +6154,8 @@ function sendLiveScheduleUpdate(){
     try{
       liveScheduleWindow.postMessage({
         type:"WORKSYNC_LIVE_SCHEDULE",
+        aux:workSyncAuxSelection,
+        auxStartedAt:workSyncAuxStartedAt,
         shift:payload.shift,
         current:payload.current?{name:payload.current.name,remainingText:countdownText(payload.current.remaining),end:payload.current.end}:null,
         next:payload.next?{name:payload.next.name,start:payload.next.start,untilText:countdownText(payload.next.until),near:payload.next.near}:null
@@ -6058,6 +6223,7 @@ function renderCurrentActivity(acts,row){
   },1000);
 }
 
+paintAgentAux(workSyncAuxSelection);
 if($("liveScheduleLauncher"))$("liveScheduleLauncher").onclick=()=>openLiveScheduleWindow();
 
 function renderWeek(rows){$('agentWeek').innerHTML=`<div class="tablewrap"><table class="weektable"><thead><tr><th>Date</th><th>Status</th><th>Shift</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHtml(r.schedule_date)}</td><td><span class="badge ${String(r.schedule_status).toUpperCase()==='WORKING'?'work':String(r.schedule_status).toUpperCase()==='OFF'?'off':'other'}">${escapeHtml(r.schedule_status)}</span></td><td>${r.shift_start?fmtTime(r.shift_start)+' – '+fmtTime(r.shift_end):'—'}</td></tr>`).join('')}</tbody></table></div>`;}
@@ -6459,13 +6625,16 @@ function publishProgress(message){
   $("scheduleEngineFrame")?.contentWindow?.postMessage({type:"WORKSYNC_SCHEDULE_PUBLISH_PROGRESS",message},"*");
 }
 
-// Schedule Ingestion iframe -> parent Schedule Management navigation.
-// Source-window validation prevents unrelated frames from triggering navigation.
-window.addEventListener("message", event => {
+// Handle navigation requests from the same-origin Schedule Ingestion iframe.
+// The iframe posts this message when its "← Schedule Management" button is clicked.
+window.addEventListener("message", e => {
   const frame = $("scheduleEngineFrame");
-  if (!frame || event.source !== frame.contentWindow) return;
-  if (event.data?.type !== "WORKSYNC_BACK_TO_SCHEDULE_MANAGEMENT") return;
-  showView("schedule");
+  // Accept navigation only from the exact schedule-ingestion iframe.
+  if (!frame || e.source !== frame.contentWindow) return;
+  if (e.data?.type !== "WORKSYNC_BACK_TO_SCHEDULE_MANAGEMENT") return;
+  const scheduleNav = $("scheduleNav");
+  if (scheduleNav) scheduleNav.click();
+  else showView("schedule");
 });
 
 window.addEventListener("message",async e=>{
@@ -7495,22 +7664,39 @@ function dispFmtRange(a,b){
 /* DISP_REDISPERSE_BEGIN -- re-disperse the EXISTING schedule held by the scan; pure compute, no database call */
 function dispScanKind(label){
   const t=String(label||"").trim().toLowerCase().replace(/\s+/g," ");
-  if(/^break ?1$/.test(t)) return "break1";
-  if(/^lunch ?1$/.test(t)) return "lunch1";
-  if(/^break ?2$/.test(t)) return "break2";
-  if(/^lunch ?2$/.test(t)) return "lunch2";
-  if(t==="bop") return "bop";
+  if(/^break\s*1$/.test(t)) return "break1";
+  if(/^lunch\s*1$/.test(t)) return "lunch1";
+  if(/^break\s*2$/.test(t)) return "break2";
+  if(/^lunch\s*2$/.test(t)) return "lunch2";
+  if(/\bbop\b/.test(t)) return "bop";
   return null;
+}
+function dispScanAssignments(segs){
+  const rows=(segs||[]).map((seg,index)=>({seg,index})).sort((a,b)=>a.seg.start-b.seg.start||a.index-b.index);
+  const assigned=new Map(),used=new Set();
+  rows.forEach(({seg,index})=>{const key=dispScanKind(seg.label);if(key&&!used.has(key)){assigned.set(index,key);used.add(key);}});
+  const take=(keys)=>keys.find(k=>!used.has(k))||null;
+  rows.forEach(({seg,index})=>{
+    if(assigned.has(index)) return;
+    const label=String(seg.label||"").toLowerCase();
+    let key=null;
+    if(/\bbop\b/.test(label)) key=take(["bop"]);
+    else if(/lunch|meal/.test(label)) key=take(["lunch1","lunch2"]);
+    else if(/break|rest/.test(label)) key=take(["break1","break2"]);
+    if(key){assigned.set(index,key);used.add(key);}
+  });
+  return assigned;
 }
 function dispEngineAgentsFromScan(scanAgents){
   return (scanAgents||[]).map(a=>{
     const ea={employee_id:a.employee_id,name:a.name,shiftStart:a.shiftStart,shiftEnd:a.shiftEnd,
       activities:{break1:null,lunch1:null,break2:null,lunch2:null},bop:null,fixed:[],rawProblems:[]};
-    (a.segs||[]).forEach(sg=>{
-      const k=dispScanKind(sg.label);
-      if(k==="bop"){ if(!ea.bop) ea.bop={start:sg.start,end:sg.end}; else ea.fixed.push({start:sg.start,end:sg.end,label:"BOP"}); }
-      else if(k){ if(ea.activities[k]) ea.rawProblems.push("DUPLICATE_"+k.toUpperCase()); else ea.activities[k]={start:sg.start,end:sg.end}; }
-      else ea.fixed.push({start:sg.start,end:sg.end,label:sg.label});   // training / other: never moved
+    const segs=a.segs||[],assignments=dispScanAssignments(segs);
+    segs.forEach((sg,index)=>{
+      const k=assignments.get(index);
+      if(k==="bop"){if(!ea.bop)ea.bop={start:sg.start,end:sg.end};else ea.fixed.push({start:sg.start,end:sg.end,label:sg.label||"BOP"});}
+      else if(k){if(ea.activities[k]){ea.rawProblems.push("DUPLICATE_"+k.toUpperCase());ea.fixed.push({start:sg.start,end:sg.end,label:sg.label});}else ea.activities[k]={start:sg.start,end:sg.end};}
+      else ea.fixed.push({start:sg.start,end:sg.end,label:sg.label});
     });
     return ea;
   });
@@ -7615,17 +7801,20 @@ function validateDispersionEdits(){
   const issues=[]; const occ=new Map();
   dispersionProposal.forEach(r=>{
     const blocks=[];
+    const base=dispersionProposalOriginal.find(x=>String(x.employee_id)===String(r.employee_id))||{};
     DISP_ACTIVITY_KEYS.forEach(key=>{
-      const p=r[key],dur=DISP_TEMPLATE.find(x=>x.key===key).duration;
-      if(!p){ if(key!=="bop") issues.push(`${r.employee_id} · ${DISP_ACTIVITY_LABELS[key]} is missing a start or end time.`); return; }
+      const p=r[key],original=base[key],dur=DISP_TEMPLATE.find(x=>x.key===key).duration;
+      if(!p){if(original)issues.push(`${r.employee_id} · ${DISP_ACTIVITY_LABELS[key]} existed in the source schedule and cannot be cleared.`);return;}
+      if(!original){issues.push(`${r.employee_id} · ${DISP_ACTIVITY_LABELS[key]} was not in the source schedule; the optimizer cannot invent it.`);return;}
       if(p.end<=p.start){issues.push(`${r.employee_id} · ${DISP_ACTIVITY_LABELS[key]} ends before or at its start.`);return;}
       if(key!=="bop" && p.end-p.start!==dur) issues.push(`${r.employee_id} · ${DISP_ACTIVITY_LABELS[key]} should be ${dur} minutes; current duration is ${p.end-p.start}.`);
       if(key!=="bop" && (p.start<r.shiftStart||p.end>r.shiftEnd)) issues.push(`${r.employee_id} · ${DISP_ACTIVITY_LABELS[key]} falls outside the shift.`);
       blocks.push({key,...p});
       for(let t=Math.floor(p.start/15)*15;t<p.end;t+=15)occ.set(t,(occ.get(t)||0)+1);
     });
+    (r.fixed||[]).forEach((p,i)=>{if(!p||!Number.isFinite(p.start)||!Number.isFinite(p.end)||p.end<=p.start)return;blocks.push({key:`fixed${i}`,label:p.label||"Fixed activity",start:p.start,end:p.end});for(let t=Math.floor(p.start/15)*15;t<p.end;t+=15)occ.set(t,(occ.get(t)||0)+1);});
     blocks.sort((a,b)=>a.start-b.start);
-    for(let i=1;i<blocks.length;i++) if(blocks[i].start<blocks[i-1].end) issues.push(`${r.employee_id} · ${DISP_ACTIVITY_LABELS[blocks[i-1].key]} overlaps ${DISP_ACTIVITY_LABELS[blocks[i].key]}.`);
+    for(let i=1;i<blocks.length;i++) if(blocks[i].start<blocks[i-1].end) issues.push(`${r.employee_id} · ${(DISP_ACTIVITY_LABELS[blocks[i-1].key]||blocks[i-1].label||blocks[i-1].key)} overlaps ${(DISP_ACTIVITY_LABELS[blocks[i].key]||blocks[i].label||blocks[i].key)}.`);
   });
   const high=[...occ.entries()].filter(([,n])=>n>=4).length;
   const out=$("dispEditValidation");
@@ -7642,7 +7831,7 @@ function exportValidatedDispersionPlan(){
   if(!validateDispersionEdits()) return;
   const date=($("dispDate")?.value||"").slice(0,10),q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
   const lines=[["date","employee_id","name","shift_start","shift_end","activity_type","start_time","end_time"] .join(",")];
-  dispersionProposal.forEach(r=>DISP_ACTIVITY_KEYS.forEach(key=>{const p=r[key];lines.push([date,q(r.employee_id),q(r.name),q(covFmtMin(r.shiftStart)),q(covFmtMin(r.shiftEnd)),q(DISP_ACTIVITY_LABELS[key]),q(covFmtMin(p.start)),q(covFmtMin(p.end))].join(","))}));
+  dispersionProposal.forEach(r=>{DISP_ACTIVITY_KEYS.forEach(key=>{const p=r[key];if(p)lines.push([date,q(r.employee_id),q(r.name),q(covFmtMin(r.shiftStart)),q(covFmtMin(r.shiftEnd)),q(DISP_ACTIVITY_LABELS[key]),q(covFmtMin(p.start)),q(covFmtMin(p.end))].join(","));});(r.fixed||[]).forEach(p=>{if(p&&Number.isFinite(p.start)&&Number.isFinite(p.end))lines.push([date,q(r.employee_id),q(r.name),q(covFmtMin(r.shiftStart)),q(covFmtMin(r.shiftEnd)),q(p.label||"Fixed activity"),q(covFmtMin(p.start)),q(covFmtMin(p.end))].join(","));});});
   const blob=new Blob([lines.join("\n")],{type:"text/csv;charset=utf-8;"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`WorkSync_Validated_Bulk_Break_Plan_${date}.csv`;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(a.href);
   toast("Validated bulk plan exported. No live schedule has been changed.");
 }
@@ -7745,14 +7934,16 @@ async function applyDispersionToSchedule() {
       
       DISP_ACTIVITY_KEYS.forEach(key => {
         const p = r[key];
-        if (p && typeof p.start === "number" && typeof p.end === "number") {
-          activityPayload.push({
-            schedule_id: scheduleId,
-            activity_type: DISP_ACTIVITY_LABELS[key],
-            start_time: minToTimeString(p.start),
-            end_time: minToTimeString(p.end)
-          });
-        }
+        if (p && typeof p.start === "number" && typeof p.end === "number") activityPayload.push({
+          schedule_id: scheduleId, activity_type: DISP_ACTIVITY_LABELS[key],
+          start_time: minToTimeString(p.start), end_time: minToTimeString(p.end)
+        });
+      });
+      (r.fixed||[]).forEach(p=>{
+        if(p&&Number.isFinite(p.start)&&Number.isFinite(p.end)&&p.end>p.start) activityPayload.push({
+          schedule_id:scheduleId, activity_type:String(p.label||"Other activity"),
+          start_time:minToTimeString(p.start), end_time:minToTimeString(p.end)
+        });
       });
     }
     
@@ -7778,9 +7969,9 @@ async function applyDispersionToSchedule() {
     });
     const { data: { session } = {} } = await sb.auth.getSession();
     if (!session?.access_token) throw new Error('WorkSync session expired. Sign in again.');
-    const applyResponse = await fetch(`${SUPABASE_URL}/functions/v1/production-break-dispersion-apply`, {
+    const applyResponse = await fetch(`${window.SUPABASE_URL}/functions/v1/production-break-dispersion-apply`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${session.access_token}`, apikey: window.SUPABASE_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ date, employeeIds: eids.map(String), activities: rpcActivities })
     });
     const applyResult = await applyResponse.json().catch(() => ({}));
@@ -8120,18 +8311,39 @@ function renderStatusCompare(){
 }
 async function runWholeDay(){
   if (!WorkSyncModules.isEnabled('break-dispersion')) { toast('Break Dispersion is disabled in this development session.'); return; }
-  const btn=$("runWholeDayBtn");
+  const btn=$("runWholeDayBtn"), date=($("dispDate")?.value||"").slice(0,10), ex=$("dispExportBtn");
   if($("dsFrom")) $("dsFrom").value=$("dispFrom")?.value||"07:00";
   if($("dsTo")) $("dsTo").value=$("dispTo")?.value||"20:00";
   if($("dsBorrow")) $("dsBorrow").value=$("dispManualOff")?.value||0;
+  dsScan=null; dispersionProposal=[]; dispersionProposalOriginal=[]; window.dispEngineResult=null;
+  if(ex) ex.disabled=true;
+  if($("bdChangeRows")) $("bdChangeRows").innerHTML='<tr><td colspan="5" class="bd-empty-cell">Waiting for a fresh analysis.</td></tr>';
+  if($("bdChangeTabCount")) $("bdChangeTabCount").textContent="0";
+  if($("bdSummaryTitle")) $("bdSummaryTitle").textContent="Analyzing the selected published schedule…";
+  if($("bdSummarySub")) $("bdSummarySub").textContent="Previous results have been cleared. The proposal will use the current scan only.";
   if(btn){ btn.disabled=true; btn.textContent="Running…"; }
   try{
-    try{ await runDaySweep(); }catch(e){ console.error(e); }
-    try{ await runBreakDispersion(); }catch(e){ console.error(e); }
-    try{ await proposeBreakDispersion(); }catch(e){ console.error(e); }
+    await WorkSyncEnvironment.ensureReady();
+    const ok=await runDaySweep();
+    if(!ok || !dsScan || dsScan.date!==date) throw new Error("The selected date could not be scanned. No proposal was generated.");
+    const scan=(dsScan.results||[]).find(r=>r.lob==="CCAC")||dsScan.results?.[0];
+    if(!scan?.agents?.length) throw new Error("No matching CIT Voice working schedules were found for this date. Check the roster/date before proceeding.");
+    await proposeBreakDispersion();
+    if(!window.dispEngineResult) throw new Error("The optimizer did not return a result. The original schedule has not been changed.");
     renderStatusCompare();
     if(typeof window.renderBreakDispersionDashboard==="function") window.renderBreakDispersionDashboard();
-    const ex=$("dispExportBtn"); if(ex) ex.disabled=false;
+    if(ex) ex.disabled=false;
+    const configured=Math.max(0,Number($("dispVoiceTotal")?.value||0));
+    if(configured && configured!==scan.agents.length){
+      const msg=$("dispMsg"); if(msg) msg.innerHTML=`<div class="banner warn"><strong>Roster count mismatch.</strong> You entered ${configured} voice agents, but ${scan.agents.length} confirmed CIT Voice working schedules matched the selected date. The optimizer used the ${scan.agents.length} matched records only; it did not invent an agent.</div>`;
+    }
+  }catch(e){
+    console.error("Run whole day failed",e);
+    if($("dispMsg")) $("dispMsg").innerHTML=`<div class="banner err"><strong>Analysis stopped.</strong> ${escapeHtml(e.message||String(e))}</div>`;
+    if($("bdSummaryTitle")) $("bdSummaryTitle").textContent="Analysis incomplete — no recommendation generated.";
+    if($("bdSummarySub")) $("bdSummarySub").textContent="Correct the scan or roster issue, then run the analysis again.";
+    if($("bdSummaryIcon")){ $("bdSummaryIcon").className="bd-summary-check warn"; $("bdSummaryIcon").textContent="!"; }
+    if(typeof window.renderBreakDispersionDashboard==="function") window.renderBreakDispersionDashboard();
   }finally{
     if(btn){ btn.disabled=false; btn.textContent="Run whole day"; }
   }
@@ -8146,9 +8358,9 @@ function exportWholeDayCsv(){
   if(dsScan) dsScan.results.forEach(res=>res.buckets.forEach(b=>lines.push([date,q(res.lob),q(covFmtMin(b.t0)),q(covFmtMin(b.t1)),b.scheduled,b.off,b.available,q(b.health.label)].join(","))));
   lines.push("");
   lines.push("PROPOSED BREAKS");
-  lines.push(["date","employee_id","name","shift_start","shift_end","break_1","lunch_1","break_2","lunch_2","bop"].join(","));
+  lines.push(["date","employee_id","name","shift_start","shift_end","break_1","lunch_1","break_2","lunch_2","bop","fixed_other_activities"].join(","));
   const fmtP=p=>!p?"":(typeof p.start==="number"&&typeof p.end==="number")?`${covFmtMin(p.start)}-${covFmtMin(p.end)}`:String(p.label||"");
-  dispersionProposal.forEach(r=>lines.push([date,q(r.employee_id),q(r.name),q(covFmtMin(r.shiftStart)),q(covFmtMin(r.shiftEnd)),q(fmtP(r.break1)),q(fmtP(r.lunch1)),q(fmtP(r.break2)),q(fmtP(r.lunch2)),q(fmtP(r.bop))].join(",")));
+  dispersionProposal.forEach(r=>lines.push([date,q(r.employee_id),q(r.name),q(covFmtMin(r.shiftStart)),q(covFmtMin(r.shiftEnd)),q(fmtP(r.break1)),q(fmtP(r.lunch1)),q(fmtP(r.break2)),q(fmtP(r.lunch2)),q(fmtP(r.bop)),q((r.fixed||[]).map(x=>`${x.label||"Other"} ${fmtP(x)}`).join("; "))].join(",")));
   const blob=new Blob([lines.join("\n")],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="break_dispersion_"+date+".csv";
   document.body.appendChild(a); a.click(); a.remove();
@@ -8321,8 +8533,12 @@ $("btnSyncRosterNeon")?.addEventListener("click", async () => {
 
 // Supabase public settings remain browser-configurable; Neon credentials are Vercel-only.
 $("btnSaveDbConfig")?.addEventListener("click", () => {
-  WorkSyncDB.saveConfig({supabaseUrl: $("cfgSupabaseUrl")?.value.trim(),supabaseKey: $("cfgSupabaseKey")?.value.trim()});
-  toast("Supabase settings saved locally. Neon credentials remain server-side in Vercel.");
+  const result = WorkSyncDB.saveConfig({supabaseUrl: $("cfgSupabaseUrl")?.value.trim(),supabaseKey: $("cfgSupabaseKey")?.value.trim()});
+  if (result?.saved) {
+    toast("Canonical Supabase settings confirmed. Reload WorkSync to apply. Neon credentials remain server-side in Vercel.");
+  } else {
+    toast(result?.error || "Supabase settings were not changed.");
+  }
   loadSettingsView();
 });
 
@@ -8355,7 +8571,7 @@ $("settingsNav")?.addEventListener("click", () => showView("settings"));
 $("databaseSettingsNav")?.addEventListener("click", () => showView("settings"));
 $("openSettingsHome")?.addEventListener("click", () => showView("settings"));
 $("openCommandCenterHome")?.addEventListener("click", () => showView("verintWorkspace"));
-$("openBriefsHome")?.addEventListener("click", () => showView("briefsHub"));
+$("openBriefsHome")?.addEventListener("click", () => showView("coverageBrief"));
 $("openBreakDispersionHome")?.addEventListener("click", () => showView("breakDispersion"));
 
 // Diagnostics Actions
@@ -8393,10 +8609,7 @@ if($("dispApplyBtn")) $("dispApplyBtn").onclick=()=>applyDispersionToSchedule();
 if($("dispExportBtn")) $("dispExportBtn").onclick=()=>exportWholeDayCsv();
 if($("runWholeDayBtn")) $("runWholeDayBtn").onclick=()=>runWholeDay();
 
-if($("briefsNav")) $("briefsNav").onclick=()=>showView("briefsHub");
-if($("briefOpenCoverage")) $("briefOpenCoverage").onclick=()=>showView("coverageBrief");
-if($("briefOpenAttendance")) $("briefOpenAttendance").onclick=()=>showView("loginBrief");
-if($("coverageBackBriefs")) $("coverageBackBriefs").onclick=()=>showView("briefsHub");
+if($("briefsNav")) $("briefsNav").onclick=()=>showView("coverageBrief");
 if($("covRunBtn")) $("covRunBtn").onclick=()=>runCoverageBrief();
 if($("covExportBtn")) $("covExportBtn").onclick=()=>exportCoverageBriefCsv();
 
@@ -8568,7 +8781,7 @@ function dsSummarize(buckets){
     maxScheduled:Math.max(...buckets.map(b=>b.scheduled))
   };
 }
-async function dsLoadLob(lobKey, date){
+async function dsLoadLob(lobKey, date, options={}){
   const {data:versions,error:ve}=await sb.from("schedule_versions")
     .select("id,lob,version_number,week_start,week_end,status")
     .eq("status","published").eq("lob",lobKey)
@@ -8582,7 +8795,7 @@ async function dsLoadLob(lobKey, date){
     .eq("schedule_version_id",version.id).eq("schedule_date",date);
   if(se) throw se;
   let working=(schedules||[]).filter(s=>String(s.schedule_status||"").toUpperCase()==="WORKING");
-  working=working.filter(s=>isCcacVoiceAgent(s.employee_id));
+  working=working.filter(s=>options.breakDispersion ? isCcacBreakDispersionVoiceAgent(s.employee_id) : isCcacVoiceAgent(s.employee_id));
   const sIds=working.map(s=>s.id).filter(Boolean);
   const eids=[...new Set(working.map(s=>s.employee_id).filter(Boolean))];
   if(!sIds.length) return {lob:lobKey, version, agents:[]};
@@ -8625,12 +8838,13 @@ async function runDaySweep(opts){
     const to=dispParseHHMM($("dsTo")?.value);
     f0=from==null?420:from; f1=to==null?1200:to;
   }
-  if(!date){ msg.innerHTML='<div class="banner err">Pick a date above.</div>'; return; }
-  if(f1<=f0){ msg.innerHTML='<div class="banner err">Day end must be after day start.</div>'; return; }
+  if(!single) dsScan=null;
+  if(!date){ msg.innerHTML='<div class="banner err">Pick a date above.</div>'; return false; }
+  if(f1<=f0){ msg.innerHTML='<div class="banner err">Day end must be after day start.</div>'; return false; }
   if(btn){ btn.disabled=true; btn.textContent="Scanning…"; }
   msg.innerHTML='<div class="banner info">Scanning CCAC published schedule for '+escapeHtml(date)+'…</div>';
   try{
-    const loads=await Promise.all(DS_LOBS.map(l=>dsLoadLob(l.key,date)));
+    const loads=await Promise.all(DS_LOBS.map(l=>dsLoadLob(l.key,date,{breakDispersion:true})));
     const borrow=Math.max(0,Math.min(50,Number($("dsBorrow")?.value||0)));
     const clashAt=Math.max(2,Math.min(19,Number($("dispClashAt")?.value||4)));
     const results=loads.map(r=>{
@@ -8662,12 +8876,17 @@ async function runDaySweep(opts){
     const noVoice=results.filter(r=>r.version && !r.agents.length).map(r=>r.lob);
     const note = (missing.length ? ` · no published schedule for ${missing.join(", ")}` : "")
       + (noVoice.length ? ` · no CIT voice agents WORKING for ${noVoice.join(", ")}` : "");
+    const voiceInput=Math.max(0,Number($("dispVoiceTotal")?.value||0));
+    const target=results.find(x=>x.lob==="CCAC")||results[0];
+    const rosterNote=voiceInput&&target&&voiceInput!==target.agents.length?` · entered ${voiceInput} voice agents; matched ${target.agents.length} published CIT Voice schedules`:"";
     msg.innerHTML = hasConflicts
-      ? `<div class="banner warn"><strong>Day scan.</strong> Clashing breaks found. Click a slot to drill down.${note}</div>`
-      : `<div class="banner ok"><strong>Day scan.</strong> No clashing breaks in the window.${note}</div>`;
+      ? `<div class="banner warn"><strong>Day scan.</strong> Clashing breaks found. Click a slot to drill down.${note}${rosterNote}</div>`
+      : `<div class="banner ok"><strong>Day scan.</strong> No clashing breaks in the window.${note}${rosterNote}</div>`;
+    return true;
   }catch(err){
-    console.error(err);
+    console.error(err); dsScan=null;
     msg.innerHTML=`<div class="banner err">Day scan failed: ${escapeHtml(err.message||String(err))}</div>`;
+    return false;
   }finally{
     if(btn){ btn.disabled=false; btn.textContent=btnLabel; }
   }
@@ -8856,435 +9075,7 @@ document.addEventListener("input", e=>{
 
 
 <script>
-/* ===== Alpha 10: Multi-LOB Intalk Login vs Schedule ===== */
-const LB_LATE_TOL=5, LB_EARLY_TOL=60;
-const LB_LEAVE_CODES=["VL","SL","ML","PTO","LEAVE","HOLIDAY","AL","EL","UPL","LWOP","LOA","BL","PL"];
-// Existing trusted username-to-EID aliases. Unmapped records also use exact normalized Agent name / roster name matching.
-const LB_USER_MAP={
-  "CCAC_Fulache_Carmela_O":"M159760",
-  "Nur_Viejon":"M152227",
-  "CICNISHAOLIVE_SULLEZA":"M151473",
-  "CICLEONELINE_FARO":"M151474",
-  "CICAnna_Tagonera":"M151763",
-  "CICLuis_Buenaflor":"M151768",
-  "CICAnaMarie_Labor":"M151786",
-  "CICMELANIE_ATADERO":"M151993",
-  "CICDONNAVIC_ALCANTARA":"M151995",
-  "CICJUNALIZ_DELACRUZ":"M152005",
-  "CICMICCA_DALIBA":"M152009",
-  "CICJESSICA_ALMIRA":"M152010",
-  "Carl_Consumo":"M152224",
-  "Flordeliza_Ortiz":"M152230",
-  "Joanna_Mae_De_Felipe":"M153178",
-  "CICMa_Eleanor_Rios":"M153182",
-  "CICNorlyn_Epelipsia":"M153188",
-  "Winnie_Cacho":"M153838",
-  "Edriana_Martir":"M153845",
-  "Aubrey_Ocampo":"M153848",
-  "Reymond_Ramirez":"M153850",
-  "Jayson_Taclima":"M153851",
-  "CCAC_Diana_jane_Atadero":"M156257",
-  "CCAC_Kaye_Smith_Amante":"M156260",
-  "CCAC_Melisa_Laurente":"M156262",
-  "CCAC_Cheska_Lorraine_Tallodar":"M156264",
-  "CCAC_John_Cyril_Fulgencio_Abaj":"M156986",
-  "CCAC_Juliene_Kate_Pueto_Chua":"M158130",
-  "CCAC_Marsael_Leonor_Lata":"M158132",
-  "CCAC_Danica_Romey":"M159251",
-  "CCAC_Sittie_Ayonga":"M159257",
-  "CCAC_William_Aragon":"M159261",
-  "CCAC_Lingga_Joyce_Lyn_B":"M159764",
-  "CCAC_Hernalim_Shaine_B":"M159768",
-  "CCAC_Padin_Ma_Charity_F":"M159770",
-  "CCAC_Amacio_Petche_Marie_T":"M159772",
-  "CCAC_Isiderio_Nikka_Marie_H":"M159774",
-  "CCAC_Esco_Lady_Claire":"M159778",
-  // Explicit Intalk aliases where the export omits the Agent Name field.
-  "CCAC_Hannah_Visto":"M159249",
-  "CCAC_Maquiling_Spencer_Jay_A":"M159762",
-  "CCAC_John_Jusayan":"M159259"
-};
-let liState={text:null, fileName:""};
-
-function lbParseCsv(text){
-  const out=[]; let row=[], cell="", q=false;
-  text=String(text||"").replace(/^\uFEFF/,"");
-  for(let i=0;i<text.length;i++){
-    const c=text[i];
-    if(q){
-      if(c==='"'){ if(text[i+1]==='"'){ cell+='"'; i++; } else q=false; }
-      else cell+=c;
-    }else{
-      if(c==='"') q=true;
-      else if(c===','){ row.push(cell); cell=""; }
-      else if(c==='\n'||c==='\r'){
-        if(c==='\r'&&text[i+1]==='\n') i++;
-        row.push(cell); out.push(row); row=[]; cell="";
-      }else cell+=c;
-    }
-  }
-  if(cell.length||row.length){ row.push(cell); out.push(row); }
-  return out;
-}
-function lbParseWhen(str){
-  const t=String(str||"").trim();
-  let m=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);
-  if(m) return lbWhenOut(Number(m[1]),Number(m[2]),Number(m[3]),Number(m[4]),Number(m[5]),m[6]);
-  m=t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})[ ,]+(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);
-  if(m){
-    let a=Number(m[1]), b=Number(m[2]);
-    // Month first (US/Excel default) unless first number can only be a day.
-    const mon=a>12?b:a, day=a>12?a:b;
-    return lbWhenOut(Number(m[3]),mon,day,Number(m[4]),Number(m[5]),m[6]);
-  }
-  return null;
-}
-function lbWhenOut(y,mo,d,h,mi,ap){
-  if(ap){ const u=ap.toUpperCase(); if(u==="PM"&&h<12) h+=12; if(u==="AM"&&h===12) h=0; }
-  if(h>23||mi>59||mo<1||mo>12||d<1||d>31) return null;
-  return {date:y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0"), min:h*60+mi};
-}
-function lbUserKey(v){return String(v||"").trim().toLowerCase().replace(/\s+/g,"");}
-function lbNormName(v){
-  let s=String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
-  s=s.replace(/^\s*[a-z]?\d{6,}\s*[,|:-]?\s*/,"");
-  return s.replace(/[^a-z0-9]/g,"");
-}
-function lbNameKeys(v){
-  const raw=String(v||"").trim();
-  if(!raw) return [];
-  const variants=[raw,raw.replace(/^(?:CCAC|CMIP|CDI|CIC|VOICE|AGENT)[\s_.-]*/i,"")];
-  return [...new Set(variants.map(lbNormName).filter(x=>x.length>=5))];
-}
-function lbParseIntalk(text){
-  const rows=lbParseCsv(text);
-  const hi=rows.findIndex(r=>String(r[0]||"").trim().toLowerCase()==="agent name");
-  if(hi<0) throw new Error("Not an Intalk login export: could not find the 'Agent name' header row.");
-  let reportDate="";
-  rows.slice(0,hi).forEach(r=>{ if(String(r[0]||"").trim().toLowerCase()==="report date") reportDate=String(r[1]||"").trim(); });
-  const h=rows[hi].map(x=>String(x).trim().toLowerCase());
-  const iN=h.indexOf("agent name"), iU=h.indexOf("agent username"), iQ=h.indexOf("queue name"), iL=h.indexOf("login time");
-  if(iU<0||iL<0) throw new Error("Export is missing the Agent Username or Login Time column.");
-  const seen=new Map(); let skipped=0, sample="";
-  rows.slice(hi+1).forEach(r=>{
-    const u=String(r[iU]||"").trim(), lt=String(r[iL]||"").trim();
-    if(!u) return;
-    const w=lbParseWhen(lt);
-    if(!w){ skipped++; if(!sample&&lt) sample=lt; return; }
-    // Keep one earliest login per username per calendar day so multi-day exports don't blend attendance.
-    const key=lbUserKey(u)+"|"+w.date;
-    const rec=seen.get(key)||{user:u,name:"",date:w.date,first:null,queues:new Set()};
-    if(rec.first==null||w.min<rec.first) rec.first=w.min;
-    if(iN>=0&&String(r[iN]||"").trim()) rec.name=String(r[iN]).trim();
-    if(iQ>=0&&String(r[iQ]||"").trim()) rec.queues.add(String(r[iQ]).trim());
-    seen.set(key,rec);
-  });
-  return {reportDate,users:[...seen.values()].map(u=>({...u,queues:u.queues})),skipped,sample};
-}
-function lbFmt(m){if(m==null)return "—";return covFmtMin(m);}
-function lbDiffText(d){if(d==null)return "—";return (d>0?"+":"")+d+" min";}
-function lbBranchName(key){return branchLabel(key)||key||"—";}
-function lbGroupText(row){return [row?.group_name,row?.subgroup].filter(x=>String(x||"").trim()).join(" / ")||"—";}
-function lbLeaveLabel(status){
-  const s=String(status||"NO ROW").trim().toUpperCase();
-  if(s==="OFF") return "Scheduled OFF";
-  if(s==="NO ROW") return "No schedule row";
-  if(s==="NO PUBLISHED SCHEDULE") return "No published schedule";
-  if(s==="ML"||s.includes("MATERNITY")) return "On ML";
-  if(s==="SL"||s.includes("SICK LEAVE")) return "On SL";
-  if(s==="VL"||s.includes("VACATION LEAVE")) return "On VL";
-  if(s==="AL"||s.includes("ANNUAL LEAVE")) return "On AL";
-  if(LB_LEAVE_CODES.includes(s)) return "On "+s;
-  if(/TRAIN|TRAINING/.test(s)) return "Training";
-  return s;
-}
-async function lbLoadSchedule(date,lobKey){
-  const {data:versions,error:ve}=await sb.from("schedule_versions")
-    .select("id,version_number,lob,week_start,week_end").eq("status","published").eq("lob",lobKey)
-    .lte("week_start",date).gte("week_end",date)
-    .order("version_number",{ascending:false}).limit(1);
-  if(ve) throw ve;
-  if(!versions?.length) return {lob:lobKey,version:null,schedules:[],training:new Map()};
-  const version=versions[0];
-  const {data:sch,error:se}=await sb.from("schedules")
-    .select("id,employee_id,schedule_status,shift_start,shift_end,schedule_date")
-    .eq("schedule_version_id",version.id).eq("schedule_date",date);
-  if(se) throw se;
-  const ids=(sch||[]).map(s=>s.id).filter(x=>x!=null);
-  const activitiesResult=ids.length
-    ? await sb.from("schedule_activities").select("schedule_id,activity_type,start_time,end_time").in("schedule_id",ids)
-    : {data:[],error:null};
-  if(activitiesResult.error) throw new Error("Could not load schedule activities for "+lbBranchName(lobKey)+": "+activitiesResult.error.message);
-  const training=new Map();
-  (activitiesResult.data||[]).forEach(a=>{
-    const st=covParseTimeToMin(a.start_time), en=covParseTimeToMin(a.end_time);
-    if(st==null||en==null||en<=st) return;
-    const arr=training.get(a.schedule_id)||[];
-    arr.push({label:String(a.activity_type||"Scheduled activity"),kind:dsKind(a.activity_type),start:st,end:en});
-    training.set(a.schedule_id,arr);
-  });
-  return {lob:lobKey,version,schedules:sch||[],training};
-}
-async function lbLoadRosterDirectory(){
-  const {data,error}=await sb.from("roster")
-    .select("employee_id,name,team_leader,group_name,subgroup,lob,active");
-  if(error) throw new Error("Could not load the roster directory for login matching: "+error.message);
-  const best=new Map();
-  (data||[]).forEach(r=>{
-    const eid=String(r.employee_id||"").trim().toUpperCase(); if(!eid) return;
-    const old=best.get(eid);
-    if(!old || (r.active===true && old.active!==true)) best.set(eid,r);
-  });
-  return [...best.values()];
-}
-function lbResolveUsers(users, rosterDirectory, schedulePool, selectedLobs){
-  const rosterByEid=new Map(rosterDirectory.map(r=>[String(r.employee_id||"").trim().toUpperCase(),r]));
-  const usernameMap=new Map([...Object.entries(LB_USER_MAP), ...lbDbAliases.map(x=>[x.username,x.employee_id])].map(([u,eid])=>[lbUserKey(u),String(eid||"").trim().toUpperCase()]));
-  const nameIndex=new Map();
-  rosterDirectory.forEach(r=>lbNameKeys(r.name).forEach(k=>{
-    const arr=nameIndex.get(k)||[];
-    if(!arr.some(x=>String(x.employee_id||"").trim().toUpperCase()===String(r.employee_id||"").trim().toUpperCase())) arr.push(r);
-    nameIndex.set(k,arr);
-  }));
-  const scheduledByEid=new Map();
-  schedulePool.forEach(p=>{
-    const eid=String(p.employee_id||"").trim().toUpperCase();
-    if(eid && !scheduledByEid.has(eid)) scheduledByEid.set(eid,p);
-  });
-  const loginFor=new Map(), resolvedUsers=new Set(), other=[];
-  users.forEach(u=>{
-    let eid=usernameMap.get(lbUserKey(u.user))||"", method=eid?"Username map":"";
-    if(!eid){
-      const keys=[...new Set([...lbNameKeys(u.name),...lbNameKeys(u.user)])];
-      let hit=null;
-      for(const k of keys){
-        const matches=nameIndex.get(k)||[];
-        if(matches.length===1){hit=matches[0];break;}
-      }
-      if(hit){eid=String(hit.employee_id||"").trim().toUpperCase();method="Exact roster name";}
-    }
-    if(eid){
-      resolvedUsers.add(lbUserKey(u.user)+"|"+u.date);
-      const existing=loginFor.get(eid);
-      if(!existing || (u.first!=null && (existing.first==null||u.first<existing.first))) loginFor.set(eid,Object.assign({},u,{matchedEmployeeId:eid,matchMethod:method}));
-      const roster=rosterByEid.get(eid), scheduled=scheduledByEid.get(eid);
-      const rowLob=scheduled?.lob || branchKeyFromLabel(roster?.lob) || "";
-      const inSelected=rowLob && selectedLobs.includes(rowLob);
-      const rosterInSelected=roster && selectedLobs.includes(branchKeyFromLabel(roster.lob));
-      if(!scheduled && !rosterInSelected){
-        other.push({lob:rowLob?lbBranchName(rowLob):"—",user:u.user,name:u.name,first:u.first,queues:[...u.queues].join(", "),schedule:roster?"Rostered under "+lbBranchName(branchKeyFromLabel(roster.lob))+" (outside selected schedule scope)":"Username maps to "+eid+" but no matching roster/schedule row",review:!roster});
-      }
-    }else{
-      other.push({lob:"—",user:u.user,name:u.name,first:u.first,queues:[...u.queues].join(", "),schedule:"Unmatched Intalk login — review username/name mapping",review:true});
-    }
-  });
-  return {loginFor,rosterByEid,resolvedUsers,other};
-}
-function lbClassify(schedulePool, rosterDirectory, scheduleLoads, users, cutoff, selectedLobs){
-  const resolved=lbResolveUsers(users,rosterDirectory,schedulePool,selectedLobs);
-  const attendance=[],leave=[],training=[];
-  const scheduledKeys=new Set();
-  schedulePool.forEach(p=>{
-    const eid=String(p.employee_id||"").trim().toUpperCase();
-    scheduledKeys.add(p.lob+"|"+eid);
-    const rec=resolved.loginFor.get(eid)||null;
-    const status=String(p.status||"").trim().toUpperCase()||"NO ROW";
-    const acts=p.scheduleId!=null?(p.activities||[]):[];
-    acts.filter(a=>a.kind==="training").forEach(a=>training.push({lob:p.lob,name:p.name,employee_id:eid,activity:a.label,start:a.start,end:a.end}));
-    const common={lob:p.lob,name:p.name,employee_id:eid,groupText:lbGroupText(p),teamLeader:p.team_leader||"—",first:rec?rec.first:null,user:rec?rec.user:"",scheduleStatus:status};
-    if(status==="WORKING"){
-      const s=p.shiftStart;
-      let cls,diff=null;
-      if(s==null){cls="No shift time";}
-      else if(rec){
-        diff=rec.first-s;
-        cls=diff< -LB_EARLY_TOL?"Early - outside window":diff>LB_LATE_TOL?"Tardy":"Present - on time";
-      }else if(cutoff==null){cls="No report time";}
-      else cls=cutoff>=s+LB_LATE_TOL?"Absent - no login":"Not yet due";
-      attendance.push(Object.assign({},common,{cls,shift:p.shiftLabel||"",diff,matchMethod:rec?.matchMethod||""}));
-    }else{
-      const label=lbLeaveLabel(status);
-      const flag=rec?"Logged in during scheduled status: "+label:"";
-      leave.push(Object.assign({},common,{status:label,flag}));
-    }
-  });
-  // Active roster employees omitted from a published daily schedule are surfaced separately, never auto-labelled absent.
-  const versionByLob=new Map(scheduleLoads.map(x=>[x.lob,x.version]));
-  rosterDirectory.forEach(r=>{
-    const eid=String(r.employee_id||"").trim().toUpperCase();
-    const lob=branchKeyFromLabel(r.lob);
-    if(!eid||!selectedLobs.includes(lob)||r.active!==true||scheduledKeys.has(lob+"|"+eid)) return;
-    const version=versionByLob.get(lob);
-    const status=version?"No schedule row":"No published schedule";
-    const rec=resolved.loginFor.get(eid)||null;
-    leave.push({lob,name:r.name||eid,employee_id:eid,groupText:lbGroupText(r),teamLeader:r.team_leader||"—",status,first:rec?rec.first:null,flag:rec?"Logged in but absent from the selected day's schedule":"Verify schedule / roster before classifying attendance"});
-  });
-  return {attendance,leave,training,other:resolved.other,loginFor:resolved.loginFor};
-}
-let lbDbAliases=[];
-async function loadIntalkAliases(){
-  const {data,error}=await sb.from("intalk_aliases").select("username,employee_id");
-  if(error){ console.warn("Alias table unavailable:",error); lbDbAliases=[]; return; }
-  lbDbAliases=data||[];
-}
-async function lbSaveAlias(btn){
-  const cell=btn.closest("td");
-  const input=cell.querySelector(".lb-map-input");
-  const eid=(input?.value||"").trim().toUpperCase();
-  const user=btn.dataset.user;
-  if(!eid){ input?.focus(); return; }
-  btn.disabled=true;
-  try{
-    const {data,error}=await sb.from("roster").select("employee_id,name").eq("employee_id",eid).limit(1);
-    if(error) throw error;
-    if(!data||!data.length){ alert("That employee ID is not on the roster."); return; }
-    const {error:e2}=await sb.from("intalk_aliases").upsert({username:user,employee_id:eid,created_by_name:currentProfile?.display_name||null},{onConflict:"username"});
-    if(e2) throw e2;
-    lbDbAliases=[...lbDbAliases.filter(x=>x.username!==user),{username:user,employee_id:eid}];
-    await runLoginBrief();
-  }catch(err){
-    console.error("Alias save failed:",err);
-    alert("Alias not saved: "+(err.message||String(err)));
-  }finally{ btn.disabled=false; }
-}
-async function runLoginBrief(){
-  const msg=$("liMsg"),btn=$("liRunBtn"),exp=$("liExportBtn");
-  const date=($("liDate")?.value||"").slice(0,10);
-  const choice=$("liLob")?.value||"ALL";
-  const allowedLobs=typeof allowedBranchesForProfile==="function"?allowedBranchesForProfile():allBranchKeys();
-  const selectedLobs=choice==="ALL"?allBranchKeys().filter(l=>allowedLobs.includes(l)):[branchKeyFromLabel(choice)];
-  const session=$("liSession")?.value||"";
-  if(!session){msg.innerHTML='<div class="banner warn">Pick the run (AM, PM, or EOS) for the report.</div>';return;}
-  if(!date){msg.innerHTML='<div class="banner err">Pick a date.</div>';return;}
-  if(!liState.text){msg.innerHTML='<div class="banner warn">Upload the Intalk login export (CSV) first.</div>';return;}
-  if(!selectedLobs.length||selectedLobs.some(l=>!allowedLobs.includes(l))){msg.innerHTML='<div class="banner err">Your account is not permitted to view one or more selected LOBs.</div>';return;}
-  if(btn){btn.disabled=true;btn.textContent="Checking…";}
-  msg.innerHTML='<div class="banner info">Matching Intalk logins to the published '+(choice==="ALL"?'CCAC, CMIP, and CDI schedules':escapeHtml(lbBranchName(selectedLobs[0])))+' for '+escapeHtml(date)+'…</div>';
-  try{
-    const parsed=lbParseIntalk(liState.text);
-    const dayUsers=parsed.users.filter(u=>u.date===date);
-    const loads=await Promise.all(selectedLobs.map(lob=>lbLoadSchedule(date,lob)));
-    const roster=await lbLoadRosterDirectory();
-    const rosterByEid=new Map(roster.map(r=>[String(r.employee_id||"").trim().toUpperCase(),r]));
-    const schedulePool=[];
-    loads.forEach(load=>{
-      (load.schedules||[]).forEach(s=>{
-        const eid=String(s.employee_id||"").trim().toUpperCase();
-        if(!eid)return;
-        const r=rosterByEid.get(eid)||{};
-        const shiftStart=covParseTimeToMin(s.shift_start),shiftEnd=covParseTimeToMin(s.shift_end);
-        schedulePool.push({employee_id:eid,lob:load.lob,name:r.name||eid,group_name:r.group_name,subgroup:r.subgroup,team_leader:r.team_leader,status:s.schedule_status,shiftStart,shiftEnd,shiftLabel:shiftStart!=null&&shiftEnd!=null?lbFmt(shiftStart)+" – "+lbFmt(shiftEnd):"",scheduleId:s.id,activities:load.training.get(s.id)||[]});
-      });
-    });
-    // Report cut-off is based on the Intalk report timestamp, or the latest first login from the selected date.
-    let cutoff=null,cutoffNote="";
-    const rd=parsed.reportDate.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/);
-    if(rd&&rd[1]===date){cutoff=Number(rd[2])*60+Number(rd[3]);cutoffNote="Intalk report time";}
-    else if(dayUsers.length){cutoff=Math.max(...dayUsers.map(u=>u.first).filter(v=>v!=null));cutoffNote="latest first login on selected date (no report timestamp)";}
-    await loadIntalkAliases();
-    const result=lbClassify(schedulePool,roster,loads,dayUsers,cutoff,selectedLobs);
-    const missingLobs=loads.filter(x=>!x.version).map(x=>lbBranchName(x.lob));
-    const offDay=parsed.users.filter(u=>u.date!==date).length;
-    liRender(result,{date,selectedLobs,versions:loads.filter(x=>x.version).map(x=>({lob:x.lob,version:x.version.version_number})),cutoff,cutoffNote,fileName:liState.fileName,offDay,unmatched:result.other.filter(x=>x.review).length,missingLobs,scheduledN:schedulePool.length,loginN:dayUsers.length,skipped:parsed.skipped});
-    if(exp)exp.disabled=false;
-
-  }catch(err){
-    console.error(err);
-    msg.innerHTML='<div class="banner err">Login brief failed: '+escapeHtml(err.message||String(err))+'</div>';
-  }finally{if(btn){btn.disabled=false;btn.textContent="Run attendance check";}}
-}
-function liCount(list,cls){return list.filter(x=>x.cls===cls).length;}
-function liRender(r,meta){
-  const onTime=liCount(r.attendance,"Present - on time"),late=liCount(r.attendance,"Tardy"),early=liCount(r.attendance,"Early - outside window"),absent=liCount(r.attendance,"Absent - no login"),notDue=liCount(r.attendance,"Not yet due");
-  const present=onTime+late+early, leaveN=r.leave.length, trainN=new Set(r.training.map(x=>x.employee_id)).size;
-  const msg=$("liMsg");
-  let summary=[];
-  summary.push(`${present} present (${onTime} on time, ${late} tardy, ${early} early)`);
-  summary.push(`${absent} absent`);
-  summary.push(`${leaveN} leave / OFF / schedule exceptions`);
-  if(notDue)summary.push(`${notDue} not yet due`);
-  let warnings=[];
-  if(meta.missingLobs.length)warnings.push("No published schedule for: "+meta.missingLobs.join(", "));
-  if(meta.offDay>0)warnings.push(meta.offDay+" login record(s) from other dates were ignored");
-  if(meta.unmatched>0)warnings.push(meta.unmatched+" Intalk login(s) need mapping review; confirm them before relying on absent counts");
-  if(meta.skipped)warnings.push(meta.skipped+" row(s) had unrecognized login times");
-  if(warnings.length){
-    msg.innerHTML='<div class="banner '+(meta.unmatched||meta.missingLobs.length?'warn':'info')+'"><strong>Attendance check complete — review flags.</strong> '+escapeHtml(summary.join(" · "))+". "+escapeHtml(warnings.join(" · "))+".</div>";
-  }else if(absent||late){
-    msg.innerHTML='<div class="banner '+(absent?'err':'warn')+'"><strong>Attendance check complete.</strong> '+escapeHtml(summary.join(" · "))+'.</div>';
-  }else{
-    msg.innerHTML='<div class="banner ok"><strong>Attendance check complete.</strong> '+escapeHtml(summary.join(" · "))+'.</div>';
-  }
-  $("liStats").style.display="";
-  $("liStatPresent").textContent=String(present);
-  $("liStatOnTime").textContent=String(onTime);
-  $("liStatLate").textContent=String(late);
-  $("liStatEarly").textContent=String(early);
-  $("liStatAbsent").textContent=String(absent);
-  $("liStatLeave").textContent=String(leaveN);
-  $("liStatTraining").textContent=String(trainN);
-  $("liBasis").style.display="";
-  const versionText=meta.versions.length?meta.versions.map(v=>lbBranchName(v.lob)+" v"+v.version).join(" · "):"No matching published versions";
-  $("liBasis").innerHTML='<strong>Basis:</strong> '+escapeHtml(meta.selectedLobs.map(lbBranchName).join(", "))+' · '+escapeHtml(versionText)+' · '+meta.scheduledN+' scheduled rows · '+meta.loginN+' Intalk username/date records · file '+escapeHtml(meta.fileName)+' · cut-off '+(meta.cutoff==null?'unknown':lbFmt(meta.cutoff))+' ('+escapeHtml(meta.cutoffNote||"no report timestamp")+') · on time within '+LB_LATE_TOL+' min after shift start; early if more than '+LB_EARLY_TOL+' min before start. Leave/OFF comes from schedule status, training from schedule activities, login time from Intalk.';
-  const statusClass=c=>c==="Absent - no login"?"risk":c==="Tardy"||c==="Early - outside window"?"warn":"ok";
-  const att=$("liAttBody");
-  att.innerHTML=r.attendance.length?r.attendance.map(x=>`<tr class="${statusClass(x.cls)==='risk'?'risk':''}">
-    <td><span class="cov-badge ${statusClass(x.cls)==='risk'?'risk':statusClass(x.cls)==='warn'?'':'ok'}" ${statusClass(x.cls)==='warn'?'style="background:#fff4e5;color:#b54708"':''}>${escapeHtml(x.cls)}</span></td>
-    <td>${escapeHtml(lbBranchName(x.lob))}</td><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.groupText)}</td><td>${escapeHtml(x.teamLeader)}</td>
-    <td>${escapeHtml(x.shift||'—')}</td><td>${lbFmt(x.first)}</td><td>${lbDiffText(x.diff)}</td><td>${escapeHtml(x.user||'—')}</td></tr>`).join("")
-    :'<tr><td colspan="9" class="muted">No scheduled WORKING rows in the selected LOB scope.</td></tr>';
-  const lv=$("liLeaveBody");
-  lv.innerHTML=r.leave.length?r.leave.map(x=>`<tr class="${x.flag?'risk':''}">
-    <td>${escapeHtml(lbBranchName(x.lob))}</td><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.groupText||'—')}</td><td>${escapeHtml(x.status)}</td><td>${x.first==null?'—':lbFmt(x.first)}</td><td>${escapeHtml(x.flag||'—')}</td></tr>`).join("")
-    :'<tr><td colspan="6" class="muted">No leave, OFF, or missing-schedule exceptions.</td></tr>';
-  const tr=$("liTrainBody");
-  tr.innerHTML=r.training.length?r.training.map(x=>`<tr><td>${escapeHtml(lbBranchName(x.lob))}</td><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.activity)}</td><td>${lbFmt(x.start)} – ${lbFmt(x.end)}</td></tr>`).join("")
-    :'<tr><td colspan="4" class="muted">No training scheduled for the selected LOB scope on this date.</td></tr>';
-  const ot=$("liOtherBody");
-  ot.innerHTML=r.other.length?r.other.map(x=>{
-    const mapCell = x.review && x.user
-      ? `<div style="display:flex;gap:6px;align-items:center"><input class="lb-map-input" placeholder="Employee ID" style="width:120px;padding:6px 8px;border:1px solid #cbd8e6;border-radius:8px"><button type="button" class="secondary lb-map-btn" data-user="${escapeHtml(x.user)}" style="padding:6px 10px;font-size:12px">Save</button></div>`
-      : '';
-    return `<tr class="${x.review?'risk':''}"><td>${escapeHtml(x.user)}</td><td>${escapeHtml(x.name||'—')}</td><td>${lbFmt(x.first)}</td><td>${escapeHtml(x.queues||'—')}</td><td>${escapeHtml(x.schedule)}</td><td>${mapCell}</td></tr>`;
-  }).join("")
-    :'<tr><td colspan="6" class="muted">Every Intalk login in the file matched a roster / schedule record in the selected scope.</td></tr>';
-  ot.querySelectorAll(".lb-map-btn").forEach(btn=>btn.onclick=()=>lbSaveAlias(btn));
-  window.liLast=r;
-  window.liLastMeta=meta;
-}
-function exportLoginBriefCsv(){
-  const r=window.liLast;if(!r){toast("Run the attendance check first.");return;}
-  const date=($("liDate")?.value||"").slice(0,10),scope=$("liLob")?.value||"ALL";
-  const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
-  const lines=["status,lob,agent,employee_id,group_subgroup,team_leader,shift,first_login,minutes_vs_start,intalk_username"];
-  r.attendance.forEach(x=>lines.push([q(x.cls),q(lbBranchName(x.lob)),q(x.name),q(x.employee_id),q(x.groupText),q(x.teamLeader),q(x.shift),q(x.first==null?"":lbFmt(x.first)),q(x.diff==null?"":x.diff),q(x.user)].join(",")));
-  lines.push("");lines.push("lob,agent,employee_id,group_subgroup,schedule_status,first_login,flag");
-  r.leave.forEach(x=>lines.push([q(lbBranchName(x.lob)),q(x.name),q(x.employee_id),q(x.groupText),q(x.status),q(x.first==null?"":lbFmt(x.first)),q(x.flag)].join(",")));
-  lines.push("");lines.push("lob,agent,employee_id,activity,start,end");
-  r.training.forEach(x=>lines.push([q(lbBranchName(x.lob)),q(x.name),q(x.employee_id),q(x.activity),q(lbFmt(x.start)),q(lbFmt(x.end))].join(",")));
-  lines.push("");lines.push("intalk_username,intalk_name,first_login,queues,match_schedule_note");
-  r.other.forEach(x=>lines.push([q(x.user),q(x.name),q(x.first==null?"":lbFmt(x.first)),q(x.queues),q(x.schedule)].join(",")));
-  const blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
-  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`WorkSync_Attendance_${scope}_${date}.csv`;a.click();URL.revokeObjectURL(a.href);toast("Attendance report exported.");
-}
-document.addEventListener("click",e=>{
-  const b=e.target.closest&&e.target.closest("#liPickBtn");
-  if(b){const fi=$("liFile");if(fi)fi.click();}
-});
-document.addEventListener("change",e=>{
-  const t=e.target;if(!t)return;
-  if(t.id==="liFile"){
-    const f=t.files&&t.files[0];if(!f)return;
-    if($("liFileName"))$("liFileName").textContent=f.name;
-    const reader=new FileReader();reader.onload=()=>{liState={text:String(reader.result||""),fileName:f.name};t.value="";runLoginBrief();};reader.readAsText(f);
-  }
-  if((t.id==="liDate"||t.id==="liLob")&&liState.text)runLoginBrief();
-});
-/* ===== end Alpha 10 login brief ===== */
-
-
-if($("briefOpenAttendance")) $("briefOpenAttendance").onclick=()=>showView("loginBrief");
-if($("loginBackBriefs")) $("loginBackBriefs").onclick=()=>showView("briefsHub");
+/* Login vs Schedule removed per scope. */
 const GROUP_ORDER=["CAT","CET","CIT Voice","CIT Digital","Unassigned"];
 function downloadCsv(filename, head, rows){
   const esc=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
@@ -9293,7 +9084,6 @@ function downloadCsv(filename, head, rows){
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=filename;
   document.body.appendChild(a); a.click(); a.remove();
 }
-if($("liRunBtn")) $("liRunBtn").onclick=()=>runLoginBrief();
 if($("liExportBtn")) $("liExportBtn").onclick=()=>exportLoginBriefCsv();
 if($("liDate") && !$("liDate").value) $("liDate").value=(typeof phtDate==="function"?phtDate():"");
 </script>
@@ -9307,17 +9097,76 @@ function fmt(v){let n=timeMin(v);if(n==null)return v?String(v):'—';let h=Math.
 function branchOf(r,lob){let g=String(r.group_name||'').toUpperCase(),sub=String(r.subgroup||'').toUpperCase(),name=(g+' '+sub).trim();if(lob==='CMIP')return 'CMIP';if(lob==='CDI')return 'CDI';if(/\bCET\b/.test(name))return 'CET';if(/\bCAT\b/.test(name))return 'CAT';if(/DIGITAL|\bDIG\b/.test(name))return 'CIT Digital';if(/VOICE|\bVOC\b/.test(name))return 'CIT Voice';if(/CIT/.test(name))return 'CIT Voice';return 'UNMAPPED'}
 function kind(a){let x=String(a||'').toUpperCase();if(/BREAK/.test(x))return 'BREAK';if(/LUNCH/.test(x))return 'LUNCH';if(/BOP|TRAIN|MEETING|COACH|OFFLINE|PULL|SYSTEM|OTHER/.test(x))return 'OTHER';return 'WORK'}
 function setNote(msg){root.querySelector('.vsw-preview').textContent=msg;root.querySelector('.vsw-preview').classList.toggle('vsw-live',msg==='LIVE · PUBLISHED DATA')}
-async function load(){setNote('LOADING PUBLISHED SCHEDULE…');for(const id of ['vswActivityBody'])$(id).innerHTML='<tr><td colspan="7" class="vsw-empty">Loading published agent schedules…</td></tr>';try{if(typeof sb==='undefined'||!sb)throw Error('WorkSync database session is unavailable. Sign in and retry.');const today=localDate();weekStart=mondayOf(today);weekDates=Array.from({length:7},(_,i)=>{const d=new Date(weekStart+'T12:00:00');d.setDate(d.getDate()+i);return dayKey(d)});const versions=[];for(const lob of lobKeys){const {data,error}=await sb.from('schedule_versions').select('id,lob,week_start,week_end,version_number,source_file_name').eq('status','published').eq('lob',lob).lte('week_start',weekDates[6]).gte('week_end',weekDates[0]).order('version_number',{ascending:false}).limit(10);if(error)throw error;(data||[]).forEach(v=>versions.push(v))}const byLob=new Map();versions.forEach(v=>{let a=byLob.get(v.lob)||[];a.push(v);byLob.set(v.lob,a)});const chosen=[];for(const lob of lobKeys){const candidates=(byLob.get(lob)||[]).sort((a,b)=>String(b.week_start).localeCompare(String(a.week_start))||Number(b.version_number)-Number(a.version_number));const v=candidates.find(x=>x.week_start<=weekDates[6]&&x.week_end>=weekDates[0]);if(v)chosen.push(v)}if(!chosen.length)throw Error('No published schedules cover '+weekDates[0]+' to '+weekDates[6]+' for CCAC, CMIP, or CDI.');const ids=chosen.map(v=>v.id),vById=new Map(chosen.map(v=>[v.id,v]));const {data:schedules,error:se}=await sb.from('schedules').select('id,schedule_version_id,employee_id,schedule_date,schedule_status,shift_start,shift_end').in('schedule_version_id',ids).gte('schedule_date',weekDates[0]).lte('schedule_date',weekDates[6]);if(se)throw se;const eids=[...new Set((schedules||[]).map(x=>x.employee_id).filter(Boolean))];let roster=[];if(eids.length){const {data,error}=await sb.from('roster').select('employee_id,name,group_name,subgroup,lob,active,site').in('employee_id',eids);if(error)throw error;roster=data||[]}const rmap=new Map(roster.map(r=>[String(r.employee_id).toUpperCase(),r]));const schedIds=(schedules||[]).map(x=>x.id).filter(Boolean);let acts=[];if(schedIds.length){const {data,error}=await sb.from('schedule_activities').select('schedule_id,activity_type,start_time,end_time').in('schedule_id',schedIds).order('start_time');if(error)throw error;acts=data||[]}const amap=new Map();acts.forEach(a=>{let ar=amap.get(a.schedule_id)||[];ar.push(a);amap.set(a.schedule_id,ar)});rows=(schedules||[]).map(s=>{const r=rmap.get(String(s.employee_id||'').toUpperCase())||{},lob=vById.get(s.schedule_version_id)?.lob||r.lob||'';const branch=branchOf(r,lob);const base={id:s.employee_id,name:r.name||s.employee_id,branch,lob,date:s.schedule_date,status:String(s.schedule_status||'').toUpperCase(),start:s.shift_start,end:s.shift_end,activities:amap.get(s.id)||[],group:r.group_name||'',subgroup:r.subgroup||'',site:r.site||'',active:r.active};return base}).filter(x=>x.id);setNote('LIVE · PUBLISHED DATA');const old=root.querySelector('.vsw-note');if(old)old.textContent='Live data source: published schedule snapshots + schedule activities + roster. Unknown branch/channel mappings remain UNMAPPED; no inferred reassignment.';renderAll();}catch(e){rows=[];setNote('DATA UNAVAILABLE');$('vswActivityBody').innerHTML='<tr><td colspan="7" class="vsw-empty">'+esc(e.message||e)+' No sample agents are shown as live data.</td></tr>';$('vswWeekMatrix').innerHTML='<div class="vsw-empty">Published schedule data unavailable.</div>';$('vswTimelineGrid').innerHTML='<div class="vsw-empty">Published schedule data unavailable.</div>';console.error('Command Center schedule load failed',e)}}
+let loadPromise=null,hasLoaded=false;
+async function load(force=false){
+  if(loadPromise)return loadPromise;
+  if(hasLoaded&&!force)return;
+  loadPromise=(async()=>{
+    setNote('LOADING PUBLISHED SCHEDULE…');
+    $('vswActivityBody').innerHTML='<tr><td colspan="7" class="vsw-empty">Loading published agent schedules…</td></tr>';
+    try{
+      if(typeof sb==='undefined'||!sb)throw Error('WorkSync database session is unavailable. Sign in and retry.');
+      const {data:{session}={},error:authError}=await sb.auth.getSession();
+      if(authError)throw authError;
+      if(!session?.access_token)throw Error('Sign in to load published schedule data.');
+      const today=localDate();
+      weekStart=mondayOf(today);
+      weekDates=Array.from({length:7},(_,i)=>{const d=new Date(weekStart+'T12:00:00');d.setDate(d.getDate()+i);return dayKey(d)});
+      // These three LOB reads are independent; run concurrently rather than serially.
+      const versionResults=await Promise.all(lobKeys.map(lob=>sb.from('schedule_versions')
+        .select('id,lob,week_start,week_end,version_number,source_file_name')
+        .eq('status','published').eq('lob',lob).lte('week_start',weekDates[6]).gte('week_end',weekDates[0])
+        .order('version_number',{ascending:false}).limit(10)));
+      const versions=[];
+      versionResults.forEach(({data,error})=>{if(error)throw error;(data||[]).forEach(v=>versions.push(v));});
+      const byLob=new Map();
+      versions.forEach(v=>{let a=byLob.get(v.lob)||[];a.push(v);byLob.set(v.lob,a)});
+      const chosen=[];
+      for(const lob of lobKeys){
+        const candidates=(byLob.get(lob)||[]).sort((a,b)=>String(b.week_start).localeCompare(String(a.week_start))||Number(b.version_number)-Number(a.version_number));
+        const v=candidates.find(x=>x.week_start<=weekDates[6]&&x.week_end>=weekDates[0]);
+        if(v)chosen.push(v);
+      }
+      if(!chosen.length)throw Error('No published schedules cover '+weekDates[0]+' to '+weekDates[6]+' for CCAC, CMIP, or CDI.');
+      const ids=chosen.map(v=>v.id),vById=new Map(chosen.map(v=>[v.id,v]));
+      const {data:schedules,error:se}=await sb.from('schedules')
+        .select('id,schedule_version_id,employee_id,schedule_date,schedule_status,shift_start,shift_end')
+        .in('schedule_version_id',ids).gte('schedule_date',weekDates[0]).lte('schedule_date',weekDates[6]);
+      if(se)throw se;
+      const eids=[...new Set((schedules||[]).map(x=>x.employee_id).filter(Boolean))];
+      let roster=[];
+      if(eids.length){const {data,error}=await sb.from('roster').select('employee_id,name,group_name,subgroup,lob,active,site').in('employee_id',eids);if(error)throw error;roster=data||[];}
+      const rmap=new Map(roster.map(r=>[String(r.employee_id).toUpperCase(),r]));
+      const schedIds=(schedules||[]).map(x=>x.id).filter(Boolean);
+      let acts=[];
+      if(schedIds.length){const {data,error}=await sb.from('schedule_activities').select('schedule_id,activity_type,start_time,end_time').in('schedule_id',schedIds).order('start_time');if(error)throw error;acts=data||[];}
+      const amap=new Map();
+      acts.forEach(a=>{let ar=amap.get(a.schedule_id)||[];ar.push(a);amap.set(a.schedule_id,ar)});
+      rows=(schedules||[]).map(s=>{const r=rmap.get(String(s.employee_id||'').toUpperCase())||{},lob=vById.get(s.schedule_version_id)?.lob||r.lob||'';return {id:s.employee_id,name:r.name||s.employee_id,branch:branchOf(r,lob),lob,date:s.schedule_date,status:String(s.schedule_status||'').toUpperCase(),start:s.shift_start,end:s.shift_end,activities:amap.get(s.id)||[],group:r.group_name||'',subgroup:r.subgroup||'',site:r.site||'',active:r.active};}).filter(x=>x.id);
+      setNote('LIVE · PUBLISHED DATA');
+      const old=root.querySelector('.vsw-note');
+      if(old)old.textContent='Live data source: published schedule snapshots + schedule activities + roster. Unknown branch/channel mappings remain UNMAPPED; no inferred reassignment.';
+      renderAll();hasLoaded=true;
+    }catch(e){
+      rows=[];hasLoaded=false;setNote('DATA UNAVAILABLE');
+      $('vswActivityBody').innerHTML='<tr><td colspan="7" class="vsw-empty">'+esc(e.message||e)+' No sample agents are shown as live data.</td></tr>';
+      $('vswWeekMatrix').innerHTML='<div class="vsw-empty">Published schedule data unavailable.</div>';
+      $('vswTimelineGrid').innerHTML='<div class="vsw-empty">Published schedule data unavailable.</div>';
+      console.error('Command Center schedule load failed',e);
+    }finally{loadPromise=null;}
+  })();
+  return loadPromise;
+}
 function selectedBranch(id){return $(id).value}function scoped(b){return rows.filter(x=>b==='ALL'||x.branch===b)}function actsFor(r){const out=[];if(r.start&&r.end&&r.status==='WORKING')out.push({start:r.start,end:r.end,activity:'WORK'});else if(r.status&&r.status!=='WORKING')out.push({start:'',end:'',activity:r.status});(r.activities||[]).forEach(a=>out.push({start:a.start_time,end:a.end_time,activity:kind(a.activity_type),label:a.activity_type}));return out}
 function activity(){const b=selectedBranch('vswBranch'),f=$('vswActivityFilter').value,filtered=scoped(b).flatMap(r=>actsFor(r).map(a=>({...r,...a}))).filter(x=>f==='ALL'||x.activity===f);$('vswActivityBody').innerHTML=filtered.length?filtered.map(x=>'<tr><td>'+esc(x.id)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.branch==='UNMAPPED'?'UNMAPPED · '+x.lob:x.branch)+'</td><td>'+esc(x.date)+'</td><td>'+esc(fmt(x.start))+'</td><td>'+esc(fmt(x.end))+'</td><td><span class="vsw-chip '+(x.activity==='WORK'?'work':x.activity==='BREAK'?'break':x.activity==='LUNCH'?'lunch':'other')+'">'+esc(x.label||x.activity)+'</span></td></tr>').join(''):'<tr><td colspan="7" class="vsw-empty">No published activities match this filter for the selected week.</td></tr>'}
-function matrix(){const b=selectedBranch('vswWeekBranch'),people=[...new Map(scoped(b).map(r=>[r.id,r])).values()],g=$('vswWeekMatrix');g.style.gridTemplateColumns='minmax(170px,1.4fr) repeat(7,minmax(105px,1fr))';g.innerHTML='<div class="mh">Agent / Branch</div>'+weekDates.map(d=>'<div class="mh">'+esc(new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}))+'</div>').join('')+people.map(p=>'<div class="person">'+esc(p.name)+'<br><span>'+esc(p.id)+' · '+esc(p.branch)+'</span></div>'+weekDates.map(d=>{const r=rows.find(x=>x.id===p.id&&x.date===d);return '<div><div class="day" style="background:'+(r?(r.status==='WORKING'?'#dff4e8':r.status==='OFF'?'#e9edf1':'#e4efff'):'#f4f6f8')+'">'+esc(r?(r.status==='WORKING'?fmt(r.start)+'–'+fmt(r.end):r.status):'NO ROW')+'</div></div>'}).join('')).join('')||'<div class="vsw-empty">No published schedule rows in this scope.</div>'}
+function matrix(){const b=selectedBranch('vswWeekBranch'),people=[...new Map(scoped(b).map(r=>[r.id,r])).values()],g=$('vswWeekMatrix'),byAgentDate=new Map(rows.map(r=>[r.id+'|'+r.date,r]));g.style.gridTemplateColumns='minmax(170px,1.4fr) repeat(7,minmax(105px,1fr))';g.innerHTML='<div class="mh">Agent / Branch</div>'+weekDates.map(d=>'<div class="mh">'+esc(new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}))+'</div>').join('')+people.map(p=>'<div class="person">'+esc(p.name)+'<br><span>'+esc(p.id)+' · '+esc(p.branch)+'</span></div>'+weekDates.map(d=>{const r=byAgentDate.get(p.id+'|'+d);return '<div><div class="day" style="background:'+(r?(r.status==='WORKING'?'#dff4e8':r.status==='OFF'?'#e9edf1':'#e4efff'):'#f4f6f8')+'">'+esc(r?(r.status==='WORKING'?fmt(r.start)+'–'+fmt(r.end):r.status):'NO ROW')+'</div></div>'}).join('')).join('')||'<div class="vsw-empty">No published schedule rows in this scope.</div>'}
 function timeline(){const b=selectedBranch('vswTimelineBranch'),people=[...new Map(scoped(b).filter(x=>x.date===localDate()).map(r=>[r.id,r])).values()],hours=Array.from({length:24},(_,i)=>i),g=$('vswTimelineGrid');g.style.gridTemplateColumns='minmax(150px,1.4fr) repeat(24,minmax(30px,1fr))';g.innerHTML='<div class="th">Agent</div>'+hours.map(h=>'<div class="th">'+String(h).padStart(2,'0')+'</div>').join('')+people.map(p=>'<div class="name">'+esc(p.name)+'<br>'+esc(p.branch)+' · '+esc(p.id)+'</div>'+hours.map(h=>{const m=h*60,shift=timeMin(p.start),end=timeMin(p.end),act=(p.activities||[]).find(a=>{const a0=timeMin(a.start_time),a1=timeMin(a.end_time);return a0!=null&&a1!=null&&m<a1&&m+60>a0});let cls='';if(p.status==='WORKING'&&shift!=null&&end!=null&&m<end&&m+60>shift)cls='work';if(act){const k=kind(act.activity_type);cls=k.toLowerCase()}return '<div><div class="block '+cls+'" title="'+esc(act?.activity_type||p.status||'Not scheduled')+'"></div></div>'}).join('')).join('')||'<div class="vsw-empty">No published schedule rows for today. Use the multi-day matrix to inspect the published week.</div>'}
 function renderAll(){activity();matrix();timeline()}root.querySelectorAll('[data-vsw-tab]').forEach(btn=>btn.addEventListener('click',()=>{root.querySelectorAll('[data-vsw-tab]').forEach(x=>{x.classList.toggle('active',x===btn);x.setAttribute('aria-selected',String(x===btn));});root.querySelectorAll('[data-vsw-view]').forEach(v=>v.classList.toggle('active',v.dataset.vswView===btn.dataset.vswTab));}));['vswBranch','vswActivityFilter'].forEach(id=>$(id).addEventListener('change',activity));$('vswWeekBranch').addEventListener('change',matrix);$('vswTimelineBranch').addEventListener('change',timeline);const nav=$('verintWorkspaceNav');
 if(nav)nav.addEventListener('click',()=>{
   showView('verintWorkspace');
-  load();
+  load(true);
 });
-  ;load();})();</script>
+})();</script>
 
 <script>
   /* WorkSync Settings hub navigation + role gates.
@@ -9941,7 +9790,7 @@ if(nav)nav.addEventListener('click',()=>{
     const raw=originalAgents();
     const originals=new Map(raw.map(a=>{
       const byKey={};
-      (a.segs||[]).forEach(seg=>{const key=typeof dispScanKind==="function"?dispScanKind(seg.label):null;if(key&&key!=="bop"&&!byKey[key])byKey[key]={start:seg.start,end:seg.end};});
+      const segs=a.segs||[],keyMap=typeof dispScanAssignments==="function"?dispScanAssignments(segs):new Map();segs.forEach((seg,i)=>{const key=keyMap.get(i);if(key&&key!=="bop"&&!byKey[key])byKey[key]={start:seg.start,end:seg.end};});
       return [String(a.employee_id),byKey];
     }));
     const rows=[];
@@ -9978,14 +9827,26 @@ if(nav)nav.addEventListener('click',()=>{
     set("bdChangeTabCount",moved);
     set("bdExcludedCount",excluded);
     const title=$bd("bdSummaryTitle"),sub=$bd("bdSummarySub"),icon=$bd("bdSummaryIcon"),note=$bd("bdTargetNote");
+    const eligible=engine?.summary?.activitiesEligible??0;
+    const hasUnresolved=flagged.length>0;
     if(title){
-      title.textContent=engine?.reverted?"No safer alternative was found.":moved?`${moved} activity change${moved===1?"":"s"} recommended.`:"The existing breaks are already as distributed as the rules allow.";
+      title.textContent=moved?`${moved} activity change${moved===1?"":"s"} recommended.`
+        :engine?.reverted?"No safer alternative was found."
+        :!agents.length?"No working CIT Voice agents were found for this date."
+        :!eligible?"No eligible break activities were recognized for redistribution."
+        :hasUnresolved?"Flagged intervals remain; no safe improvement was found."
+        :"The schedule meets the configured dispersion checks.";
     }
     if(sub){
       const agentMove=engine?.summary?.agentsMoved??0;
-      sub.textContent=engine?.reverted?"The optimizer tested alternatives but rejected them because they did not improve the measured schedule. The original schedule remains unchanged.":moved?`${moved} break or lunch activit${moved===1?"y":"ies"} across ${agentMove} agent${agentMove===1?"":"s"} can be moved. Locked activities and incomplete records remain untouched.`:"No eligible later breaks needed to move. Review flagged intervals and excluded records before applying anything.";
+      sub.textContent=moved?`${moved} break or lunch activit${moved===1?"y":"ies"} across ${agentMove} agent${agentMove===1?"":"s"} can be moved. Missing optional activities were left absent; fixed and special activities were preserved.`
+        :engine?.reverted?"The optimizer tested alternatives but rejected them because they failed the safety or coverage checks. The original schedule remains unchanged."
+        :!agents.length?"No schedule records were available to optimize. This is an incomplete analysis, not a successful result."
+        :!eligible?"No movable core activities were found. Verify activity types and the published schedule records."
+        :hasUnresolved?"The engine found no safe improvement under the current movement, spacing, and coverage constraints. Do not treat the flagged intervals as resolved."
+        :"No clustering or back-to-back patterns remain in the scanned operating window.";
     }
-    if(icon){icon.className="bd-summary-check"+(engine?.reverted||excluded?" warn":"");icon.textContent=engine?.reverted||excluded?"!":"✓";}
+    if(icon){const warn=engine?.reverted||excluded||hasUnresolved||!agents.length||(!moved&&eligible===0);icon.className="bd-summary-check"+(warn?" warn":"");icon.textContent=warn?"!":"✓";}
     if(note){
       if(dsScan.minAvail==null){note.className="bd-target-note is-warning";note.textContent="Minimum on-phone target is not set. Availability counts and break-clash flags are shown, but the dashboard will not label coverage as safe or at risk without your staffing threshold.";}
       else{note.className="bd-target-note";note.textContent=`Coverage is assessed against your minimum-on-phone target of ${dsScan.minAvail}. These are schedule-based estimates, not live attendance.`;}
@@ -10008,8 +9869,10 @@ if(nav)nav.addEventListener('click',()=>{
       const moved=window.dispEngineResult?.summary?.activitiesMoved??0;
       const excluded=window.dispEngineResult?.flagged?.length??0;
       if(window.dispEngineResult?.reverted)rec.textContent="The proposed arrangement was rejected by the engine's safety checks. Keep the original schedule and review the constraints or source records.";
-      else if(moved)rec.textContent=`The engine proposes ${moved} activity adjustment${moved===1?"":"s"} to reduce clustering in the remaining operating window. ${excluded?`${excluded} agent record${excluded===1?"":"s"} were left unchanged for manual review.`:"All eligible records were considered."}`;
-      else rec.textContent="No further eligible adjustment was identified. Review the flagged intervals and confirm that the current distribution is acceptable.";
+      else if(moved)rec.textContent=`The engine proposes ${moved} activity adjustment${moved===1?"":"s"} to reduce clustering in the operating window. ${excluded?`${excluded} invalid agent record${excluded===1?" was":"s were"} left unchanged for manual review.`:"All valid records were considered."}`;
+      else if(!scan.agents?.length)rec.textContent="No matching schedule data was loaded. This run is incomplete; do not accept it as a recommendation.";
+      else if(before>0)rec.textContent="Flagged intervals remain. The optimizer did not find a safe improvement under the current constraints; manual review is still required.";
+      else rec.textContent="No clustering or back-to-back flags remain in the scanned window.";
     }
   }
   function segmentType(seg){return kindFor(seg?.label||seg?.kind||"");}
@@ -10131,80 +9994,155 @@ if(nav)nav.addEventListener('click',()=>{
   window.selectBreakDispersionTab=selectTab;
 })();
 </script>
-<script id="worksync-view-containment-guard">
-/*
- * WorkSync Alpha 10 — DOM containment recovery.
- * Required workspace views belong after settingsView inside #appView > main.wrap.
- * This preserves the original view nodes (and their event handlers) while restoring
- * their expected order if another runtime operation detaches or reorders them.
- */
-(function keepWorkSyncWorkspaceViewsInApp() {
-  "use strict";
 
-  const app = document.getElementById("appView");
-  const content = app && app.querySelector(":scope > main.wrap");
-  const anchor = content && content.querySelector(":scope > #settingsView");
+<script>window.WORKSYNC_BUILD_ID="BD-DEMO-R5-PARTIAL-ACTIVITY-20261215";</script>
 
-  if (!content || !anchor) {
-    console.error("WorkSync layout recovery: expected app content wrapper or Settings anchor is missing.");
-    return;
+<script id="worksync-performance-telemetry">
+/* WorkSync lightweight performance telemetry. No request bodies, auth headers, query strings, or user data are recorded. */
+(function(){
+  if(window.WorkSyncPerf)return;
+  const samples=[];const MAX=200;let requestId=0;
+  const cleanUrl=value=>{try{const u=new URL(value,location.href);return u.origin+u.pathname;}catch(_){return String(value||'').split('?')[0];}};
+  const originalFetch=window.fetch.bind(window);
+  window.fetch=function(input,init){
+    const url=typeof input==='string'?input:(input&&input.url)||'';
+    const method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();
+    const started=performance.now(),id=++requestId;
+    return originalFetch(input,init).then(response=>{
+      const elapsed=Math.round(performance.now()-started);
+      const item={id,method,url:cleanUrl(url),status:response.status,durationMs:elapsed,at:new Date().toISOString()};
+      samples.push(item);if(samples.length>MAX)samples.shift();
+      if(elapsed>=1500)console.warn('[WorkSync perf] Slow request',item);
+      return response;
+    }).catch(error=>{
+      const item={id,method,url:cleanUrl(url),status:'NETWORK_ERROR',durationMs:Math.round(performance.now()-started),at:new Date().toISOString()};
+      samples.push(item);if(samples.length>MAX)samples.shift();
+      console.warn('[WorkSync perf] Request failed',item);throw error;
+    });
+  };
+  const navigation=performance.getEntriesByType('navigation')[0];
+  window.WorkSyncPerf={
+    requests:()=>samples.slice(),
+    slowRequests:(thresholdMs=1000)=>samples.filter(x=>x.durationMs>=thresholdMs),
+    summary:()=>{const sorted=samples.map(x=>x.durationMs).sort((a,b)=>a-b);const at=p=>sorted.length?sorted[Math.min(sorted.length-1,Math.floor((sorted.length-1)*p))]:null;return {sampleCount:samples.length,failed:samples.filter(x=>x.status==='NETWORK_ERROR'||Number(x.status)>=400).length,avgMs:sorted.length?Math.round(sorted.reduce((a,b)=>a+b,0)/sorted.length):null,p50Ms:at(.5),p95Ms:at(.95),navigation:navigation?{domContentLoadedMs:Math.round(navigation.domContentLoadedEventEnd),loadMs:Math.round(navigation.loadEventEnd),responseMs:Math.round(navigation.responseEnd-navigation.requestStart)}:null};},
+    clear:()=>{samples.length=0;return true;}
+  };
+  if('PerformanceObserver'in window){try{const observer=new PerformanceObserver(list=>{for(const e of list.getEntries()){if(e.duration>=100)console.warn('[WorkSync perf] Long task',Math.round(e.duration)+'ms');}});observer.observe({entryTypes:['longtask']});}catch(_){}}
+  window.addEventListener('load',()=>setTimeout(()=>console.info('[WorkSync perf] Initial load',window.WorkSyncPerf.summary()),0),{once:true});
+})();
+</script>
+
+<style id="worksync-live-aux-monitor-restoration">
+.ws-live-aux-panel{margin:16px 0 18px;padding:18px;background:#fff;border:1px solid #dce5ee;border-radius:15px;box-shadow:0 5px 18px rgba(20,48,76,.045)}
+.ws-live-aux-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:14px;flex-wrap:wrap}
+.ws-live-aux-head h2{margin:0;color:#17324f;font-size:18px;font-weight:850}
+.ws-live-aux-head p{margin:5px 0 0;color:#718197;font-size:11px}
+.ws-live-aux-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#718197;font-size:10px}
+.ws-live-aux-connection{padding:5px 9px;border-radius:999px;background:#eef3f7;color:#53677c;font-weight:850}
+.ws-live-aux-connection.ok{background:#e8f7ef;color:#168354}.ws-live-aux-connection.error{background:#fff0ef;color:#bd3c35}
+.ws-live-aux-meta button{padding:7px 11px;border:1px solid #d7e1eb;border-radius:8px;background:#fff;color:#17324f;font-size:10px;font-weight:800;cursor:pointer}
+.ws-live-aux-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin-bottom:13px}
+.ws-live-aux-kpis>div{padding:10px 12px;border:1px solid #e4ebf1;border-radius:10px;background:#f8fafc;min-width:0}
+.ws-live-aux-kpis strong{display:block;color:#17324f;font-size:22px;line-height:1.1;font-weight:900;font-variant-numeric:tabular-nums}
+.ws-live-aux-kpis span{display:block;margin-top:5px;color:#738398;font-size:10px;font-weight:750}
+.ws-live-aux-table-wrap{overflow:auto;border:1px solid #e2e9ef;border-radius:10px}
+.ws-live-aux-table{width:100%;border-collapse:collapse;min-width:720px}
+.ws-live-aux-table th{padding:10px 12px;background:#f4f7fa;color:#718197;text-align:left;font-size:9px;letter-spacing:.5px;font-weight:900}
+.ws-live-aux-table td{padding:10px 12px;border-top:1px solid #edf1f5;color:#34465b;font-size:11px;font-weight:650}
+.ws-live-aux-table .ws-live-aux-empty{text-align:center;padding:18px;color:#7b8999;font-weight:600}
+.ws-aux-status{display:inline-flex;align-items:center;gap:7px;padding:5px 9px;border-radius:999px;background:#f0f4f7;color:#41566d;font-size:10px;font-weight:850;white-space:nowrap}
+.ws-aux-status:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--aux-dot,#8291a3)}
+.ws-live-aux-foot{margin-top:9px;color:#8592a1;font-size:10px}
+@media(max-width:850px){.ws-live-aux-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.ws-live-aux-head{display:block}.ws-live-aux-meta{margin-top:10px}}
+@media(max-width:480px){.ws-live-aux-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+
+<script id="worksync-live-aux-monitor-restoration-js">
+(function(){
+  const endpoint='/api/worksync-activity';
+  let pollingTimer=null;
+  let requestBusy=false;
+  const statusColors={available:'#16a34a',on_call:'#2563eb',break:'#d97706',lunch:'#dc2626',coaching:'#9333ea',meeting:'#6366f1',training:'#0891b2',back_office:'#64748b',personal:'#ea580c',other:'#78716c',logged_out:'#94a3b8'};
+  const statusLabels={available:'Available',on_call:'On Call',break:'Break',lunch:'Lunch',coaching:'Coaching',meeting:'Meeting',training:'Training',back_office:'Back Office',personal:'Personal',other:'Other',logged_out:'Logged Out'};
+  function el(id){return document.getElementById(id);}
+  function durationSince(value){
+    const start=Date.parse(value||'');
+    if(!Number.isFinite(start))return '—';
+    const seconds=Math.max(0,Math.floor((Date.now()-start)/1000));
+    const h=String(Math.floor(seconds/3600)).padStart(2,'0');
+    const m=String(Math.floor((seconds%3600)/60)).padStart(2,'0');
+    const s=String(seconds%60).padStart(2,'0');
+    return `${h}:${m}:${s}`;
   }
-
-  // Canonical Alpha 10 order following Settings. Keep these modules intact.
-  const viewIds = [
-    "accessView",
-    "accessEmulationView",
-    "requestsHubView",
-    "agentRequestsView",
-    "viewRequestsView",
-    "tlHomeView",
-    "tlRequestsView",
-    "tlViewRequestsView",
-    "omHomeView",
-    "omDailyStaffingView",
-    "omMyTLsView",
-    "omRequestsView",
-    "omViewRequestsView",
-    "wfmRequestsView",
-    "myTeamView",
-    "tlScheduleView",
-    "tlRosterView"
-  ];
-
-  // Hold references so a detached view can be restored without recreating its DOM.
-  const originalViews = new Map(
-    viewIds.map(id => [id, document.getElementById(id)]).filter(([, node]) => !!node)
-  );
-
-  let repairing = false;
-  function restoreExpectedViewOrder() {
-    if (repairing) return;
-    repairing = true;
-    try {
-      let previous = anchor;
-      for (const id of viewIds) {
-        const original = originalViews.get(id);
-        const current = document.getElementById(id);
-        const view = current || original;
-        if (!view) continue;
-
-        // Insert/move only when needed; no innerHTML replacement or workflow changes.
-        if (view.parentElement !== content || view.previousElementSibling !== previous) {
-          previous.insertAdjacentElement("afterend", view);
-        }
-        previous = view;
-      }
-    } finally {
-      repairing = false;
+  function setConnection(message,kind){
+    const node=el('wsLiveAuxConnection');if(!node)return;
+    node.textContent=message;node.className='ws-live-aux-connection'+(kind?' '+kind:'');
+  }
+  function setCounts(rows){
+    const counts={available:0,on_call:0,break:0,lunch:0,other:0};
+    rows.forEach(row=>{
+      const key=String(row.current_status||'other').toLowerCase();
+      if(key in counts)counts[key]++;else if(key!=='logged_out')counts.other++;
+    });
+    if(el('wsAuxTotal'))el('wsAuxTotal').textContent=String(rows.length);
+    if(el('wsAuxAvailable'))el('wsAuxAvailable').textContent=String(counts.available);
+    if(el('wsAuxCalls'))el('wsAuxCalls').textContent=String(counts.on_call);
+    if(el('wsAuxBreak'))el('wsAuxBreak').textContent=String(counts.break);
+    if(el('wsAuxLunch'))el('wsAuxLunch').textContent=String(counts.lunch);
+    if(el('wsAuxOther'))el('wsAuxOther').textContent=String(counts.other);
+  }
+  function renderRows(rows){
+    const body=el('wsLiveAuxBody');if(!body)return;
+    const selected=String(wfmCommandState?.selectedBranch||'ALL').toUpperCase();
+    const filtered=selected==='ALL'?rows:rows.filter(r=>String(r.lob||'').toUpperCase()===selected);
+    setCounts(filtered);
+    if(!filtered.length){
+      body.innerHTML='<tr><td colspan="6" class="ws-live-aux-empty">No live AUX state records are currently available for this view.</td></tr>';
+      return;
     }
+    body.innerHTML=filtered.map(row=>{
+      const status=String(row.current_status||'other').toLowerCase();
+      const label=String(row.aux_label||statusLabels[status]||statusLabels.other);
+      const color=statusColors[status]||statusColors.other;
+      const name=String(row.name||'—');
+      return `<tr data-state-since="${escapeHtml(row.state_since||'')}"><td>${escapeHtml(name)}</td><td>${escapeHtml(row.employee_id||'—')}</td><td>${escapeHtml(row.lob||'—')}</td><td>${escapeHtml(row.team_leader||'—')}</td><td><span class="ws-aux-status" style="--aux-dot:${color}">${escapeHtml(label)}</span></td><td>${durationSince(row.state_since)}</td></tr>`;
+    }).join('');
   }
-
-  // Repair any drift that happened before this guard was initialized.
-  restoreExpectedViewOrder();
-
-  // If a later script detaches/reorders a workspace view, restore it automatically.
-  const observer = new MutationObserver(() => restoreExpectedViewOrder());
-  observer.observe(content, { childList: true });
+  window.loadLiveAuxMonitor=async function(){
+    if(requestBusy||!el('wsLiveAuxPanel'))return;
+    if(!['admin','wfm'].includes(String(currentProfile?.role||'').toLowerCase()))return;
+    requestBusy=true;setConnection('Refreshing…','');
+    try{
+      const {data:{session}={}}=await sb.auth.getSession();
+      if(!session?.access_token)throw new Error('WorkSync session expired. Sign in again.');
+      const response=await fetch(endpoint,{
+        method:'POST',cache:'no-store',
+        headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`,apikey:SUPABASE_KEY},
+        body:JSON.stringify({action:'get_activity'})
+      });
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok||data.success===false)throw new Error(data.error||`Activity API returned HTTP ${response.status}.`);
+      const agents=Array.isArray(data.agents)?data.agents:[];
+      renderRows(agents);
+      setConnection('LIVE · API connected','ok');
+      if(el('wsLiveAuxUpdated'))el('wsLiveAuxUpdated').textContent='Updated '+new Date().toLocaleTimeString('en-US',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit',second:'2-digit'})+' PHT';
+      if(el('wsLiveAuxFoot'))el('wsLiveAuxFoot').textContent=`${agents.length} agent state record${agents.length===1?'':'s'} returned. Refreshes every 30 seconds while Command Center is open.`;
+    }catch(error){
+      setConnection('API ERROR','error');
+      if(el('wsLiveAuxBody'))el('wsLiveAuxBody').innerHTML=`<tr><td colspan="6" class="ws-live-aux-empty">${escapeHtml(error.message||String(error))}</td></tr>`;
+      if(el('wsLiveAuxFoot'))el('wsLiveAuxFoot').textContent='Live AUX monitoring could not be refreshed. Scheduled Command Center data is unaffected.';
+      console.error('[WorkSync Live AUX Monitor]',error);
+    }finally{requestBusy=false;}
+  };
+  window.startLiveAuxMonitorPolling=function(){
+    if(pollingTimer)clearInterval(pollingTimer);
+    pollingTimer=setInterval(()=>{
+      if(document.visibilityState==='visible'&&el('wfmCommandCenterView')?.classList.contains('active'))window.loadLiveAuxMonitor();
+      const rows=el('wsLiveAuxBody');
+      if(rows){rows.querySelectorAll('tr[data-state-since]').forEach(tr=>{const cells=tr.querySelectorAll('td');if(cells.length===6)cells[5].textContent=durationSince(tr.dataset.stateSince);});}
+    },30000);
+  };
+  document.addEventListener('click',event=>{if(event.target?.id==='wsLiveAuxRefresh')window.loadLiveAuxMonitor();if(event.target?.closest?.('#wfmBranchBar .wfm-branch-btn'))setTimeout(()=>window.loadLiveAuxMonitor(),0);});
 })();
 </script>
 </body>
