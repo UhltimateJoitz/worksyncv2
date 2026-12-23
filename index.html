@@ -5326,7 +5326,7 @@ async function loadWFMActualAux(force=false){
     const {data:{session}={},error}=await sb.auth.getSession();
     if(error)throw error;
     if(!session?.access_token)throw new Error('WorkSync session expired. Sign in again.');
-    const response=await fetch('/api/worksync-activity',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({action:'get_activity'}),cache:'no-store'});
+    const response=await fetch('/api/worksync-activity',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({action:'list_activity'}),cache:'no-store'});
     const result=await response.json().catch(()=>({}));
     if(!response.ok||result.success===false)throw new Error(result.error||`Activity API returned HTTP ${response.status}.`);
     if(!Array.isArray(result.agents))throw new Error('Activity API did not return an agents array.');
