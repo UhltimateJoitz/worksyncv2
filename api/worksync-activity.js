@@ -114,10 +114,7 @@ async function authenticate(req) {
     fail('No WorkSync profile is linked to this account.', 403);
   }
 
-  const storedRole = String(profile.role || '').trim().toLowerCase();
-  // WorkSync UI labels employee accounts as Agent; the activity API uses
-  // the least-privileged 'user' permission set for those accounts.
-  const role = storedRole === 'agent' ? 'user' : storedRole;
+  const role = String(profile.role || '').toLowerCase();
 
   if (!ALLOWED_ROLES.has(role)) {
     fail('Your account role is not authorized.', 403);
@@ -470,7 +467,7 @@ async function changeActivity(sql, ctx, body) {
        )
        SELECT employee_id, session_id, id, aux_code_id,
               'activity_started', $4, $5,
-              started_at, $3, jsonb_build_object('code', $7)
+              started_at, $3, jsonb_build_object('code', $7::text)
        FROM new_interval
        RETURNING id, employee_id, session_id,
                  interval_id, aux_code_id
@@ -1016,7 +1013,6 @@ module.exports = async function handler(req, res) {
 
       case 'get_activity':
       case 'list_activity':
-        // list_activity is the WFM monitor's read-only action name.
         result = await getActivity(sql, ctx, body);
         break;
 
