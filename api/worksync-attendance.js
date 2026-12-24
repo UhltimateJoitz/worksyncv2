@@ -232,6 +232,158 @@ async function ensureAgentDailyLogin(client, ctx) {
   );
 }
 
+
+function rowsFromQuery(result) {
+  if (Array.isArray(result)) return result;
+  return Array.isArray(result?.rows) ? result.rows : [];
+}
+
+function phtTimestamp(dateValue, timeValue, addDay = false) {
+  if (!dateValue || !timeValue) return null;
+  const date = String(dateValue).slice(0, 10);
+  const time = String(timeValue).trim();
+  const iso = `${date}T${time.length === 5 ? `${time}:00` : time}+08:00`;
+  const value = new Date(iso);
+  if (!Number.isFinite(value.getTime())) return null;
+  if (addDay) value.setUTCDate(value.getUTCDate() + 1);
+  return value.toISOString();
+}
+
+function minutesBetween(later, earlier) {
+  if (!later || !earlier) return 0;
+  const delta = new Date(later).getTime() - new Date(earlier).getTime();
+  return Number.isFinite(delta) ? Math.max(0, Math.floor(delta / 60000)) : 0;
+}
+
+async function queryAgentToday(client, scheduleDb, ctx, environment) {
+  if (ctx.role !== 'user' || !ctx.profile.employee_id) {
+    throw httpError('The Agent Home attendance summary is available to linked Agent accounts only.', 403);
+  }
+
+  const employeeId = String(ctx.profile.employee_id).trim();
+  const workDate = phtDate();
+  const query = async (db, sql, params = []) => rowsFromQuery(await db.query(sql, params));
+
+  // Resolve the employee from the same database destination used by WorkSync schedules.
+  const rosterRows = await query(scheduleDb,
+    `SELECT r.employee_id, r.name AS employee_name, r.team_leader, r.lob,
+            ${ROSTER_BRANCH_SQL} AS branch_key
+     FROM public.roster r
+     WHERE r.employee_id = $1
+     LIMIT 1`, [employeeId]);
+  const roster = rosterRows[0] || {
+    employee_id: employeeId,
+    employee_name: ctx.profile.display_name || employeeId,
+    team_leader: null,
+    lob: null,
+    branch_key: null
+  };
+
+  // Match the same employee/date directly against the latest effective published schedule.
+  // This avoids making the compact Agent card depend on the archive's cross-employee query.
+  const scheduleRows = await query(scheduleDb, `
+    SELECT s.id AS schedule_id, s.schedule_version_id,
+           s.schedule_date::text AS work_date, s.schedule_status,
+           s.shift_start, s.shift_end,
+           v.version_number AS schedule_version_number,
+           v.lob AS schedule_lob, v.week_start::text AS week_start,
+           v.week_end::text AS week_end, v.published_at
+    FROM public.schedules s
+    JOIN public.schedule_versions v ON v.id = s.schedule_version_id
+    WHERE s.employee_id = $1
+      AND s.schedule_date = $2::date
+      AND v.status IN ('published', 'archived')
+      AND v.published_at IS NOT NULL
+      AND $2::date BETWEEN v.week_start AND v.week_end
+    ORDER BY v.published_at DESC, v.version_number DESC
+    LIMIT 1`, [employeeId, workDate]);
+  const schedule = scheduleRows[0] || null;
+
+  // Login and Start/End Shift records always remain in Supabase, including in Neon Sandbox mode.
+  const [loginRows, workRows] = await Promise.all([
+    query(client, `
+      SELECT MIN(login_at) AS first_login_at,
+             MAX(login_at) AS last_login_at,
+             (ARRAY_AGG(login_source ORDER BY login_at))[1] AS login_source,
+             COUNT(*)::integer AS login_count
+      FROM public.agent_login_events
+      WHERE employee_id = $1 AND login_date = $2::date`, [employeeId, workDate]),
+    query(client, `
+      SELECT COUNT(*)::integer AS session_count,
+             MIN(clock_in_at) AS first_shift_start_at,
+             MAX(clock_out_at) AS last_shift_end_at,
+             COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM
+               (COALESCE(clock_out_at, clock_timestamp()) - clock_in_at)) / 60)::integer), 0)::integer AS worked_minutes
+      FROM public.agent_work_sessions
+      WHERE employee_id = $1
+        AND (clock_in_at AT TIME ZONE '${TZ}')::date = $2::date`, [employeeId, workDate])
+  ]);
+  const login = loginRows[0] || {};
+  const work = workRows[0] || {};
+  const scheduleStatus = String(schedule?.schedule_status || '').trim().toUpperCase();
+  const sessionCount = Number(work.session_count || 0);
+  const firstLogin = login.first_login_at || null;
+  const firstShiftStart = work.first_shift_start_at || null;
+  const lastShiftEnd = work.last_shift_end_at || null;
+  const shiftStart = schedule?.shift_start || null;
+  const shiftEnd = schedule?.shift_end || null;
+  const scheduledStart = shiftStart ? phtTimestamp(workDate, shiftStart) : null;
+  const overnight = Boolean(shiftStart && shiftEnd && String(shiftEnd) <= String(shiftStart));
+  const scheduledEnd = shiftEnd ? phtTimestamp(workDate, shiftEnd, overnight) : null;
+
+  let attendanceStatus;
+  if (!scheduleStatus && sessionCount > 0) attendanceStatus = 'UNSCHEDULED_WORK';
+  else if (!scheduleStatus && firstLogin) attendanceStatus = 'UNSCHEDULED_LOGIN';
+  else if (!scheduleStatus) attendanceStatus = 'NO_SCHEDULE';
+  else if (scheduleStatus === 'WORKING' && !scheduledStart) attendanceStatus = 'SCHEDULE_INCOMPLETE';
+  else if (scheduleStatus === 'WORKING' && !firstLogin && scheduledStart && new Date(scheduledStart).getTime() > Date.now()) attendanceStatus = 'UPCOMING';
+  else if (scheduleStatus === 'WORKING' && !firstLogin) attendanceStatus = 'NO_LOGIN';
+  else if (scheduleStatus === 'WORKING' && new Date(firstLogin).getTime() <= new Date(scheduledStart).getTime()) attendanceStatus = 'ON_TIME';
+  else if (scheduleStatus === 'WORKING') attendanceStatus = 'LATE';
+  else if (['OFF', 'REST', 'REST DAY', 'RDOT'].includes(scheduleStatus) && sessionCount > 0) attendanceStatus = 'RDOT';
+  else if (['OFF', 'REST', 'REST DAY', 'RDOT'].includes(scheduleStatus) && firstLogin) attendanceStatus = 'REST_DAY_LOGIN';
+  else if (['OFF', 'REST', 'REST DAY', 'RDOT'].includes(scheduleStatus)) attendanceStatus = 'REST_DAY';
+  else if (sessionCount > 0) attendanceStatus = 'UNSCHEDULED_WORK';
+  else if (firstLogin) attendanceStatus = 'LEAVE_LOGIN';
+  else attendanceStatus = 'SCHEDULED_LEAVE';
+
+  const row = {
+    employee_id: employeeId,
+    employee_name: roster.employee_name,
+    team_leader: roster.team_leader,
+    lob: roster.lob,
+    branch_key: roster.branch_key,
+    work_date: workDate,
+    schedule_id: schedule?.schedule_id || null,
+    schedule_version_number: schedule?.schedule_version_number ?? null,
+    schedule_status: scheduleStatus || null,
+    shift_start: shiftStart,
+    shift_end: shiftEnd,
+    scheduled_start_at: scheduledStart,
+    scheduled_end_at: scheduledEnd,
+    first_login_at: firstLogin,
+    last_login_at: login.last_login_at || null,
+    login_source: login.login_source || null,
+    login_count: Number(login.login_count || 0),
+    session_count: sessionCount,
+    first_shift_start_at: firstShiftStart,
+    last_shift_end_at: lastShiftEnd,
+    worked_minutes: Number(work.worked_minutes || 0),
+    attendance_status: attendanceStatus,
+    late_minutes: minutesBetween(firstLogin, scheduledStart),
+    early_login_minutes: minutesBetween(scheduledStart, firstLogin),
+    pre_shift_minutes: minutesBetween(scheduledStart, firstShiftStart),
+    post_shift_minutes: minutesBetween(lastShiftEnd, scheduledEnd),
+    rdot_minutes: attendanceStatus === 'RDOT' ? Number(work.worked_minutes || 0) : 0
+  };
+
+  return {
+    rows: (schedule || firstLogin || sessionCount > 0) ? [row] : [],
+    range: { fromDate: workDate, toDate: workDate, weekday: null },
+    truncated: false
+  };
+}
+
 async function listEmployees(client, ctx, body) {
   const scope = buildRosterScope(ctx, body);
   const result = await client.query(
@@ -620,19 +772,26 @@ module.exports = async function worksyncAttendance(req, res) {
     const environment = String(body.environment || 'production').trim().toLowerCase() === 'sandbox' ? 'sandbox' : 'production';
 
     client = await getPool().connect();
-    await ensureAgentDailyLogin(client, ctx);
+    // The daily app-session fallback is deliberately best-effort. It must never
+    // hide an already captured password_login record or make the Agent card fail.
+    if (action === 'today' && ctx.role === 'user') {
+      try { await ensureAgentDailyLogin(client, ctx); }
+      catch (captureError) {
+        console.warn('[WorkSync Attendance] Daily fallback capture skipped:', captureError.code || captureError.message || 'database error');
+      }
+      const scheduleDb = environment === 'sandbox' ? getNeon() : client;
+      const result = await queryAgentToday(client, scheduleDb, ctx, environment);
+      return send(res, 200, { success: true, environment, ...result });
+    }
+
     const captureStartDate = await getLoginCaptureStartDate(client);
 
     if (environment === 'sandbox') {
       const sql = getNeon();
       if (ctx.role === 'tl') await loadTeamLeaderAliases(sql, ctx);
-      if (action === 'today') {
-        const result = await queryAttendanceSandbox(sql, client, ctx, body, action, captureStartDate);
-        return send(res, 200, { success: true, environment, ...result });
-      }
       const [employees, result] = await Promise.all([
         listEmployeesForEnvironment(client, sql, ctx, body, environment),
-        queryAttendanceSandbox(sql, client, ctx, body, action)
+        queryAttendanceSandbox(sql, client, ctx, body, action, captureStartDate)
       ]);
       const branchOptions = ctx.role === 'ops'
         ? ctx.branches
@@ -655,7 +814,7 @@ module.exports = async function worksyncAttendance(req, res) {
 
     const [employees, result] = await Promise.all([
       listEmployees(client, ctx, body),
-      queryAttendance(client, ctx, body, action)
+      queryAttendance(client, ctx, body, action, captureStartDate)
     ]);
     const branchOptions = ctx.role === 'ops'
       ? ctx.branches
@@ -676,7 +835,8 @@ module.exports = async function worksyncAttendance(req, res) {
     });
     return send(res, status, {
       success: false,
-      error: status >= 500 ? 'Attendance records could not be loaded.' : error.message
+      error: status >= 500 ? 'Attendance records could not be loaded.' : error.message,
+      code: error.code || error.statusCode || 'ATTENDANCE_REQUEST_FAILED'
     });
   } finally {
     if (client) client.release();
