@@ -2,6 +2,7 @@
 
 const { Pool } = require('pg');
 const { neon } = require('@neondatabase/serverless');
+const { randomUUID } = require('node:crypto');
 
 const SUPABASE_URL = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
@@ -262,10 +263,27 @@ async function queryAgentToday(client, scheduleDb, ctx, environment) {
 
   const employeeId = String(ctx.profile.employee_id).trim();
   const workDate = phtDate();
-  const query = async (db, sql, params = []) => rowsFromQuery(await db.query(sql, params));
+  const query = async (db, stage, sql, params = []) => {
+    try {
+      return rowsFromQuery(await db.query(sql, params));
+    } catch (error) {
+      error.attendanceStage = stage;
+      console.error('[WorkSync Attendance SQL Failure]', {
+        stage,
+        code: error.code || null,
+        severity: error.severity || null,
+        message: error.message || 'Database query failed',
+        detail: error.detail || null,
+        hint: error.hint || null,
+        routine: error.routine || null,
+        queryStart: String(sql).replace(/\s+/g, ' ').slice(0, 180)
+      });
+      throw error;
+    }
+  };
 
   // Resolve the employee from the same database destination used by WorkSync schedules.
-  const rosterRows = await query(scheduleDb,
+  const rosterRows = await query(scheduleDb, 'agent_today_roster_lookup',
     `SELECT r.employee_id, r.name AS employee_name, r.team_leader, r.lob,
             ${ROSTER_BRANCH_SQL} AS branch_key
      FROM public.roster r
@@ -281,7 +299,7 @@ async function queryAgentToday(client, scheduleDb, ctx, environment) {
 
   // Match the same employee/date directly against the latest effective published schedule.
   // This avoids making the compact Agent card depend on the archive's cross-employee query.
-  const scheduleRows = await query(scheduleDb, `
+  const scheduleRows = await query(scheduleDb, 'agent_today_schedule_lookup', `
     SELECT s.id AS schedule_id, s.schedule_version_id,
            s.schedule_date::text AS work_date, s.schedule_status,
            s.shift_start, s.shift_end,
@@ -301,14 +319,14 @@ async function queryAgentToday(client, scheduleDb, ctx, environment) {
 
   // Login and Start/End Shift records always remain in Supabase, including in Neon Sandbox mode.
   const [loginRows, workRows] = await Promise.all([
-    query(client, `
+    query(client, 'agent_today_login_lookup', `
       SELECT MIN(login_at) AS first_login_at,
              MAX(login_at) AS last_login_at,
              (ARRAY_AGG(login_source ORDER BY login_at))[1] AS login_source,
              COUNT(*)::integer AS login_count
       FROM public.agent_login_events
       WHERE employee_id = $1 AND login_date = $2::date`, [employeeId, workDate]),
-    query(client, `
+    query(client, 'agent_today_shift_session_lookup', `
       SELECT COUNT(*)::integer AS session_count,
              MIN(clock_in_at) AS first_shift_start_at,
              MAX(clock_out_at) AS last_shift_end_at,
@@ -764,21 +782,27 @@ module.exports = async function worksyncAttendance(req, res) {
   }
 
   let client;
+  let stage = 'authentication';
+  const requestId = randomUUID();
   try {
     const ctx = await authenticate(req);
+    stage = 'request_body_parse';
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
     const action = String(body.action || '').trim().toLowerCase();
     if (!['today', 'archive'].includes(action)) throw httpError('Unsupported attendance action.');
     const environment = String(body.environment || 'production').trim().toLowerCase() === 'sandbox' ? 'sandbox' : 'production';
 
+    stage = 'supabase_database_connection';
     client = await getPool().connect();
     // The daily app-session fallback is deliberately best-effort. It must never
     // hide an already captured password_login record or make the Agent card fail.
     if (action === 'today' && ctx.role === 'user') {
+      stage = 'daily_login_fallback_capture';
       try { await ensureAgentDailyLogin(client, ctx); }
       catch (captureError) {
         console.warn('[WorkSync Attendance] Daily fallback capture skipped:', captureError.code || captureError.message || 'database error');
       }
+      stage = environment === 'sandbox' ? 'neon_sandbox_connection' : 'agent_today_queries';
       const scheduleDb = environment === 'sandbox' ? getNeon() : client;
       const result = await queryAgentToday(client, scheduleDb, ctx, environment);
       return send(res, 200, { success: true, environment, ...result });
@@ -828,15 +852,25 @@ module.exports = async function worksyncAttendance(req, res) {
     });
   } catch (error) {
     const status = Number(error.statusCode) || 500;
-    console.error('[WorkSync Attendance API]', {
+    const failureStage = error.attendanceStage || stage;
+    console.error('[WorkSync Attendance API Failure]', {
+      requestId,
+      stage: failureStage,
       message: error.message || String(error),
       code: error.code || null,
+      severity: error.severity || null,
+      detail: error.detail || null,
+      hint: error.hint || null,
       statusCode: status
     });
     return send(res, status, {
       success: false,
-      error: status >= 500 ? 'Attendance records could not be loaded.' : error.message,
-      code: error.code || error.statusCode || 'ATTENDANCE_REQUEST_FAILED'
+      error: status >= 500
+        ? `Attendance records could not be loaded (stage: ${failureStage}).`
+        : error.message,
+      code: error.code || error.statusCode || 'ATTENDANCE_REQUEST_FAILED',
+      diagnostic_stage: failureStage,
+      request_id: requestId
     });
   } finally {
     if (client) client.release();
