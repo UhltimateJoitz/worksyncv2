@@ -101,6 +101,22 @@
 
 /* Agent AUX selector — shared visual language with the Live Schedule popup */
 .agent-aux-control{margin-top:12px;padding:12px 14px;border:1px solid rgba(190,215,238,.28);border-radius:12px;background:rgba(255,255,255,.075)}
+/* Agent current-AUX pill: color-code the full pill, not only its indicator dot. */
+#agentState{
+  padding:7px 11px;
+  border:1px solid color-mix(in srgb,var(--aux-color,#16a34a) 62%,transparent);
+  border-radius:999px;
+  background:color-mix(in srgb,var(--aux-color,#16a34a) 22%,rgba(255,255,255,.08));
+  color:color-mix(in srgb,var(--aux-color,#16a34a) 78%,#fff);
+  font-size:11px;
+  font-weight:800;
+  transition:background .18s ease,border-color .18s ease,color .18s ease;
+}
+#agentState > i{
+  flex:0 0 9px;
+  background:var(--aux-color,#16a34a) !important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--aux-color,#16a34a) 22%,transparent) !important;
+}
 .agent-aux-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;color:#fff;font-size:12px}
 .agent-aux-heading span{font-size:10px;color:#b9cce0;font-weight:600}
 .agent-aux-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
