@@ -1,7 +1,6 @@
 'use strict';
 
 const { Pool } = require('pg');
-const { neon } = require('@neondatabase/serverless');
 const { randomUUID } = require('node:crypto');
 
 const SUPABASE_URL = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -14,7 +13,12 @@ let pool;
 let neonSql;
 function getNeon() {
   if (!process.env.NEON_DATABASE_URL) throw httpError('NEON_DATABASE_URL is not configured for the sandbox deployment.', 503);
-  if (!neonSql) neonSql = neon(process.env.NEON_DATABASE_URL);
+  if (!neonSql) {
+    // Load the optional Sandbox driver only for Sandbox requests. Production Agent
+    // attendance must not depend on Neon module initialization at function startup.
+    const { neon } = require('@neondatabase/serverless');
+    neonSql = neon(process.env.NEON_DATABASE_URL);
+  }
   return neonSql;
 }
 
