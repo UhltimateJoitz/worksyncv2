@@ -3,6 +3,11 @@
 
 const { Pool } = require('pg');
 const { randomUUID } = require('node:crypto');
+const { AsyncLocalStorage } = require('node:async_hooks');
+const { performance } = require('node:perf_hooks');
+
+// Per-request metrics remain isolated across concurrent serverless invocations.
+const requestMetricsStorage = new AsyncLocalStorage();
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
@@ -30,23 +35,48 @@ function getPool() {
 
 const sql = {
   async query(queryText, params = []) {
+    const metrics = requestMetricsStorage.getStore();
+    const acquireStarted = performance.now();
+    let client;
+    let acquiredAt;
+
     try {
-      const result = await getPool().query(queryText, params);
+      // Measure connection-pool acquisition separately from SQL execution.
+      client = await getPool().connect();
+      acquiredAt = performance.now();
+      const result = await client.query(queryText, params);
+      const finishedAt = performance.now();
+
+      if (metrics) {
+        const poolWaitMs = acquiredAt - acquireStarted;
+        const queryMs = finishedAt - acquiredAt;
+        metrics.dbQueryCount += 1;
+        metrics.dbRowsReturned += Number(result.rowCount) || 0;
+        metrics.dbPoolAcquireMs += poolWaitMs;
+        metrics.dbQueryExecutionMs += queryMs;
+        metrics.dbSlowestQueryMs = Math.max(metrics.dbSlowestQueryMs, queryMs);
+      }
+
       return result.rows;
     } catch (error) {
-      // Log query identity and PostgreSQL diagnostics, never parameter values.
+      if (metrics && acquiredAt !== undefined) {
+        metrics.dbQueryFailures += 1;
+        metrics.dbQueryExecutionMs += performance.now() - acquiredAt;
+      }
       console.error('[WorkSync Activity SQL]', {
         code: error.code || null,
         severity: error.severity || null,
-        position: error.position || null,
-        routine: error.routine || null,
         message: error.message || 'Database query failed',
-        detail: error.detail || null,
-        hint: error.hint || null,
         parameterCount: params.length,
-        queryStart: String(queryText).replace(/\s+/g, ' ').slice(0, 220)
+        queryStart: String(queryText).replace(/\s+/g, ' ').slice(0, 180)
       });
       throw error;
+    } finally {
+      if (client) client.release();
+      if (metrics && acquiredAt === undefined) {
+        metrics.dbPoolAcquireFailed += 1;
+        metrics.dbPoolAcquireMs += performance.now() - acquireStarted;
+      }
     }
   }
 };
@@ -92,21 +122,23 @@ async function authenticate(req) {
     fail('Authentication is required.', 401);
   }
 
+  const metrics = requestMetricsStorage.getStore();
+  let stageStarted = performance.now();
   const authResponse = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
     headers: {
       apikey: SUPABASE_ANON_KEY,
       Authorization: authorization
     }
   });
+  if (metrics) metrics.authUserFetchMs = performance.now() - stageStarted;
 
   if (!authResponse.ok) {
-    console.warn('[WorkSync Activity Auth] Supabase token validation failed', {
-      status: authResponse.status
-    });
     fail('Your WorkSync session is invalid or expired.', 401);
   }
 
+  stageStarted = performance.now();
   const user = await authResponse.json();
+  if (metrics) metrics.authUserJsonMs = performance.now() - stageStarted;
 
   const profileUrl = new URL(`${SUPABASE_URL}/rest/v1/profiles`);
   profileUrl.searchParams.set('id', `eq.${user.id}`);
@@ -115,23 +147,22 @@ async function authenticate(req) {
     'id,employee_id,display_name,role'
   );
 
+  stageStarted = performance.now();
   const profileResponse = await fetch(profileUrl, {
     headers: {
       apikey: SUPABASE_ANON_KEY,
       Authorization: authorization
     }
   });
+  if (metrics) metrics.profileFetchMs = performance.now() - stageStarted;
 
   if (!profileResponse.ok) {
-    const diagnostic = await profileResponse.text().catch(() => '');
-    console.error('[WorkSync Activity Auth] Profile lookup rejected', {
-      status: profileResponse.status,
-      body: diagnostic.slice(0, 1200)
-    });
-    fail(`Unable to verify your WorkSync profile (HTTP ${profileResponse.status}).`, 403);
+    fail('Unable to verify your WorkSync profile.', 403);
   }
 
+  stageStarted = performance.now();
   const profiles = await profileResponse.json();
+  if (metrics) metrics.profileJsonMs = performance.now() - stageStarted;
   const profile = profiles[0];
 
   if (!profile) {
@@ -155,23 +186,22 @@ async function authenticate(req) {
     branchUrl.searchParams.set('profile_id', `eq.${user.id}`);
     branchUrl.searchParams.set('select', 'branch');
 
+    stageStarted = performance.now();
     const branchResponse = await fetch(branchUrl, {
       headers: {
         apikey: SUPABASE_ANON_KEY,
         Authorization: authorization
       }
     });
+    if (metrics) metrics.branchFetchMs = performance.now() - stageStarted;
 
     if (!branchResponse.ok) {
-      const diagnostic = await branchResponse.text().catch(() => '');
-      console.error('[WorkSync Activity Auth] Branch lookup rejected', {
-        status: branchResponse.status,
-        body: diagnostic.slice(0, 1200)
-      });
-      fail(`Unable to verify Operations branch access (HTTP ${branchResponse.status}).`, 403);
+      fail('Unable to verify Operations branch access.', 403);
     }
 
+    stageStarted = performance.now();
     branches = (await branchResponse.json()).map(row => row.branch);
+    if (metrics) metrics.branchJsonMs = performance.now() - stageStarted;
   }
 
   return { user, profile, role, branches };
@@ -1010,75 +1040,128 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  try {
-    const ctx = await authenticate(req);
+  const metrics = {
+    requestId: randomUUID(),
+    startedAt: performance.now(),
+    authUserFetchMs: 0,
+    authUserJsonMs: 0,
+    profileFetchMs: 0,
+    profileJsonMs: 0,
+    branchFetchMs: 0,
+    branchJsonMs: 0,
+    dbQueryCount: 0,
+    dbQueryFailures: 0,
+    dbRowsReturned: 0,
+    dbPoolAcquireMs: 0,
+    dbQueryExecutionMs: 0,
+    dbSlowestQueryMs: 0,
+    dbPoolAcquireFailed: 0,
+    action: 'unresolved',
+    role: 'unknown',
+    status: 200
+  };
 
-    const body = typeof req.body === 'string'
-      ? JSON.parse(req.body || '{}')
-      : (req.body || {});
+  res.setHeader('X-WorkSync-Request-ID', metrics.requestId);
 
-    const action = text(body.action, 'Action', 50);
+  return requestMetricsStorage.run(metrics, async () => {
+    try {
+      const ctx = await authenticate(req);
+      metrics.role = ctx.role;
 
-    let result;
+      const bodyStarted = performance.now();
+      const body = typeof req.body === 'string'
+        ? JSON.parse(req.body || '{}')
+        : (req.body || {});
+      metrics.bodyParseMs = performance.now() - bodyStarted;
 
-    switch (action) {
-      case 'list_aux_codes':
-        result = {
-          codes: await listAuxCodes(sql)
-        };
-        break;
+      const action = text(body.action, 'Action', 50);
+      metrics.action = action;
 
-      case 'clock_in':
-        result = await clockIn(sql, ctx, body);
-        break;
+      let result;
+      const actionStarted = performance.now();
 
-      case 'change_activity':
-        result = await changeActivity(sql, ctx, body);
-        break;
+      switch (action) {
+        case 'list_aux_codes':
+          result = {
+            codes: await listAuxCodes(sql)
+          };
+          break;
 
-      case 'clock_out':
-        result = await clockOut(sql, ctx, body);
-        break;
+        case 'clock_in':
+          result = await clockIn(sql, ctx, body);
+          break;
 
-      case 'get_activity':
-      case 'list_activity':
-        result = await getActivity(sql, ctx, body);
-        break;
+        case 'change_activity':
+          result = await changeActivity(sql, ctx, body);
+          break;
 
-      case 'manage_aux':
-        result = await manageAux(sql, ctx, body);
-        break;
+        case 'clock_out':
+          result = await clockOut(sql, ctx, body);
+          break;
 
-      case 'admin_correct_activity':
-        result = await correctActivity(sql, ctx, body);
-        break;
+        case 'get_activity':
+        case 'list_activity':
+          result = await getActivity(sql, ctx, body);
+          break;
 
-      default:
-        fail(`Unsupported activity action: ${action}`);
+        case 'manage_aux':
+          result = await manageAux(sql, ctx, body);
+          break;
+
+        case 'admin_correct_activity':
+          result = await correctActivity(sql, ctx, body);
+          break;
+
+        default:
+          fail(`Unsupported activity action: ${action}`);
+      }
+
+      metrics.actionMs = performance.now() - actionStarted;
+      return send(res, 200, {
+        success: true,
+        ...result
+      });
+
+    } catch (error) {
+      metrics.status = Number(error.statusCode) || 500;
+      console.error('[WorkSync Activity API]', {
+        message: error.message || String(error),
+        code: error.code || null,
+        statusCode: error.statusCode || null
+      });
+
+      const status = Number(error.statusCode) || 500;
+      return send(res, status, {
+        success: false,
+        error: status >= 500
+          ? 'An activity tracking server error occurred.'
+          : error.message
+      });
+
+    } finally {
+      const totalMs = performance.now() - metrics.startedAt;
+      console.info('[WorkSync Activity Perf]', {
+        request_id: metrics.requestId,
+        action: metrics.action,
+        role: metrics.role,
+        status: metrics.status,
+        total_ms: Number(totalMs.toFixed(2)),
+        auth_user_fetch_ms: Number(metrics.authUserFetchMs.toFixed(2)),
+        auth_user_json_ms: Number(metrics.authUserJsonMs.toFixed(2)),
+        profile_fetch_ms: Number(metrics.profileFetchMs.toFixed(2)),
+        profile_json_ms: Number(metrics.profileJsonMs.toFixed(2)),
+        branch_fetch_ms: Number(metrics.branchFetchMs.toFixed(2)),
+        branch_json_ms: Number(metrics.branchJsonMs.toFixed(2)),
+        body_parse_ms: Number((metrics.bodyParseMs || 0).toFixed(2)),
+        action_ms: Number((metrics.actionMs || 0).toFixed(2)),
+        db_query_count: metrics.dbQueryCount,
+        db_query_failures: metrics.dbQueryFailures,
+        db_rows_returned: metrics.dbRowsReturned,
+        db_pool_acquire_total_ms: Number(metrics.dbPoolAcquireMs.toFixed(2)),
+        db_query_execution_total_ms: Number(metrics.dbQueryExecutionMs.toFixed(2)),
+        db_slowest_query_ms: Number(metrics.dbSlowestQueryMs.toFixed(2)),
+        db_pool_acquire_failed: metrics.dbPoolAcquireFailed
+      });
     }
-
-    return send(res, 200, {
-      success: true,
-      ...result
-    });
-
-  } catch (error) {
-    console.error('[WorkSync Activity API]', {
-      message: error.message || String(error),
-      code: error.code || null,
-      statusCode: error.statusCode || null,
-      detail: error.detail || null,
-      hint: error.hint || null,
-      position: error.position || null
-    });
-
-    const status = Number(error.statusCode) || 500;
-
-    return send(res, status, {
-      success: false,
-      error: status >= 500
-        ? 'An activity tracking server error occurred.'
-        : error.message
-    });
-  }
+  });
 };
