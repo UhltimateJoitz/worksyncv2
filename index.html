@@ -1041,8 +1041,8 @@
     </section>
     <section id="attendanceArchiveView" class="view">
       <div class="heading">
-        <div><h1>Attendance &amp; Overtime Archive</h1><p>Browse captured logins, published schedules, shift records, and observed overtime by year, month, weekday, and date.</p></div>
-        <div class="pill">ATTENDANCE · PHT</div>
+        <div><h1>Attendance &amp; Overtime Archive</h1><p id="attendanceArchiveSubtitle">Browse attendance, published schedules, shift records, and observed overtime by year, month, weekday, and date.</p></div>
+        <div class="pill" id="attendanceArchiveScopeBadge">ATTENDANCE · PHT</div>
       </div>
       <div class="attendance-archive-toolbar">
         <div class="field"><label for="attendanceYear">Year</label><select id="attendanceYear"></select></div>
@@ -1051,7 +1051,7 @@
         <div class="field"><label for="attendanceDate">Specific Date</label><input id="attendanceDate" type="date"></div>
         <div class="field" id="attendanceBranchWrap"><label for="attendanceBranch">Branch</label><select id="attendanceBranch"><option value="">All authorized branches</option><option value="CCAC">CCAC</option><option value="CMIP">CMIP</option><option value="CDI">CDI</option></select></div>
         <div class="field" id="attendanceEmployeeWrap"><label for="attendanceEmployee">Agent</label><select id="attendanceEmployee"><option value="">All agents</option></select></div>
-        <div class="attendance-archive-actions"><button class="secondary" id="attendanceClearDate" type="button">Clear date</button><button class="secondary" id="attendanceRefresh" type="button">↻ Load Archive</button><button class="publish" id="attendanceExport" type="button" disabled>Export CSV</button></div>
+        <div class="attendance-archive-actions"><button class="secondary" id="attendanceClearDate" type="button">Clear date</button><button class="secondary" id="attendanceRefresh" type="button">↻ Load Archive</button><button class="publish" id="attendanceExport" type="button" disabled style="display:none">Export CSV</button></div>
       </div>
       <div class="attendance-kpis" id="attendanceArchiveKpis">
         <div class="attendance-kpi"><b id="attendanceKpiDays">0</b><span>Records</span></div>
@@ -6153,7 +6153,48 @@ async function loadAgentHome(){
   }
   renderWeek(rows);
 }
-const attendanceArchiveState={rows:[],employees:[],branches:[],lastQuery:null};
+const attendanceArchiveState={rows:[],employees:[],branches:[],lastQuery:null,role:"",canExport:false};
+function attendanceRealRole(){
+  const role=String(currentProfile?.role||"").trim().toLowerCase();
+  if(role==="ops_om")return "ops";
+  return role;
+}
+function attendanceConfigureRoleUi(){
+  const role=attendanceRealRole();
+  const isAgent=role==="user";
+  const canExport=["tl","ops","wfm"].includes(role);
+  attendanceArchiveState.role=role;
+  attendanceArchiveState.canExport=canExport;
+  if($("attendanceEmployeeWrap"))$("attendanceEmployeeWrap").style.display=isAgent?"none":"";
+  if($("attendanceBranchWrap"))$("attendanceBranchWrap").style.display=isAgent?"none":"";
+  const exportButton=$("attendanceExport");
+  if(exportButton){
+    exportButton.style.display=canExport?"":"none";
+    exportButton.disabled=!canExport||!attendanceArchiveState.rows.length;
+    exportButton.title=canExport?"Export records within your authorized attendance scope":"Export is available to Team Leaders, Operations, and Workforce only";
+  }
+  const badge=$("attendanceArchiveScopeBadge"),subtitle=$("attendanceArchiveSubtitle"),note=$("attendanceArchiveNote");
+  const scopes={
+    user:["PERSONAL RECORDS · VIEW ONLY","Your personal attendance and overtime history. Export is disabled for Agent accounts."],
+    tl:["ASSIGNED TEAM · EXPORT ENABLED","View and export attendance records for agents assigned to your Team Leader roster."],
+    ops:["AUTHORIZED BRANCHES · EXPORT ENABLED","View and export records only for branches assigned to your Operations account."],
+    wfm:["WORKFORCE · EXPORT ENABLED","View and export cross-team attendance and overtime records."],
+    admin:["ADMIN VIEW · EXPORT RESTRICTED","Attendance records are visible for administration. Export permissions are reserved for Team Leaders, Operations, and Workforce." ]
+  };
+  const config=scopes[role]||["ATTENDANCE · PHT","Attendance archive access is determined by your WorkSync role."];
+  if(badge)badge.textContent=config[0];
+  if(subtitle)subtitle.textContent=config[1];
+  if(note){
+    const scopeNotes={
+      user:"PERSONAL VIEW ONLY · You can browse your own attendance history. Export is restricted to Team Leaders, Operations, and Workforce.",
+      tl:"TEAM SCOPE · Only agents assigned to your Team Leader roster are included. Exports are restricted to that same team.",
+      ops:"OPERATIONS SCOPE · Only branches assigned to your account are included. Exports cannot include other branches.",
+      wfm:"WORKFORCE SCOPE · Cross-team attendance visibility and export are enabled.",
+      admin:"ADMIN VIEW · You can inspect attendance records, but CSV export is reserved for Team Leaders, Operations, and Workforce roles."
+    };
+    note.dataset.scopeNote=scopeNotes[role]||"Attendance access is determined by your WorkSync role.";
+  }
+}
 function attendanceFormatTimestamp(value){
   if(!value)return "—";
   const date=new Date(value);
@@ -6321,9 +6362,8 @@ function attendanceRenderRows(rows){
 async function loadAttendanceArchive(){
   const body=$("attendanceArchiveBody");if(!body)return;
   attendancePopulateYear();
-  const branch=effectiveBranch(),isAgent=branch==="agent";
-  if($("attendanceEmployeeWrap"))$("attendanceEmployeeWrap").style.display=isAgent?"none":"";
-  if($("attendanceBranchWrap"))$("attendanceBranchWrap").style.display=isAgent?"none":"";
+  attendanceConfigureRoleUi();
+  const isAgent=attendanceRealRole()==="user";
   body.innerHTML='<tr><td colspan="11" class="attendance-empty">Loading attendance archive…</td></tr>';
   try{
     const payload={
@@ -6348,30 +6388,51 @@ async function loadAttendanceArchive(){
     const note=$("attendanceArchiveNote");
     if(note){
       const tail=data.truncated?" Results are capped at 10,000 rows; narrow the filters to view the full period.":"";
-      note.textContent="Login timestamps are server-captured on successful password sign-ins from the migration activation date onward. Earlier working days without a captured login are labelled NOT CAPTURED, not NO LOGIN. Existing long-lived sessions may show First App Access instead of a new password sign-in. Pre-shift and post-shift overtime are observed from Start Shift / End Shift records and are not approval or payroll determinations. Historical schedule comparisons use the published schedule version effective on each date."+tail;
+      note.textContent=[note.dataset.scopeNote,"Login timestamps are server-captured on successful password sign-ins from the migration activation date onward. Earlier working days without a captured login are labelled NOT CAPTURED, not NO LOGIN. Existing long-lived sessions may show First App Access instead of a new password sign-in. Pre-shift and post-shift overtime are observed from Start Shift / End Shift records and are not approval or payroll determinations. Historical schedule comparisons use the published schedule version effective on each date."+tail].filter(Boolean).join(" ");
     }
-    if($("attendanceExport"))$("attendanceExport").disabled=!attendanceArchiveState.rows.length;
+    attendanceConfigureRoleUi();
+    if($("attendanceExport"))$("attendanceExport").disabled=!attendanceArchiveState.canExport||!attendanceArchiveState.rows.length;
   }catch(error){
     body.innerHTML=`<tr><td colspan="11" class="attendance-empty">${escapeHtml(error.message||"Attendance archive could not be loaded.")}</td></tr>`;
     if($("attendanceExport"))$("attendanceExport").disabled=true;
+    attendanceConfigureRoleUi();
     console.error("[WorkSync Attendance] Archive load failed:",error);
   }
 }
-function exportAttendanceArchiveCsv(){
-  const rows=attendanceArchiveState.rows;if(!rows.length)return;
-  const columns=[
-    ["Work Date","work_date"],["Employee ID","employee_id"],["Employee Name","employee_name"],["Team Leader","team_leader"],["Branch","branch_key"],
-    ["Schedule Status","schedule_status"],["Scheduled Start","shift_start"],["Scheduled End","shift_end"],["Captured Login","first_login_at"],
-    ["Attendance Status","attendance_status"],["Late Minutes","late_minutes"],["Early Login Minutes","early_login_minutes"],
-    ["Actual Shift Start","first_shift_start_at"],["Actual Shift End","last_shift_end_at"],["Pre-shift OT Minutes","pre_shift_minutes"],
-    ["Post-shift OT Minutes","post_shift_minutes"],["RDOT Minutes","rdot_minutes"]
-  ];
-  const quote=value=>'"'+String(value??"").replaceAll('"','""')+'"';
-  const csv=[columns.map(x=>quote(x[0])).join(","),...rows.map(row=>columns.map(x=>quote(row[x[1]])).join(","))].join("\r\n");
-  const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
-  const url=URL.createObjectURL(blob),a=document.createElement("a");
-  a.href=url;a.download=`WorkSync_Attendance_${attendanceArchiveState.lastQuery?.year||phtDate().slice(0,4)}_${attendanceArchiveState.lastQuery?.month||"all-months"}.csv`;
-  document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+async function exportAttendanceArchiveCsv(){
+  if(!attendanceArchiveState.canExport||!attendanceArchiveState.rows.length){
+    throw new Error("Export is available only to Team Leaders, Operations, and Workforce, and only within your authorized scope.");
+  }
+  const button=$("attendanceExport");
+  const original=button?.textContent||"Export CSV";
+  if(button){button.disabled=true;button.textContent="Exporting…";}
+  try{
+    const {data:{session}={},error}=await sb.auth.getSession();
+    if(error)throw error;
+    if(!session?.access_token)throw new Error("Your WorkSync session has expired. Sign in again.");
+    const payload={...(attendanceArchiveState.lastQuery||{}),action:"archive"};
+    const response=await fetch("/api/worksync-attendance-export",{
+      method:"POST",cache:"no-store",
+      headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`,apikey:SUPABASE_KEY},
+      body:JSON.stringify(payload)
+    });
+    if(!response.ok){
+      const errorBody=await response.json().catch(()=>({}));
+      throw new Error(errorBody.error||`Attendance export returned HTTP ${response.status}.`);
+    }
+    const blob=await response.blob();
+    const disposition=response.headers.get("Content-Disposition")||"";
+    const match=disposition.match(/filename="?([^";]+)"?/i);
+    const filename=match?.[1]||`WorkSync_Attendance_${phtDate()}.csv`;
+    const url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(error){
+    console.error("[WorkSync Attendance] Export failed:",error);
+    alert(error.message||"Attendance export failed.");
+  }finally{
+    if(button){button.textContent=original;button.disabled=!attendanceArchiveState.canExport||!attendanceArchiveState.rows.length;}
+  }
 }
 ["attendanceRefresh","attendanceYear","attendanceMonth","attendanceWeekday","attendanceDate","attendanceBranch","attendanceEmployee"].forEach(id=>{
   const node=$(id);if(!node||node.dataset.attendanceBound)return;
