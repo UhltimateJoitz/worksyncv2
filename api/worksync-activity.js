@@ -41,18 +41,20 @@ const sql = {
     let acquiredAt;
 
     try {
-      // Measure connection-pool acquisition separately from SQL execution.
       client = await getPool().connect();
       acquiredAt = performance.now();
+      if (metrics) {
+        metrics.dbPoolAcquireCount += 1;
+        metrics.dbPoolAcquireMs += acquiredAt - acquireStarted;
+      }
+
+      const queryStarted = performance.now();
       const result = await client.query(queryText, params);
-      const finishedAt = performance.now();
+      const queryMs = performance.now() - queryStarted;
 
       if (metrics) {
-        const poolWaitMs = acquiredAt - acquireStarted;
-        const queryMs = finishedAt - acquiredAt;
         metrics.dbQueryCount += 1;
         metrics.dbRowsReturned += Number(result.rowCount) || 0;
-        metrics.dbPoolAcquireMs += poolWaitMs;
         metrics.dbQueryExecutionMs += queryMs;
         metrics.dbSlowestQueryMs = Math.max(metrics.dbSlowestQueryMs, queryMs);
       }
@@ -77,6 +79,68 @@ const sql = {
         metrics.dbPoolAcquireFailed += 1;
         metrics.dbPoolAcquireMs += performance.now() - acquireStarted;
       }
+    }
+  },
+
+  // Execute a related read set on one checked-out connection. This avoids
+  // queuing several independent pool acquisitions for the same Agent request.
+  async querySequence(queries) {
+    if (!Array.isArray(queries) || queries.length === 0) return [];
+
+    const metrics = requestMetricsStorage.getStore();
+    const acquireStarted = performance.now();
+    let client;
+    let acquiredAt;
+
+    try {
+      client = await getPool().connect();
+      acquiredAt = performance.now();
+      if (metrics) {
+        metrics.dbPoolAcquireCount += 1;
+        metrics.dbPoolAcquireMs += acquiredAt - acquireStarted;
+      }
+
+      const resultSets = [];
+      for (const item of queries) {
+        const queryText = item.text;
+        const params = Array.isArray(item.params) ? item.params : [];
+        const queryStarted = performance.now();
+
+        try {
+          const result = await client.query(queryText, params);
+          const queryMs = performance.now() - queryStarted;
+          if (metrics) {
+            metrics.dbQueryCount += 1;
+            metrics.dbRowsReturned += Number(result.rowCount) || 0;
+            metrics.dbQueryExecutionMs += queryMs;
+            metrics.dbSlowestQueryMs = Math.max(metrics.dbSlowestQueryMs, queryMs);
+          }
+          resultSets.push(result.rows);
+        } catch (error) {
+          if (metrics) {
+            metrics.dbQueryFailures += 1;
+            metrics.dbQueryExecutionMs += performance.now() - queryStarted;
+          }
+          console.error('[WorkSync Activity SQL]', {
+            code: error.code || null,
+            severity: error.severity || null,
+            message: error.message || 'Database query failed',
+            parameterCount: params.length,
+            queryStart: String(queryText).replace(/\s+/g, ' ').slice(0, 180)
+          });
+          throw error;
+        }
+      }
+
+      return resultSets;
+    } catch (error) {
+      if (metrics && acquiredAt === undefined) {
+        metrics.dbPoolAcquireFailed += 1;
+        metrics.dbPoolAcquireMs += performance.now() - acquireStarted;
+      }
+      throw error;
+    } finally {
+      if (client) client.release();
     }
   }
 };
@@ -674,56 +738,53 @@ async function clockOut(sql, ctx, body) {
 }
 
 async function getOwnActivity(sql, employeeId, from, to) {
-  const [state, sessions, intervals, events] = await Promise.all([
-    sql.query(
-      `SELECT s.employee_id, s.session_id, s.interval_id,
-              s.current_status, s.current_aux_code_id,
-              c.code AS aux_code, c.label AS aux_label,
-              s.state_since, s.updated_at
-       FROM public.agent_activity_state s
-       LEFT JOIN public.agent_aux_codes c
-         ON c.id = s.current_aux_code_id
-       WHERE s.employee_id = $1`,
-      [employeeId]
-    ),
-
-    sql.query(
-      `SELECT id, clock_in_at, clock_out_at,
-              clock_in_source, clock_out_source, session_status
-       FROM public.agent_work_sessions
-       WHERE employee_id = $1
-         AND clock_in_at >= $2
-         AND clock_in_at <= $3
-       ORDER BY clock_in_at DESC`,
-      [employeeId, from, to]
-    ),
-
-    sql.query(
-      `SELECT i.id, i.session_id, c.code, c.label,
-              c.category, i.started_at, i.ended_at,
-              i.start_source, i.end_source
-       FROM public.agent_activity_intervals i
-       JOIN public.agent_aux_codes c ON c.id = i.aux_code_id
-       WHERE i.employee_id = $1
-         AND i.started_at >= $2
-         AND i.started_at <= $3
-       ORDER BY i.started_at DESC`,
-      [employeeId, from, to]
-    ),
-
-    sql.query(
-      `SELECT e.id, e.event_type, e.source,
-              e.occurred_at, e.details,
-              c.code AS aux_code, c.label AS aux_label
-       FROM public.agent_activity_events e
-       LEFT JOIN public.agent_aux_codes c
-         ON c.id = e.aux_code_id
-       WHERE e.employee_id = $1
-         AND e.occurred_at >= $2
-         AND e.occurred_at <= $3
-       ORDER BY e.occurred_at DESC`,
-      [employeeId, from, to]
-    )
+  const [state, sessions, intervals, events] = await sql.querySequence([
+    {
+      text: `SELECT s.employee_id, s.session_id, s.interval_id,
+                    s.current_status, s.current_aux_code_id,
+                    c.code AS aux_code, c.label AS aux_label,
+                    s.state_since, s.updated_at
+             FROM public.agent_activity_state s
+             LEFT JOIN public.agent_aux_codes c
+               ON c.id = s.current_aux_code_id
+             WHERE s.employee_id = $1`,
+      params: [employeeId]
+    },
+    {
+      text: `SELECT id, clock_in_at, clock_out_at,
+                    clock_in_source, clock_out_source, session_status
+             FROM public.agent_work_sessions
+             WHERE employee_id = $1
+               AND clock_in_at >= $2
+               AND clock_in_at <= $3
+             ORDER BY clock_in_at DESC`,
+      params: [employeeId, from, to]
+    },
+    {
+      text: `SELECT i.id, i.session_id, c.code, c.label,
+                    c.category, i.started_at, i.ended_at,
+                    i.start_source, i.end_source
+             FROM public.agent_activity_intervals i
+             JOIN public.agent_aux_codes c ON c.id = i.aux_code_id
+             WHERE i.employee_id = $1
+               AND i.started_at >= $2
+               AND i.started_at <= $3
+             ORDER BY i.started_at DESC`,
+      params: [employeeId, from, to]
+    },
+    {
+      text: `SELECT e.id, e.event_type, e.source,
+                    e.occurred_at, e.details,
+                    c.code AS aux_code, c.label AS aux_label
+             FROM public.agent_activity_events e
+             LEFT JOIN public.agent_aux_codes c
+               ON c.id = e.aux_code_id
+             WHERE e.employee_id = $1
+               AND e.occurred_at >= $2
+               AND e.occurred_at <= $3
+             ORDER BY e.occurred_at DESC`,
+      params: [employeeId, from, to]
+    }
   ]);
 
   return {
@@ -1053,6 +1114,7 @@ module.exports = async function handler(req, res) {
     dbQueryFailures: 0,
     dbRowsReturned: 0,
     dbPoolAcquireMs: 0,
+    dbPoolAcquireCount: 0,
     dbQueryExecutionMs: 0,
     dbSlowestQueryMs: 0,
     dbPoolAcquireFailed: 0,
@@ -1158,6 +1220,7 @@ module.exports = async function handler(req, res) {
         db_query_failures: metrics.dbQueryFailures,
         db_rows_returned: metrics.dbRowsReturned,
         db_pool_acquire_total_ms: Number(metrics.dbPoolAcquireMs.toFixed(2)),
+        db_pool_acquire_count: metrics.dbPoolAcquireCount,
         db_query_execution_total_ms: Number(metrics.dbQueryExecutionMs.toFixed(2)),
         db_slowest_query_ms: Number(metrics.dbSlowestQueryMs.toFixed(2)),
         db_pool_acquire_failed: metrics.dbPoolAcquireFailed
