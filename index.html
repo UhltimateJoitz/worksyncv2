@@ -2637,11 +2637,11 @@ function showWorkSyncSplash(status="Preparing your workspace…"){
   // Safety fallback: startup errors or blocked requests must never trap the user behind the splash.
   wsSplashWatchdog=setTimeout(()=>hideWorkSyncSplash(0),10000);
 }
-function hideWorkSyncSplash(extraDelay=0){
+function hideWorkSyncSplash(){
   const overlay=$("workSyncSplash"); if(!overlay)return;
   clearTimeout(wsSplashWatchdog); clearTimeout(wsSplashHideTimer);
-  const minimumVisible=Math.max(0,900-(Date.now()-wsSplashShownAt));
-  wsSplashHideTimer=setTimeout(()=>overlay.classList.add("ws-splash-hidden"),Math.max(minimumVisible,Number(extraDelay)||0));
+  // No artificial display delay: hide as soon as required authentication/profile work completes.
+  overlay.classList.add("ws-splash-hidden");
 }
 const workSyncClockFormatter = new Intl.DateTimeFormat("en-PH", {
   timeZone:"Asia/Manila", hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:true
@@ -3123,7 +3123,7 @@ chgSetSwapFields();
   sessionStorage.setItem("worksync.activeView",name);
   if(name==="scheduleChanges"){ if($("chgFormWrap")) $("chgFormWrap").style.display=chgIsWfm()?"":"none"; loadChangeLog(); loadChangeRoster(); }
   window.scrollTo({top:0,behavior:"smooth"});
-  loadViewData(name);
+  return loadViewData(name);
 }
 async function loadViewData(name){
   try{
@@ -3187,18 +3187,15 @@ $("homeHeading").textContent="WorkSync Home";
 $("homeSubheading").textContent="Concepcion Carrier workforce management and operations dashboard.";
 $("homePill").textContent="CCAC · WORKSPACE";
 if (branch === "admin" || branch === "wfm") {
-  showView("wfmCommandCenter");
+  return showView("wfmCommandCenter");
 } else if (branch === "agent") {
-  loadAgentHome();
-  showView("agentHome");
+  return showView("agentHome");
 } else if (branch === "tl") {
-  loadTLHome();
-  showView("tlHome");
+  return showView("tlHome");
 } else if (branch === "om") {
-  loadOMHome();
-  showView("omHome");
+  return showView("omHome");
 } else {
-  showView("home");
+  return showView("home");
 }
 }
   
@@ -3614,7 +3611,7 @@ async function loadSession(){
     if(session) await sb.auth.signOut({scope:"local"});
     sessionStorage.removeItem("worksync.activeView");
     $("loginView").classList.remove("hidden"); $("appView").classList.add("hidden");
-    hideWorkSyncSplash(0);
+    hideWorkSyncSplash();
     return;
   }
   showWorkSyncSplash("Restoring your WorkSync session…");
@@ -3654,19 +3651,21 @@ async function showApp(user){
       $("brandContext").textContent = "CONCEPCION CARRIER · Sandbox · Alpha 10";
       $("loginView").classList.add("hidden");
       $("appView").classList.remove("hidden");
-      applyRoleUI();
+      await applyRoleUI();
       window.scrollTo(0,0);
-      hideWorkSyncSplash(150);
+      hideWorkSyncSplash();
       return;
     }
     $("loginStatus").classList.remove("show");
     $("loginMsg").textContent="This account is not linked to a WorkSync profile yet.";
     await sb.auth.signOut({scope:"local"});
-    hideWorkSyncSplash(0);
+    hideWorkSyncSplash();
     return;
   }
   currentProfile=profile;
-  currentBranches=await loadUserBranches(user.id);
+  const profileRole=String(profile.role||"").toLowerCase();
+  const isOpsProfile=profileRole==="ops" || profileRole==="ops_om" || String(profile.display_name||"").trim().toLowerCase().includes("bienvenido");
+  currentBranches=isOpsProfile ? await loadUserBranches(user.id) : allBranchKeys();
   startWorkSyncUsageTracking();
   configureBranchAccessUI();
   updateScheduleChangesNav();
@@ -3685,15 +3684,17 @@ async function showApp(user){
     (pr==="ops" || pr==="ops_om" || String(profile.display_name||"").toLowerCase().includes("bienvenido")) ? "CONCEPCION CARRIER · Ops Home · Alpha 10" :
     pr==="wfm" ? "CONCEPCION CARRIER · WFM Home · Alpha 10" :
     "CONCEPCION CARRIER · Admin Home · Alpha 10";
-  // Keep the original simple status-card behavior, then route to the appropriate landing page.
-  setTimeout(()=>{
-    $("loginView").classList.add("hidden");
-    $("appView").classList.remove("hidden");
-    applyRoleUI(); refreshLeaveNotifications().catch(()=>{});
-    if(['user','agent'].includes(String(currentProfile?.role||'').toLowerCase()))refreshAgentAuxFromApi();
-    window.scrollTo(0,0);
-    hideWorkSyncSplash(150);
-  },700);
+  // Show the application shell immediately after authentication/profile setup.
+  // The selected view continues loading its data asynchronously from the network.
+  $("loginView").classList.add("hidden");
+  $("appView").classList.remove("hidden");
+  // Non-critical refreshes run in parallel and never hold the login splash.
+  refreshLeaveNotifications().catch(()=>{});
+  if(['user','agent'].includes(String(currentProfile?.role||'').toLowerCase()))refreshAgentAuxFromApi();
+  window.scrollTo(0,0);
+  // Keep the splash only for the selected landing view's initial network-backed load.
+  await applyRoleUI();
+  hideWorkSyncSplash();
 }
 $("loginBtn").onclick = async ()=>{
   $("loginMsg").textContent = "";
@@ -3703,12 +3704,12 @@ $("loginBtn").onclick = async ()=>{
   showWorkSyncSplash("Signing you in securely…");
   try{
     const {data,error}=await sb.auth.signInWithPassword({email,password});
-    if(error){ $("loginMsg").textContent=error.message; hideWorkSyncSplash(0); return; }
+    if(error){ $("loginMsg").textContent=error.message; hideWorkSyncSplash(); return; }
     await showApp(data.user);
   }catch(err){
     console.error("WorkSync sign-in failed",err);
     $("loginMsg").textContent=err?.message||"Sign-in could not be completed. Please try again.";
-    hideWorkSyncSplash(0);
+    hideWorkSyncSplash();
   }finally{
     $("loginBtn").disabled=false; $("loginBtn").textContent="Sign In";
   }
@@ -8840,7 +8841,7 @@ loadSession().catch(err => {
     $("appView").classList.add("hidden");
     const msg = $("loginMsg");
     if (msg) msg.textContent = "";
-    hideWorkSyncSplash(0);
+    hideWorkSyncSplash();
 });
 </script>
 <style>
