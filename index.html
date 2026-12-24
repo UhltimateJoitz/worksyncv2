@@ -9,6 +9,29 @@
 <title>WorkSync | Alpha 10</title>
 <meta name="worksync-build" content="BD-DEMO-R6-OVERLAP-RECOVERY-20261215">
 <!-- Sentry browser monitoring. No generated sentry-env.js asset is required. -->
+
+<div class="attendance-export-modal" id="attendanceExportModal" hidden role="dialog" aria-modal="true" aria-labelledby="attendanceExportModalTitle">
+  <div class="attendance-export-dialog">
+    <h3 id="attendanceExportModalTitle">Export attendance records</h3>
+    <p id="attendanceExportModalDescription">Choose whether to export the full authorized team scope or one specific agent. Existing date and branch filters will be retained.</p>
+    <label class="attendance-export-choice">
+      <input type="radio" name="attendanceExportScope" value="scope" checked>
+      <span><strong id="attendanceExportScopeTitle">Entire current authorized scope</strong><small id="attendanceExportScopeDescription">Export all matching records within your authorized access.</small></span>
+    </label>
+    <label class="attendance-export-choice">
+      <input type="radio" name="attendanceExportScope" value="agent">
+      <span><strong>Specific agent</strong><small>Export attendance and login records for one selected agent only.</small></span>
+    </label>
+    <div class="attendance-export-agent-field" id="attendanceExportAgentField" hidden>
+      <label for="attendanceExportAgent">Select agent</label>
+      <select id="attendanceExportAgent"><option value="">Choose an agent…</option></select>
+    </div>
+    <div class="attendance-export-dialog-actions">
+      <button type="button" class="attendance-export-cancel" id="attendanceExportCancel">Cancel</button>
+      <button type="button" class="attendance-export-confirm" id="attendanceExportConfirm">Export CSV</button>
+    </div>
+  </div>
+</div>
 <script>
   window.sentryOnLoad = function () {
     if (!window.Sentry || window.__WORKSYNC_SENTRY_INITIALIZED__) return;
@@ -223,6 +246,25 @@
 .attendance-detail-heading{min-width:0}.attendance-detail-heading h2{font-size:17px;line-height:1.25;margin:0 0 4px;color:#172b45;font-weight:900}.attendance-detail-heading p{margin:0;color:#64758a;font-size:11px;line-height:1.4}
 .attendance-export-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;min-height:37px;padding:8px 13px;border:1px solid #d1dce7;border-radius:9px;background:#fff;color:#193552;font-size:11px;font-weight:900;cursor:pointer}
 .attendance-export-btn:hover:not(:disabled){background:#f3f8fc;border-color:#9bb7ce}.attendance-export-btn:disabled{opacity:.48;cursor:not-allowed}.attendance-export-btn[hidden]{display:none!important}
+.attendance-export-modal[hidden]{display:none!important}
+.attendance-export-modal{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(10,24,40,.56);backdrop-filter:blur(3px)}
+.attendance-export-dialog{width:min(460px,100%);background:#fff;border:1px solid #dce5ee;border-radius:16px;box-shadow:0 22px 70px rgba(8,24,40,.28);padding:22px;color:#193552}
+.attendance-export-dialog h3{margin:0 0 7px;font-size:17px;font-weight:900;color:#173653}
+.attendance-export-dialog p{margin:0 0 16px;color:#64788c;font-size:12px;line-height:1.55}
+.attendance-export-choice{display:flex;align-items:flex-start;gap:11px;padding:13px;border:1px solid #dce5ee;border-radius:11px;margin:9px 0;cursor:pointer}
+.attendance-export-choice:has(input:checked){border-color:#5c91bd;background:#f3f8fc}
+.attendance-export-choice input{margin-top:3px;accent-color:#245f91}
+.attendance-export-choice strong{display:block;font-size:12px;color:#193552}
+.attendance-export-choice small{display:block;margin-top:3px;color:#718397;font-size:11px;line-height:1.4}
+.attendance-export-agent-field{margin:13px 0 4px}
+.attendance-export-agent-field label{display:block;margin-bottom:6px;font-size:11px;font-weight:800;color:#526a80}
+.attendance-export-agent-field select{width:100%;min-height:40px;padding:8px 10px;border:1px solid #ccd8e4;border-radius:9px;background:#fff;color:#193552;font-size:12px}
+.attendance-export-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.attendance-export-dialog-actions button{min-height:38px;padding:8px 14px;border-radius:9px;font-size:11px;font-weight:800;cursor:pointer}
+.attendance-export-cancel{border:1px solid #d1dce7;background:#fff;color:#38536d}
+.attendance-export-confirm{border:1px solid #1e527e;background:#1e527e;color:#fff}
+.attendance-export-confirm:disabled{opacity:.45;cursor:not-allowed}
+
 .attendance-detail-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .attendance-detail-kpi{min-width:0;padding:10px 11px;border:1px solid #dfe7ef;border-radius:11px;background:#fff;display:flex;align-items:center;gap:9px}
 .attendance-kpi-icon{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;background:#eaf7f0;color:#138154;font-size:16px;font-weight:900}
@@ -6728,29 +6770,100 @@ async function loadAttendanceArchive(){
     console.error("[WorkSync Attendance] Archive load failed:",error);
   }
 }
+function attendanceOpenExportModal(){
+  if(!attendanceArchiveState.canExport||!attendanceArchiveState.lastQuery){
+    alert("Export is available only to Team Leaders, Operations, and Workforce, within your authorized scope.");
+    return;
+  }
+  const modal=$("attendanceExportModal");
+  const agentSelect=$("attendanceExportAgent");
+  const agentField=$("attendanceExportAgentField");
+  const scopeTitle=$("attendanceExportScopeTitle");
+  const scopeDescription=$("attendanceExportScopeDescription");
+  const role=attendanceRealRole();
+  const query=attendanceArchiveState.lastQuery||{};
+  const employees=Array.isArray(attendanceArchiveState.employees)?attendanceArchiveState.employees:[];
+  if(!modal||!agentSelect)return;
+  const previous=agentSelect.value;
+  const options=employees.filter(person=>person&&person.employee_id).map(person=>{
+    const id=String(person.employee_id).trim();
+    const name=String(person.name||person.employee_name||"").trim();
+    const leader=String(person.team_leader||"").trim();
+    return {id,label:`${name||"Unnamed agent"} · ${id}${leader?` · ${leader}`:""}`};
+  }).sort((a,b)=>a.label.localeCompare(b.label));
+  agentSelect.innerHTML='<option value="">Choose an agent…</option>'+options.map(person=>`<option value="${escapeHtml(person.id)}">${escapeHtml(person.label)}</option>`).join("");
+  if(options.some(person=>person.id===previous))agentSelect.value=previous;
+  const hasLeader=role==="ops"&&Boolean(query.team_leader);
+  if(scopeTitle)scopeTitle.textContent=hasLeader?"Entire selected Team Leader team":"Entire current authorized scope";
+  if(scopeDescription)scopeDescription.textContent=hasLeader
+    ?"Export all matching attendance and login records for the selected Team Leader team."
+    :"Export all matching attendance and login records across the currently selected authorized branch scope.";
+  if(agentField)agentField.hidden=true;
+  modal.hidden=false;
+  const selected=modal.querySelector('input[name="attendanceExportScope"][value="scope"]');
+  if(selected)selected.checked=true;
+  $("attendanceExportConfirm").disabled=false;
+  $("attendanceExportCancel")?.focus();
+}
+function attendanceCloseExportModal(){
+  const modal=$("attendanceExportModal");
+  if(modal)modal.hidden=true;
+}
 async function exportAttendanceArchiveCsv(){
   if(!attendanceArchiveState.canExport||!attendanceArchiveState.lastQuery){
     throw new Error("Export is available only to Team Leaders, Operations, and Workforce, within your authorized scope.");
   }
-  const button=$("attendanceExport");
-  const original=button?.textContent||"⇩ Export CSV";
+  const modal=$("attendanceExportModal");
+  const selectedScope=modal?.querySelector('input[name="attendanceExportScope"]:checked')?.value||"scope";
+  const selectedEmployee=String($("attendanceExportAgent")?.value||"").trim();
+  if(selectedScope==="agent"&&!selectedEmployee){
+    alert("Select an agent before exporting.");
+    return;
+  }
+  const button=$("attendanceExportConfirm");
+  const cancel=$("attendanceExportCancel");
+  const original=button?.textContent||"Export CSV";
   if(button){button.disabled=true;button.textContent="Exporting…";}
+  if(cancel)cancel.disabled=true;
   try{
     const {data:{session}={},error}=await sb.auth.getSession();
     if(error)throw error;
     if(!session?.access_token)throw new Error("Your WorkSync session has expired. Sign in again.");
-    const payload={...(attendanceArchiveState.lastQuery||{}),action:"archive"};
+    const baseQuery={...(attendanceArchiveState.lastQuery||{})};
+    // The modal's scope choice overrides any agent selected in the archive UI.
+    // The server revalidates the selected Employee ID against the authenticated user's scope.
+    const payload={
+      ...baseQuery,
+      action:"archive",
+      employee_id:selectedScope==="agent"?selectedEmployee:"",
+      date:""
+    };
     const response=await fetch("/api/worksync-attendance-export",{
       method:"POST",cache:"no-store",
       headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`,apikey:SUPABASE_KEY},
       body:JSON.stringify(payload)
     });
-    if(!response.ok){const errorBody=await response.json().catch(()=>({}));throw new Error(errorBody.error||`Attendance export returned HTTP ${response.status}.`);}
-    const blob=await response.blob(),disposition=response.headers.get("Content-Disposition")||"",match=disposition.match(/filename="?([^";]+)"?/i);
-    const filename=match?.[1]||`WorkSync_Attendance_${phtDate()}.csv`;
-    const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  }catch(error){console.error("[WorkSync Attendance] Export failed:",error);alert(error.message||"Attendance export failed.");}
-  finally{if(button){button.textContent=original;button.disabled=!attendanceArchiveState.canExport||!attendanceArchiveState.rows.length;}}
+    if(!response.ok){
+      const errorBody=await response.json().catch(()=>({}));
+      const diagnostic=errorBody.request_id?` (Reference: ${errorBody.request_id})`:"";
+      throw new Error((errorBody.error||`Attendance export returned HTTP ${response.status}.`)+diagnostic);
+    }
+    const blob=await response.blob();
+    if(!blob.size)throw new Error("The export returned an empty file. No attendance records matched the selected scope.");
+    const disposition=response.headers.get("Content-Disposition")||"";
+    const match=disposition.match(/filename="?([^";]+)"?/i);
+    const filename=match?.[1]||(selectedScope==="agent"?`WorkSync_Attendance_Agent_${selectedEmployee}_${phtDate()}.csv`:`WorkSync_Attendance_${phtDate()}.csv`);
+    const url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    attendanceCloseExportModal();
+  }catch(error){
+    console.error("[WorkSync Attendance] Export failed:",error);
+    alert(error.message||"Attendance export failed.");
+  }finally{
+    if(button){button.textContent=original;button.disabled=false;}
+    if(cancel)cancel.disabled=false;
+  }
 }
 function attendanceChangeMonth(delta){
   const yearSelect=$("attendanceYear"),monthSelect=$("attendanceMonth");
@@ -6820,7 +6933,20 @@ $("attendanceArchiveBody")?.addEventListener("click",event=>{
   attendanceRenderArchive();
   $("attendanceSelectedDateHeading")?.scrollIntoView?.({block:"nearest",behavior:"smooth"});
 });
-$("attendanceExport")?.addEventListener("click",exportAttendanceArchiveCsv);
+$("attendanceExport")?.addEventListener("click",attendanceOpenExportModal);
+$("attendanceExportCancel")?.addEventListener("click",attendanceCloseExportModal);
+$("attendanceExportConfirm")?.addEventListener("click",exportAttendanceArchiveCsv);
+$("attendanceExportModal")?.addEventListener("click",event=>{if(event.target===$("attendanceExportModal"))attendanceCloseExportModal();});
+$("attendanceExportModal")?.querySelectorAll('input[name="attendanceExportScope"]').forEach(input=>input.addEventListener("change",()=>{
+  const isAgent=input.value==="agent"&&input.checked;
+  const field=$("attendanceExportAgentField");if(field)field.hidden=!isAgent;
+  const confirm=$("attendanceExportConfirm");if(confirm)confirm.disabled=isAgent&&!String($("attendanceExportAgent")?.value||"").trim();
+}));
+$("attendanceExportAgent")?.addEventListener("change",()=>{
+  const isAgent=$("attendanceExportModal")?.querySelector('input[name="attendanceExportScope"]:checked')?.value==="agent";
+  const confirm=$("attendanceExportConfirm");if(confirm)confirm.disabled=isAgent&&!String($("attendanceExportAgent")?.value||"").trim();
+});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("attendanceExportModal")?.hidden)attendanceCloseExportModal();});
 
 async function loadAgentSchedule(){
   const box=$("agentScheduleDetail");
