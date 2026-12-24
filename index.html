@@ -194,12 +194,12 @@
 .attendance-archive-tab[hidden]{display:none!important}
 .attendance-archive-layout{display:grid;grid-template-columns:minmax(270px,310px) minmax(0,1fr);gap:14px;align-items:stretch}
 .attendance-date-panel,.attendance-detail-panel,.attendance-recent-panel{background:#fff;border:1px solid #dce6ef;border-radius:14px;box-shadow:0 4px 15px rgba(17,42,67,.045);min-width:0}
-.attendance-date-panel{padding:14px;display:flex;flex-direction:column;gap:12px}
+.attendance-date-panel{box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow:hidden;padding:14px;display:flex;flex-direction:column;gap:12px}
 .attendance-panel-title{font-size:15px;font-weight:900;color:#172b45;margin:0}
-.attendance-date-selectors{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.attendance-date-selectors .field,.attendance-supervisor-filters .field{margin:0;min-width:0}
+.attendance-date-selectors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;width:100%;min-width:0}
+.attendance-date-selectors .field,.attendance-supervisor-filters .field,.attendance-weekday-filter .field{box-sizing:border-box;width:100%;max-width:100%;min-width:0;margin:0}
 .attendance-date-selectors label,.attendance-supervisor-filters label,.attendance-weekday-filter label{display:block;margin:0 0 5px;color:#60738a;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px}
-.attendance-date-selectors select,.attendance-supervisor-filters select,.attendance-weekday-filter select{width:100%;min-width:0;height:38px;border:1px solid #d8e1ea;border-radius:9px;background:#fff;color:#172b45;padding:0 10px;font-size:12px}
+.attendance-date-selectors select,.attendance-supervisor-filters select,.attendance-weekday-filter select{display:block;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;height:38px;border:1px solid #d8e1ea;border-radius:9px;background:#fff;color:#172b45;padding:0 10px;font-size:12px;line-height:1.2}
 .attendance-calendar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0 7px;border-top:1px solid #e9eef3}
 .attendance-calendar-month{font-size:13px;font-weight:900;color:#172b45;text-align:center;flex:1}
 .attendance-calendar-nav{width:30px;height:30px;border:0;background:transparent;border-radius:8px;color:#1b3553;font-size:20px;font-weight:800;cursor:pointer}
@@ -215,7 +215,7 @@
 .attendance-calendar-day.weekday-dim{opacity:.28}
 .attendance-calendar-day:disabled{cursor:default;opacity:.18}
 .attendance-weekday-filter{padding-top:10px;border-top:1px solid #e9eef3}
-.attendance-supervisor-filters{display:grid;grid-template-columns:1fr;gap:9px;padding-top:10px;border-top:1px solid #e9eef3}
+.attendance-supervisor-filters{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-top:10px;border-top:1px solid #e9eef3;width:100%;min-width:0;box-sizing:border-box}
 .attendance-date-actions{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;padding-top:3px}
 .attendance-date-actions button{min-height:36px;padding:8px 12px;border-radius:9px;font-size:11px;font-weight:800}
 .attendance-detail-panel{padding:14px;display:flex;flex-direction:column;gap:12px}
@@ -1093,6 +1093,7 @@
       <div class="attendance-weekday-filter"><label for="attendanceWeekday">Day of Week</label><select id="attendanceWeekday"><option value="">All days</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></div>
       <div class="attendance-supervisor-filters">
         <div class="field" id="attendanceBranchWrap"><label for="attendanceBranch">Branch</label><select id="attendanceBranch"><option value="">All authorized branches</option><option value="CCAC">CCAC</option><option value="CMIP">CMIP</option><option value="CDI">CDI</option></select></div>
+        <div class="field" id="attendanceTeamLeaderWrap" style="display:none"><label for="attendanceTeamLeader">Team Leader</label><select id="attendanceTeamLeader"><option value="">All Team Leaders</option></select></div>
         <div class="field" id="attendanceEmployeeWrap"><label for="attendanceEmployee">Agent</label><select id="attendanceEmployee"><option value="">All agents</option></select></div>
       </div>
       <div class="attendance-date-actions"><button class="secondary" id="attendanceClearDate" type="button">Reset filters</button><button class="secondary" id="attendanceRefresh" type="button">↻ Load Archive</button></div>
@@ -6349,8 +6350,10 @@ function attendanceConfigureRoleUi(){
   }
   const isMy=attendanceArchiveState.view==="my";
   const showBranch=attendanceArchiveState.view!=="my"&&(role==="ops"||role==="wfm"||role==="admin");
+  const showTeamLeader=attendanceArchiveState.view==="operations"&&role==="ops";
   const showEmployee=!isMy&&(role==="tl"||role==="ops"||role==="wfm"||role==="admin");
   if($("attendanceBranchWrap"))$("attendanceBranchWrap").style.display=showBranch?"":"none";
+  if($("attendanceTeamLeaderWrap"))$("attendanceTeamLeaderWrap").style.display=showTeamLeader?"":"none";
   if($("attendanceEmployeeWrap"))$("attendanceEmployeeWrap").style.display=showEmployee?"":"none";
   const exportButton=$("attendanceExport");
   if(exportButton){
@@ -6362,7 +6365,7 @@ function attendanceConfigureRoleUi(){
   const scopes={
     user:["PERSONAL RECORDS · VIEW ONLY","Your personal attendance and overtime history. Export is disabled for Agent accounts."],
     tl:["ASSIGNED TEAM · EXPORT ENABLED","Browse your own records or attendance records for agents assigned to your Team Leader roster."],
-    ops:["AUTHORIZED BRANCHES · EXPORT ENABLED","Browse attendance records within branches assigned to your Operations account."],
+    ops:["AUTHORIZED BRANCHES · EXPORT ENABLED","Select an authorized branch, then drill down by Team Leader and Agent within your Operations scope."],
     wfm:["WORKFORCE · EXPORT ENABLED","Browse cross-team attendance and overtime records."],
     admin:["ADMIN VIEW · EXPORT RESTRICTED","Inspect attendance records. Export is reserved for Team Leaders, Operations, and Workforce."]
   };
@@ -6373,7 +6376,7 @@ function attendanceConfigureRoleUi(){
     const notes={
       user:"PERSONAL VIEW ONLY · You can browse your own attendance history. Export is restricted to Team Leaders, Operations, and Workforce.",
       tl:"TEAM SCOPE · Team records are limited to agents assigned to your Team Leader roster. Exports use the same restricted scope.",
-      ops:"OPERATIONS SCOPE · Records and exports are limited to branches assigned to your account.",
+      ops:"OPERATIONS SCOPE · Select an authorized branch, then a Team Leader, then an Agent. Records and exports remain limited to branches assigned to your account.",
       wfm:"WORKFORCE SCOPE · Cross-team attendance visibility and export are enabled.",
       admin:"ADMIN VIEW · You can inspect attendance records, but CSV export is reserved for Team Leaders, Operations, and Workforce."
     };
@@ -6454,11 +6457,27 @@ function attendancePopulateYear(){
   select.dataset.ready="1";
   const month=$("attendanceMonth");if(month)month.value=String(Number(today.slice(5,7)));
 }
+function attendanceNormalizeTeamLeader(value){
+  return String(value||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+}
+function attendancePopulateTeamLeaders(employees){
+  const select=$("attendanceTeamLeader");if(!select)return;
+  const previous=select.value;
+  const names=[...new Set((employees||[]).map(row=>String(row.team_leader||"").trim()).filter(Boolean))]
+    .sort((a,b)=>a.localeCompare(b,"en",{sensitivity:"base"}));
+  select.innerHTML='<option value="">All Team Leaders</option>'+names.map(name=>`<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
+  if(names.some(name=>attendanceNormalizeTeamLeader(name)===attendanceNormalizeTeamLeader(previous)))select.value=names.find(name=>attendanceNormalizeTeamLeader(name)===attendanceNormalizeTeamLeader(previous))||"";
+}
 function attendancePopulateEmployees(employees){
   const select=$("attendanceEmployee");if(!select)return;
   const previous=select.value;
-  select.innerHTML='<option value="">All agents</option>'+(employees||[]).map(row=>`<option value="${escapeHtml(row.employee_id)}">${escapeHtml(row.name||row.employee_id)} · ${escapeHtml(row.employee_id)}</option>`).join("");
-  if((employees||[]).some(row=>String(row.employee_id)===previous))select.value=previous;
+  const opsDrilldown=attendanceRealRole()==="ops"&&attendanceArchiveState.view==="operations";
+  const leader=opsDrilldown?attendanceNormalizeTeamLeader($("attendanceTeamLeader")?.value||""):"";
+  const scoped=(employees||[]).filter(row=>!leader||attendanceNormalizeTeamLeader(row.team_leader)===leader);
+  select.innerHTML='<option value="">All agents</option>'+scoped.map(row=>`<option value="${escapeHtml(row.employee_id)}">${escapeHtml(row.name||row.employee_id)} · ${escapeHtml(row.employee_id)}</option>`).join("");
+  if(scoped.some(row=>String(row.employee_id)===previous))select.value=previous;
+  else select.value="";
+  select.title=opsDrilldown&&leader?`Agents reporting to ${$("attendanceTeamLeader")?.selectedOptions?.[0]?.textContent||"the selected Team Leader"}`:"";
 }
 function attendancePopulateBranches(branches){
   const select=$("attendanceBranch");if(!select)return;
@@ -6472,7 +6491,16 @@ function attendanceWeekdayMatches(dateString){
   const date=new Date(`${dateString}T00:00:00Z`);
   return String(date.getUTCDay())===String(selected);
 }
-function attendanceVisibleRows(){return attendanceArchiveState.rows.filter(row=>attendanceWeekdayMatches(String(row.work_date||"").slice(0,10)));}
+function attendanceVisibleRows(){
+  const role=attendanceRealRole();
+  const selectedLeader=role==="ops"&&attendanceArchiveState.view==="operations"?attendanceNormalizeTeamLeader($("attendanceTeamLeader")?.value||""):"";
+  return attendanceArchiveState.rows.filter(row=>{
+    const date=String(row.work_date||"").slice(0,10);
+    if(!attendanceWeekdayMatches(date))return false;
+    if(selectedLeader&&attendanceNormalizeTeamLeader(row.team_leader)!==selectedLeader)return false;
+    return true;
+  });
+}
 function attendanceDateRows(dateString){
   const rows=attendanceVisibleRows().filter(row=>String(row.work_date||"").slice(0,10)===dateString);
   const employeeFilter=$("attendanceEmployee")?.value||"";
@@ -6484,7 +6512,7 @@ function attendanceCalendarRender(){
   const monthName=new Intl.DateTimeFormat("en-PH",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(Date.UTC(year,month-1,1)));
   label.textContent=monthName;
   const firstDay=new Date(Date.UTC(year,month-1,1)).getUTCDay(),days=new Date(Date.UTC(year,month,0)).getUTCDate();
-  const recordDates=new Set(attendanceArchiveState.rows.map(row=>String(row.work_date||"").slice(0,10)));
+  const recordDates=new Set(attendanceVisibleRows().map(row=>String(row.work_date||"").slice(0,10)));
   const selected=attendanceArchiveState.selectedDate,today=phtDate();
   let cells="";
   for(let i=0;i<firstDay;i++)cells+='<span aria-hidden="true"></span>';
@@ -6630,6 +6658,7 @@ function attendanceBuildQuery(){
     weekday:$("attendanceWeekday")?.value||"",
     date:"",
     branch:view!=="my"&&["ops","wfm","admin"].includes(role)?($("attendanceBranch")?.value||""):"",
+    team_leader:view==="operations"&&role==="ops"?($("attendanceTeamLeader")?.value||""):"",
     employee_id:view==="my"&&role!=="user"?String(currentProfile?.employee_id||""):((view!=="my"&&["tl","ops","wfm","admin"].includes(role))?($("attendanceEmployee")?.value||""):"")
   };
   return payload;
@@ -6647,8 +6676,9 @@ async function loadAttendanceArchive(){
     attendanceArchiveState.employees=data.employees||[];
     attendanceArchiveState.branches=data.branches||[];
     attendanceArchiveState.lastQuery=payload;
-    attendancePopulateEmployees(attendanceArchiveState.employees);
     attendancePopulateBranches(attendanceArchiveState.branches);
+    attendancePopulateTeamLeaders(attendanceArchiveState.employees);
+    attendancePopulateEmployees(attendanceArchiveState.employees);
     if(!attendanceArchiveState.selectedDate||!attendanceArchiveState.selectedDate.startsWith(`${payload.year}-${String(payload.month).padStart(2,"0")}`)||!attendanceWeekdayMatches(attendanceArchiveState.selectedDate)){
       attendanceArchiveState.selectedDate=attendanceChooseInitialDate();
       attendanceArchiveState.selectedEmployeeId="";
@@ -6710,6 +6740,7 @@ $("attendanceArchiveTabs")?.addEventListener("click",event=>{
   const next=button.dataset.attendanceView;if(next===attendanceArchiveState.view)return;
   attendanceArchiveState.view=next;attendanceArchiveState.selectedEmployeeId="";
   if($("attendanceBranch"))$("attendanceBranch").value="";
+  if($("attendanceTeamLeader"))$("attendanceTeamLeader").value="";
   if($("attendanceEmployee"))$("attendanceEmployee").value="";
   attendanceConfigureRoleUi();loadAttendanceArchive();
 });
@@ -6728,15 +6759,30 @@ $("attendanceWeekday")?.addEventListener("change",()=>{
   attendanceArchiveState.selectedEmployeeId="";
   loadAttendanceArchive();
 });
-["attendanceBranch","attendanceEmployee"].forEach(id=>$(id)?.addEventListener("change",()=>{
+$("attendanceBranch")?.addEventListener("change",()=>{
+  if($("attendanceTeamLeader"))$("attendanceTeamLeader").value="";
+  if($("attendanceEmployee"))$("attendanceEmployee").value="";
+  attendanceArchiveState.selectedDate="";attendanceArchiveState.selectedEmployeeId="";
+  loadAttendanceArchive();
+});
+$("attendanceTeamLeader")?.addEventListener("change",()=>{
+  if($("attendanceEmployee"))$("attendanceEmployee").value="";
+  attendanceArchiveState.selectedEmployeeId="";
+  attendancePopulateEmployees(attendanceArchiveState.employees);
+  attendanceArchiveState.lastQuery={...(attendanceArchiveState.lastQuery||attendanceBuildQuery()),team_leader:$("attendanceTeamLeader")?.value||"",employee_id:""};
+  attendanceArchiveState.selectedDate=attendanceChooseInitialDate();
+  attendanceRenderArchive();
+});
+$("attendanceEmployee")?.addEventListener("change",()=>{
   attendanceArchiveState.selectedDate="";
   attendanceArchiveState.selectedEmployeeId=$("attendanceEmployee")?.value||"";
   loadAttendanceArchive();
-}));
+});
 $("attendanceRefresh")?.addEventListener("click",loadAttendanceArchive);
 $("attendanceClearDate")?.addEventListener("click",()=>{
   if($("attendanceWeekday"))$("attendanceWeekday").value="";
   if($("attendanceBranch"))$("attendanceBranch").value="";
+  if($("attendanceTeamLeader"))$("attendanceTeamLeader").value="";
   if($("attendanceEmployee"))$("attendanceEmployee").value="";
   attendanceArchiveState.selectedDate="";attendanceArchiveState.selectedEmployeeId="";loadAttendanceArchive();
 });
