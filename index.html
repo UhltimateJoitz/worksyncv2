@@ -241,6 +241,32 @@
 @media(max-width:1000px){.attendance-archive-layout{grid-template-columns:minmax(250px,290px) minmax(0,1fr)}.attendance-detail-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.attendance-archive-layout{grid-template-columns:1fr}.attendance-date-panel{order:1}.attendance-detail-panel{order:2}.attendance-detail-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.attendance-detail-head{flex-direction:column}.attendance-export-btn{align-self:flex-start}.attendance-archive-tabs{width:100%}.attendance-archive-tab{flex:1;padding:9px 10px;font-size:10px}}
 @media(max-width:520px){.attendance-date-selectors{grid-template-columns:1fr 1fr}.attendance-detail-kpis{grid-template-columns:1fr 1fr}.attendance-detail-kpi:last-child{grid-column:1/-1}.attendance-daily-table th{width:42%}.attendance-archive-tab{font-size:9px;padding:8px 7px}}
+/* Targeted fix: keep only the Year and Month dropdowns compact inside the calendar panel. */
+#attendanceArchiveView .attendance-date-selectors{
+  grid-template-columns:repeat(2, minmax(0, 120px));
+  justify-content:start;
+  column-gap:8px;
+  width:100%;
+  max-width:100%;
+  box-sizing:border-box;
+}
+#attendanceArchiveView .attendance-date-selectors .field{
+  width:120px;
+  max-width:120px;
+  min-width:0;
+  box-sizing:border-box;
+}
+#attendanceArchiveView .attendance-date-selectors select{
+  width:100% !important;
+  max-width:120px !important;
+  min-width:0 !important;
+  box-sizing:border-box !important;
+}
+@media(max-width:520px){
+  #attendanceArchiveView .attendance-date-selectors{grid-template-columns:repeat(2, minmax(0, 120px));}
+  #attendanceArchiveView .attendance-date-selectors .field{width:120px;max-width:100%;}
+  #attendanceArchiveView .attendance-date-selectors select{max-width:100% !important;}
+}
 </style>
 
 </head>
