@@ -46,10 +46,8 @@
       .catch(function () { /* Monitoring must never block WorkSync if this optional bundle is unavailable. */ });
   };
 </script>
-<script src="https://js.sentry-cdn.com/91b78ecf5fb27ff12cfa5700927edbdd.min.js" crossorigin="anonymous"></script>
+<script async src="https://js.sentry-cdn.com/91b78ecf5fb27ff12cfa5700927edbdd.min.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/agent.css">
 <link rel="stylesheet" href="css/tl.css">
@@ -2052,8 +2050,39 @@ const SUPABASE_URL = SUPABASE_DEFAULT_URL;
 const SUPABASE_KEY = SUPABASE_DEFAULT_KEY;
 window.SUPABASE_URL = SUPABASE_URL;
 window.SUPABASE_KEY = SUPABASE_KEY;
+// Route Supabase Auth HTTP calls through this deployment's same-origin API.
+// This removes browser-to-Supabase CORS preflight from login, user lookup,
+// refresh-token, and logout calls while keeping Supabase as the auth authority.
+const workSyncNativeFetch = window.fetch.bind(window);
+async function workSyncSupabaseAuthFetch(input, init) {
+  let requestUrl;
+  try {
+    requestUrl = input instanceof Request ? input.url : String(input);
+    const target = new URL(requestUrl, window.location.href);
+    const authOrigin = new URL(SUPABASE_URL).origin;
+    if (target.origin !== authOrigin || !target.pathname.startsWith('/auth/v1/')) {
+      return workSyncNativeFetch(input, init);
+    }
+
+    const proxyUrl = new URL('/api/worksync-auth', window.location.origin);
+    proxyUrl.searchParams.set('path', target.pathname + target.search);
+
+    if (input instanceof Request) {
+      const originalRequest = new Request(input, init);
+      const proxiedRequest = new Request(proxyUrl.toString(), originalRequest);
+      return workSyncNativeFetch(proxiedRequest);
+    }
+    return workSyncNativeFetch(proxyUrl.toString(), init);
+  } catch (error) {
+    // Preserve normal fetch behavior for non-Auth URLs or unexpected URL inputs.
+    if (typeof requestUrl === 'string' && requestUrl.includes('/auth/v1/')) throw error;
+    return workSyncNativeFetch(input, init);
+  }
+}
+
 const rawSb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage }
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage },
+  global: { fetch: workSyncSupabaseAuthFetch }
 });
 
 window.WorkSyncDB = (() => {
@@ -2627,6 +2656,61 @@ let currentUser = null, currentProfile = null, importData = null;
 let importRosterMatch = { matched: false, total: 0, missing: [], inactive: [], directoryWarning: "" };
 
 const $ = id => document.getElementById(id);
+
+// Heavy spreadsheet libraries are loaded only when an authorized import/export action needs them.
+const workSyncLazyLibraryPromises = Object.create(null);
+function loadWorkSyncLibrary(globalName, sourceUrl){
+  if(window[globalName]) return Promise.resolve(window[globalName]);
+  if(workSyncLazyLibraryPromises[globalName]) return workSyncLazyLibraryPromises[globalName];
+  workSyncLazyLibraryPromises[globalName] = new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    script.async=true;
+    script.src=sourceUrl;
+    script.dataset.worksyncLazyLibrary=globalName;
+    script.onload=()=>{
+      if(window[globalName]) resolve(window[globalName]);
+      else reject(new Error(`${globalName} loaded without exposing its browser global.`));
+    };
+    script.onerror=()=>reject(new Error(`${globalName} could not be downloaded. Check your connection and retry.`));
+    document.head.appendChild(script);
+  }).catch(error=>{
+    workSyncLazyLibraryPromises[globalName]=null;
+    throw error;
+  });
+  return workSyncLazyLibraryPromises[globalName];
+}
+function ensureWorkSyncXLSX(){
+  return loadWorkSyncLibrary("XLSX","https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js");
+}
+function ensureWorkSyncExcelJS(){
+  return loadWorkSyncLibrary("ExcelJS","https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
+}
+
+// Anonymous startup timings make cold-start regressions measurable without logging account data.
+const WorkSyncStartupMetrics=(()=>{
+  let active=null;
+  const round=value=>Math.round(value*10)/10;
+  function begin(flow){active={flow,started:performance.now(),marks:{}};}
+  function mark(name){if(active)active.marks[name]=performance.now();}
+  function finish(){
+    if(!active)return;
+    const end=performance.now(),m=active.marks,start=active.started;
+    const duration=(a,b)=>m[a]!==undefined&&m[b]!==undefined?round(m[b]-m[a]):null;
+    console.info("[WorkSync Startup Metrics]",{
+      flow:active.flow,
+      total_ms:round(end-start),
+      auth_ms:duration("auth_started","auth_complete"),
+      profile_ms:duration("profile_started","profile_complete"),
+      branch_scope_ms:duration("profile_complete","branch_scope_complete"),
+      shell_ms:duration("branch_scope_complete","app_shell_visible"),
+      first_paint_ms:duration("auth_started","first_paint"),
+      landing_data_ms:duration("app_shell_visible","landing_data_ready")
+    });
+    active=null;
+  }
+  return {begin,mark,finish};
+})();
+
 let wsSplashShownAt=Date.now(), wsSplashWatchdog=null, wsSplashHideTimer=null;
 function showWorkSyncSplash(status="Preparing your workspace…"){
   const overlay=$("workSyncSplash"); if(!overlay)return;
@@ -2637,11 +2721,11 @@ function showWorkSyncSplash(status="Preparing your workspace…"){
   // Safety fallback: startup errors or blocked requests must never trap the user behind the splash.
   wsSplashWatchdog=setTimeout(()=>hideWorkSyncSplash(0),10000);
 }
-function hideWorkSyncSplash(extraDelay=0){
+function hideWorkSyncSplash(){
   const overlay=$("workSyncSplash"); if(!overlay)return;
   clearTimeout(wsSplashWatchdog); clearTimeout(wsSplashHideTimer);
-  const minimumVisible=Math.max(0,900-(Date.now()-wsSplashShownAt));
-  wsSplashHideTimer=setTimeout(()=>overlay.classList.add("ws-splash-hidden"),Math.max(minimumVisible,Number(extraDelay)||0));
+  // No artificial display delay: hide as soon as required authentication/profile work completes.
+  overlay.classList.add("ws-splash-hidden");
 }
 const workSyncClockFormatter = new Intl.DateTimeFormat("en-PH", {
   timeZone:"Asia/Manila", hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:true
@@ -3123,7 +3207,7 @@ chgSetSwapFields();
   sessionStorage.setItem("worksync.activeView",name);
   if(name==="scheduleChanges"){ if($("chgFormWrap")) $("chgFormWrap").style.display=chgIsWfm()?"":"none"; loadChangeLog(); loadChangeRoster(); }
   window.scrollTo({top:0,behavior:"smooth"});
-  loadViewData(name);
+  return loadViewData(name);
 }
 async function loadViewData(name){
   try{
@@ -3175,7 +3259,7 @@ function effectiveBranch(){
   return "admin";
 }
   
-function applyRoleUI(){
+function applyRoleUI(preferredView=null){
   const branch=effectiveBranch();
   document.body.classList.toggle("agent-mode",branch==="agent");
   document.body.classList.toggle("admin-mode",branch==="admin");
@@ -3183,23 +3267,17 @@ function applyRoleUI(){
   document.body.classList.toggle("om-mode",branch==="om");
   document.body.classList.toggle("wfm-mode",branch==="wfm");
   $("headerTitle").textContent=roleTitle(currentProfile?.role,currentProfile?.display_name);
-$("homeHeading").textContent="WorkSync Home";
-$("homeSubheading").textContent="Concepcion Carrier workforce management and operations dashboard.";
-$("homePill").textContent="CCAC · WORKSPACE";
-if (branch === "admin" || branch === "wfm") {
-  showView("wfmCommandCenter");
-} else if (branch === "agent") {
-  loadAgentHome();
-  showView("agentHome");
-} else if (branch === "tl") {
-  loadTLHome();
-  showView("tlHome");
-} else if (branch === "om") {
-  loadOMHome();
-  showView("omHome");
-} else {
-  showView("home");
-}
+  $("homeHeading").textContent="WorkSync Home";
+  $("homeSubheading").textContent="Concepcion Carrier workforce management and operations dashboard.";
+  $("homePill").textContent="CCAC · WORKSPACE";
+
+  const workforceViews=["home","wfmCommandCenter","wfmRequests","requestsHub","schedule","breakDispersion","coverageBrief","rosterAdmin","access"];
+  const employeeViews=["home","agentHome","agentSchedule","requestsHub","agentRequests","viewRequests","tlHome","tlSchedule","myTeam","tlRoster","tlRequests","tlViewRequests","omHome","omMyTLs","omRequests","omViewRequests"];
+  const allowed=(branch==="wfm"||branch==="admin")?workforceViews:employeeViews;
+  const landing=(preferredView&&allowed.includes(preferredView))?preferredView:
+    (branch==="admin"||branch==="wfm")?"wfmCommandCenter":
+    branch==="agent"?"agentHome":branch==="tl"?"tlHome":branch==="om"?"omHome":"home";
+  return showView(landing);
 }
   
 $("homeNav").onclick=()=>{
@@ -3609,65 +3687,77 @@ async function stopWorkSyncUsageTracking(){
 async function loadSession(){
   const nav=performance.getEntriesByType("navigation")[0];
   const isReload=nav?.type==="reload";
+  WorkSyncStartupMetrics.begin("session_restore");
+  WorkSyncStartupMetrics.mark("auth_started");
   const {data:{session}}=await sb.auth.getSession();
   if(!isReload || !session){
     if(session) await sb.auth.signOut({scope:"local"});
     sessionStorage.removeItem("worksync.activeView");
     $("loginView").classList.remove("hidden"); $("appView").classList.add("hidden");
-    hideWorkSyncSplash(0);
+    WorkSyncStartupMetrics.finish();
+    hideWorkSyncSplash();
     return;
   }
+  WorkSyncStartupMetrics.mark("auth_complete");
   showWorkSyncSplash("Restoring your WorkSync session…");
-  await showApp(session.user);
+  // showApp validates the saved view against the authenticated role before loading it.
+  // This avoids loading the default dashboard and then loading the saved dashboard again.
   const saved=sessionStorage.getItem("worksync.activeView");
-  if(saved){
-    const branch=effectiveBranch();
-    const allowed=branch==="wfm"||branch==="admin"?["home","wfmCommandCenter","wfmRequests","requestsHub","schedule","breakDispersion","coverageBrief","rosterAdmin","access"]:["home","agentHome","agentSchedule","requestsHub","agentRequests","viewRequests","tlHome","tlSchedule","myTeam","tlRoster","tlRequests","tlViewRequests","omHome","omMyTLs","omRequests","omViewRequests"];
-    if(allowed.includes(saved)) showView(saved);
-  }
+  await showApp(session.user,saved);
 }
-async function showApp(user){
+async function showApp(user,preferredView=null){
   currentUser=user;
+  WorkSyncStartupMetrics.mark("profile_started");
   const {data:profile,error}=await sb.from("profiles").select("employee_id,display_name,role").eq("id",user.id).single();
-    if(error||!profile){
+  WorkSyncStartupMetrics.mark("profile_complete");
+  if(error||!profile){
     // Sandbox fallback: if the app is routed to Neon Sandbox and profile lookup
     // fails (different profile set in sandbox), do NOT force a sign-out loop.
     // Only applies when an authenticated Supabase session exists and env=sandbox.
-    const env = (window.WorkSyncDB && window.WorkSyncDB.getEnvironment()) || 'production';
-    if (env === 'sandbox' && user && user.id) {
-      currentProfile = {
-        id: user.id,
-        employee_id: "SANDBOX-" + String(user.id).slice(0,6),
-        display_name: user.email || "Sandbox User",
-        role: "admin"
+    const env=(window.WorkSyncDB&&window.WorkSyncDB.getEnvironment())||"production";
+    if(env==="sandbox"&&user&&user.id){
+      currentProfile={
+        id:user.id,
+        employee_id:"SANDBOX-"+String(user.id).slice(0,6),
+        display_name:user.email||"Sandbox User",
+        role:"admin"
       };
-      currentBranches = allBranchKeys();
+      currentBranches=allBranchKeys();
       configureBranchAccessUI();
       updateScheduleChangesNav();
-      $("statusWelcome").textContent = `Sandbox session as ${currentProfile.display_name}.`;
-      $("statusUsername").textContent = user.email || "—";
-      $("statusRole").textContent = "Admin (Sandbox)";
-      $("statusEmployee").textContent = currentProfile.employee_id;
+      $("statusWelcome").textContent=`Sandbox session as ${currentProfile.display_name}.`;
+      $("statusUsername").textContent=user.email||"—";
+      $("statusRole").textContent="Admin (Sandbox)";
+      $("statusEmployee").textContent=currentProfile.employee_id;
       $("loginStatus").classList.remove("hidden");
-      $("who").textContent = `Sandbox: ${currentProfile.display_name}`;
-      $("headerTitle").textContent = "Admin (Sandbox)";
-      $("brandContext").textContent = "CONCEPCION CARRIER · Sandbox · Alpha 10";
+      $("who").textContent=`Sandbox: ${currentProfile.display_name}`;
+      $("headerTitle").textContent="Admin (Sandbox)";
+      $("brandContext").textContent="CONCEPCION CARRIER · Sandbox · Alpha 10";
       $("loginView").classList.add("hidden");
       $("appView").classList.remove("hidden");
-      applyRoleUI();
+      const landingLoad=applyRoleUI(preferredView);
+      WorkSyncStartupMetrics.mark("branch_scope_complete");
+      WorkSyncStartupMetrics.mark("app_shell_visible");
       window.scrollTo(0,0);
-      hideWorkSyncSplash(150);
+      hideWorkSyncSplash();
+      measureStartupCompletion(landingLoad);
       return;
     }
     $("loginStatus").classList.remove("show");
     $("loginMsg").textContent="This account is not linked to a WorkSync profile yet.";
     await sb.auth.signOut({scope:"local"});
-    hideWorkSyncSplash(0);
+    WorkSyncStartupMetrics.finish();
+    hideWorkSyncSplash();
     return;
   }
+
   currentProfile=profile;
-  currentBranches=await loadUserBranches(user.id);
-  startWorkSyncUsageTracking();
+  const profileRole=String(profile.role||"").toLowerCase();
+  const isOpsProfile=profileRole==="ops"||profileRole==="ops_om"||String(profile.display_name||"").trim().toLowerCase().includes("bienvenido");
+  if(isOpsProfile) currentBranches=await loadUserBranches(user.id);
+  else currentBranches=allBranchKeys();
+  WorkSyncStartupMetrics.mark("branch_scope_complete");
+
   configureBranchAccessUI();
   updateScheduleChangesNav();
   const friendly=roleTitle(profile.role,profile.display_name);
@@ -3680,35 +3770,75 @@ async function showApp(user){
   $("headerTitle").textContent=friendly;
   const pr=String(profile.role||"").toLowerCase();
   $("brandContext").textContent=
-    pr==="user" ? "CONCEPCION CARRIER · Agent Home · Alpha 10" :
-    pr==="tl" ? "CONCEPCION CARRIER · TL Home · Alpha 10" :
-    (pr==="ops" || pr==="ops_om" || String(profile.display_name||"").toLowerCase().includes("bienvenido")) ? "CONCEPCION CARRIER · Ops Home · Alpha 10" :
-    pr==="wfm" ? "CONCEPCION CARRIER · WFM Home · Alpha 10" :
+    pr==="user"?"CONCEPCION CARRIER · Agent Home · Alpha 10":
+    pr==="tl"?"CONCEPCION CARRIER · TL Home · Alpha 10":
+    (pr==="ops"||pr==="ops_om"||String(profile.display_name||"").toLowerCase().includes("bienvenido"))?"CONCEPCION CARRIER · Ops Home · Alpha 10":
+    pr==="wfm"?"CONCEPCION CARRIER · WFM Home · Alpha 10":
     "CONCEPCION CARRIER · Admin Home · Alpha 10";
-  // Keep the original simple status-card behavior, then route to the appropriate landing page.
-  setTimeout(()=>{
-    $("loginView").classList.add("hidden");
-    $("appView").classList.remove("hidden");
-    applyRoleUI(); refreshLeaveNotifications().catch(()=>{});
-    if(['user','agent'].includes(String(currentProfile?.role||'').toLowerCase()))refreshAgentAuxFromApi();
-    window.scrollTo(0,0);
-    hideWorkSyncSplash(150);
-  },700);
+
+  // Reveal the application shell as soon as identity and required role scope are ready.
+  $("loginView").classList.add("hidden");
+  $("appView").classList.remove("hidden");
+  window.scrollTo(0,0);
+  WorkSyncStartupMetrics.mark("app_shell_visible");
+
+  // Select and activate exactly one landing view. Its data loader continues in the background.
+  const landingLoad=applyRoleUI(preferredView);
+  hideWorkSyncSplash();
+  measureStartupCompletion(landingLoad);
+
+  // Start non-critical services only after the browser has had an opportunity to paint the shell.
+  afterWorkSyncFirstPaint(()=>{
+    WorkSyncStartupMetrics.mark("first_paint");
+    startWorkSyncUsageTracking().catch(error=>console.warn("[WorkSync Usage] Deferred start failed:",error));
+    refreshLeaveNotifications().catch(error=>console.warn("[WorkSync Notifications] Deferred refresh failed:",error));
+    if(["user","agent"].includes(String(currentProfile?.role||"").toLowerCase())){
+      refreshAgentAuxFromApi().catch(error=>console.warn("[WorkSync Agent AUX] Deferred refresh failed:",error));
+    }
+  });
+}
+function afterWorkSyncFirstPaint(callback){
+  if(typeof requestAnimationFrame==="function")requestAnimationFrame(()=>requestAnimationFrame(callback));
+  else setTimeout(callback,0);
+}
+function measureStartupCompletion(landingLoad){
+  let painted=false,dataReady=false,finished=false;
+  const finish=()=>{
+    if(finished||!painted||!dataReady)return;
+    finished=true;
+    WorkSyncStartupMetrics.mark("landing_data_ready");
+    WorkSyncStartupMetrics.finish();
+  };
+  afterWorkSyncFirstPaint(()=>{
+    painted=true;
+    WorkSyncStartupMetrics.mark("first_paint");
+    finish();
+  });
+  Promise.resolve(landingLoad).catch(error=>{
+    console.error("[WorkSync Startup] Initial view load failed:",error);
+  }).finally(()=>{
+    dataReady=true;
+    finish();
+  });
 }
 $("loginBtn").onclick = async ()=>{
   $("loginMsg").textContent = "";
   const email=$("email").value.trim(), password=$("password").value;
   if(!email || !password){ $("loginMsg").textContent="Enter your email and password."; return; }
   $("loginBtn").disabled=true; $("loginBtn").textContent="Signing in…";
+  WorkSyncStartupMetrics.begin("password_login");
+  WorkSyncStartupMetrics.mark("auth_started");
   showWorkSyncSplash("Signing you in securely…");
   try{
     const {data,error}=await sb.auth.signInWithPassword({email,password});
-    if(error){ $("loginMsg").textContent=error.message; hideWorkSyncSplash(0); return; }
+    WorkSyncStartupMetrics.mark("auth_complete");
+    if(error){ $("loginMsg").textContent=error.message; WorkSyncStartupMetrics.finish(); hideWorkSyncSplash(); return; }
     await showApp(data.user);
   }catch(err){
     console.error("WorkSync sign-in failed",err);
     $("loginMsg").textContent=err?.message||"Sign-in could not be completed. Please try again.";
-    hideWorkSyncSplash(0);
+    WorkSyncStartupMetrics.finish();
+    hideWorkSyncSplash();
   }finally{
     $("loginBtn").disabled=false; $("loginBtn").textContent="Sign In";
   }
@@ -4889,7 +5019,7 @@ function parseMasterRosterSource(wb){
 }
 
 async function parseMasterRosterWorkbook(file){
-  const buf=await file.arrayBuffer();
+  const [,buf]=await Promise.all([ensureWorkSyncXLSX(),file.arrayBuffer()]);
   const wb=XLSX.read(buf,{type:"array",cellDates:false});
   masterRosterImportData=parseMasterRosterSource(wb);
   renderMasterRosterPreview(file.name);
@@ -5909,10 +6039,14 @@ async function loadAgentHome(){
   if(!currentProfile?.employee_id)return;
   $("agentNameHeading").textContent=currentProfile.display_name||"Agent";$("agentSubheading").textContent="CCAC · Agent";
   $("agentEmployee").textContent=currentProfile.employee_id;
-  const {data:roster}=await sb.from("roster").select("employee_id,name,group_name,subgroup,site,team_leader,lob").eq("employee_id",currentProfile.employee_id).maybeSingle();
+  const [rosterResult,versionResult]=await Promise.all([
+    sb.from("roster").select("employee_id,name,group_name,subgroup,site,team_leader,lob").eq("employee_id",currentProfile.employee_id).maybeSingle(),
+    getCurrentPublishedVersion()
+  ]);
+  const {data:roster}=rosterResult;
   if(roster){$("agentSubheading").textContent=`Concepcion Carrier · ${branchLabel(roster.lob||"CCAC")}`;$("agentTL").textContent=roster.team_leader||"—";$("agentGroup").textContent=roster.group_name||"—";$("agentSubgroup").textContent=roster.subgroup||"—";$("agentLOB").textContent=branchLabel(roster.lob||"CCAC");$("agentSite").textContent=roster.site||"—";}
   const today=phtDate();$("agentDatePill").textContent=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Manila",weekday:"long",month:"long",day:"numeric",year:"numeric"}).format(new Date())+" · PHT";
-  const {data:version,error:versionError}=await getCurrentPublishedVersion();
+  const {data:version,error:versionError}=versionResult;
   if(versionError){console.error("Current schedule load failed",versionError);setAgentNoSchedule();return;}
   if(!version){setAgentNoSchedule();return;}
   const {data:rows}=await sb.from("schedules").select("id,schedule_date,schedule_status,shift_start,shift_end").eq("schedule_version_id",version.id).eq("employee_id",currentProfile.employee_id).order("schedule_date");
@@ -6449,6 +6583,7 @@ function readWorkbook(file){
   const reader=new FileReader();
   reader.onload=async e=>{
     try{
+      await ensureWorkSyncXLSX();
       const wb=XLSX.read(e.target.result,{type:"array",cellDates:true});
       const names=wb.SheetNames;
       const required=["Schedule Version","Roster","Schedules","Schedule Activities"];
@@ -8206,8 +8341,10 @@ async function applyDispersionToSchedule() {
 
 async function exportDispersionProposalExcel(){
   if(!dispersionProposal.length){ toast("Generate a proposal first."); return; }
-  if(typeof ExcelJS==="undefined"){
-    toast("Excel export library could not load. Refresh WorkSync and try again.");
+  try{ await ensureWorkSyncExcelJS(); }
+  catch(error){
+    console.error("[WorkSync Excel Export] Library load failed:",error);
+    toast("Excel export library could not load. Check your connection and try again.");
     return;
   }
   const date=($("dispDate")?.value||"").slice(0,10);
@@ -8840,7 +8977,7 @@ loadSession().catch(err => {
     $("appView").classList.add("hidden");
     const msg = $("loginMsg");
     if (msg) msg.textContent = "";
-    hideWorkSyncSplash(0);
+    hideWorkSyncSplash();
 });
 </script>
 <style>
