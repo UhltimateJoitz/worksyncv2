@@ -6186,6 +6186,100 @@ $("smNextWeek")?.addEventListener("click",async()=>{smMoveWeek(1);await smLoadPu
 $("smTodayWeek")?.addEventListener("click",async()=>{smState.weekStart=smMonday(phtDate());const d=new Date(`${smState.weekStart}T00:00:00+08:00`);d.setDate(d.getDate()+6);smState.weekEnd=smIso(d);await smLoadPublishedWeek();smRenderTable();smRenderDay();});
 $("smSearch")?.addEventListener("input",()=>smRenderTable());$("smRefresh")?.addEventListener("click",smReloadAll);$("smCloseDay")?.addEventListener("click",()=>{smState.selectedEmployee=null;smState.selectedDate=null;smRenderDay();smRenderMiniWeek();});$("smEditClose")?.addEventListener("click",smCloseEdit);$("smEditCancel")?.addEventListener("click",smCloseEdit);$("smEditModal .sm-modal-backdrop")?.addEventListener("click",smCloseEdit);$("smEditSave")?.addEventListener("click",smSaveEditDraft);
 
+// Attendance API client adapter shared by Agent Home and the archive.
+// Sends the existing Supabase access token to the same-origin Vercel function.
+async function attendanceApiRequest(payload){
+  const sessionResult=await sb.auth.getSession();
+  if(sessionResult?.error)throw sessionResult.error;
+  const session=sessionResult?.data?.session;
+  if(!session?.access_token)throw new Error("Your WorkSync session has expired. Sign in again.");
+  const response=await fetch("/api/worksync-attendance",{
+    method:"POST",
+    cache:"no-store",
+    headers:{
+      "Content-Type":"application/json",
+      "Authorization":`Bearer ${session.access_token}`,
+      "apikey":SUPABASE_KEY
+    },
+    body:JSON.stringify(payload||{})
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||result?.success===false){
+    const message=result?.error||`Attendance API returned HTTP ${response.status}.`;
+    const error=new Error(message);
+    error.status=response.status;
+    error.code=result?.code||null;
+    error.requestId=result?.request_id||null;
+    error.diagnosticStage=result?.diagnostic_stage||null;
+    throw error;
+  }
+  return result;
+}
+
+function setAgentAttendanceUnavailable(message){
+  const set=(id,value)=>{const node=$(id);if(node)node.textContent=value;};
+  set("agentAttendanceScheduledStart","—");
+  set("agentAttendanceScheduledEnd","—");
+  set("agentAttendanceLogin","—");
+  set("agentAttendanceDelta",message||"Attendance record unavailable");
+  set("agentAttendanceBadge","UNAVAILABLE");
+  set("agentAttendanceStatus","UNAVAILABLE");
+  const badge=$("agentAttendanceBadge"),status=$("agentAttendanceStatus"),icon=$("agentAttendanceIcon");
+  [badge,status,icon].forEach(node=>{if(node)node.className=node===badge?"attendance-status-pill neutral":node===status?"attendance-adherence-value":"attendance-adherence-icon";});
+}
+
+function attendanceSummaryTime(value){
+  if(!value)return "—";
+  if(typeof attendanceFormatTimestamp==="function")return attendanceFormatTimestamp(value);
+  const date=new Date(value);
+  return Number.isFinite(date.getTime())?new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",hour:"2-digit",minute:"2-digit",hour12:true}).format(date):"—";
+}
+
+async function loadAgentAttendanceSummary(){
+  if(!currentProfile?.employee_id)return;
+  const badge=$("agentAttendanceBadge"),statusNode=$("agentAttendanceStatus"),icon=$("agentAttendanceIcon");
+  try{
+    const environment=window.WorkSyncDB?.getEnvironment?.()||"production";
+    const data=await attendanceApiRequest({action:"today",environment});
+    const row=Array.isArray(data?.rows)?data.rows[0]:null;
+    const set=(id,value)=>{const node=$(id);if(node)node.textContent=value;};
+    if(!row){
+      setAgentAttendanceUnavailable("No schedule or attendance record for today");
+      return null;
+    }
+    const scheduled=String(row.schedule_status||"").toUpperCase()==="WORKING"&&row.shift_start&&row.shift_end;
+    set("agentAttendanceScheduledStart",scheduled?(typeof attendanceFormatSqlTime==="function"?attendanceFormatSqlTime(row.shift_start):String(row.shift_start).slice(0,5)):"—");
+    set("agentAttendanceScheduledEnd",scheduled?`${typeof attendanceFormatSqlTime==="function"?attendanceFormatSqlTime(row.shift_end):String(row.shift_end).slice(0,5)} end`:attendanceStatusLabel(row.schedule_status||"NO SCHEDULE"));
+    set("agentAttendanceLogin",attendanceSummaryTime(row.first_login_at));
+    const attendanceStatus=String(row.attendance_status||"UNAVAILABLE").toUpperCase();
+    const label=typeof attendanceStatusLabel==="function"?attendanceStatusLabel(attendanceStatus):attendanceStatus.replaceAll("_"," ");
+    const cls=typeof attendanceStatusClass==="function"?attendanceStatusClass(attendanceStatus):"";
+    let delta="";
+    if(attendanceStatus==="ON_TIME")delta=Number(row.early_login_minutes)>0?`${Number(row.early_login_minutes)} minutes early`:"On time";
+    else if(attendanceStatus==="LATE")delta=`${Number(row.late_minutes||0)} minutes late`;
+    else if(attendanceStatus==="NO_LOGIN")delta="No captured login record";
+    else if(attendanceStatus==="NOT_CAPTURED")delta="Login capture was not active on this date";
+    else if(attendanceStatus==="UPCOMING")delta="Scheduled shift has not started";
+    else if(row.login_source)delta=String(row.login_source).replaceAll("_"," ");
+    else delta=attendanceStatus.replaceAll("_"," ").toLowerCase();
+    set("agentAttendanceDelta",delta);
+    set("agentAttendanceBadge",label);
+    set("agentAttendanceStatus",label);
+    if(badge)badge.className=`attendance-status-pill ${cls||"neutral"}`;
+    if(statusNode)statusNode.className=`attendance-adherence-value ${cls||""}`;
+    if(icon)icon.className=`attendance-adherence-icon ${cls||""}`;
+    if(icon)icon.textContent=attendanceStatus==="ON_TIME"?"✓":attendanceStatus==="LATE"?"!":attendanceStatus==="RDOT"?"↻":"◷";
+    return row;
+  }catch(error){
+    setAgentAttendanceUnavailable("Attendance record unavailable");
+    console.error("[WorkSync Attendance] Agent summary request failed:",{
+      status:error.status||null,code:error.code||null,stage:error.diagnosticStage||null,
+      requestId:error.requestId||null,message:error.message||String(error)
+    });
+    throw error;
+  }
+}
+
 let agentActivityTimer=null;
 let agentActivityState={acts:[],row:null};
 let liveScheduleWindow=null;
