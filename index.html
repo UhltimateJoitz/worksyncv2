@@ -108,6 +108,16 @@
 .agent-aux-indicator{display:inline-flex;align-items:center;gap:7px;min-width:112px;padding:8px 10px;border-radius:9px;background:rgba(255,255,255,.96);color:#17324f;font-size:12px}
 .agent-aux-indicator i,.live-aux-indicator i{width:9px;height:9px;display:inline-block;border-radius:50%;background:var(--aux-color,#16a34a);box-shadow:0 0 0 3px color-mix(in srgb,var(--aux-color,#16a34a) 16%,transparent)}
 .agent-aux-confirm{padding:9px 13px;border:0;border-radius:9px;background:#35c58a;color:#062d27;font-weight:800;font-size:11px;cursor:pointer}
+.agent-shift-control{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 10px;padding:10px 11px;border:1px solid rgba(190,215,238,.22);border-radius:9px;background:rgba(5,20,42,.2)}
+.agent-shift-meta{display:flex;flex-direction:column;gap:3px;min-width:110px}
+.agent-shift-label{font-size:9px;letter-spacing:.8px;text-transform:uppercase;color:#b9cce0;font-weight:800}
+.agent-shift-meta strong{font-size:12px;color:#fff}
+.agent-shift-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.agent-shift-start,.agent-shift-end,.agent-aux-stop{padding:9px 12px;border:0;border-radius:9px;font-weight:800;font-size:11px;cursor:pointer}
+.agent-shift-start{background:#35c58a;color:#062d27}
+.agent-shift-end{background:#f4b5b5;color:#5f1515}
+.agent-aux-stop{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);color:#fff}
+.agent-shift-start:disabled,.agent-shift-end:disabled,.agent-aux-stop:disabled,.agent-aux-confirm:disabled{opacity:.48;cursor:not-allowed}
 .agent-aux-message{margin-top:7px;color:#b9cce0;font-size:10px;line-height:1.4}
 .agent-aux-timer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:9px;padding:9px 11px;border:1px solid rgba(190,215,238,.22);border-radius:9px;background:rgba(5,20,42,.24)}
 .agent-aux-timer-label{font-size:9px;letter-spacing:.8px;text-transform:uppercase;color:#b9cce0;font-weight:800}
@@ -913,12 +923,20 @@
           <div class="activitybar"><strong id="agentCurrentActivity">Scheduled Status</strong><span id="agentActivityDetail">—</span></div>
           <div class="agent-aux-control" id="agentAuxControl">
             <div class="agent-aux-heading"><strong>My AUX Status</strong><span id="agentAuxSavedNote">Not connected</span></div>
+            <div class="agent-shift-control" id="agentShiftControl">
+              <div class="agent-shift-meta"><span class="agent-shift-label">Work Shift</span><strong id="agentShiftStatus">Not clocked in</strong></div>
+              <div class="agent-shift-actions">
+                <button type="button" class="agent-shift-start" id="agentShiftStart">Start Shift</button>
+                <button type="button" class="agent-shift-end" id="agentShiftEnd" disabled>End Shift</button>
+              </div>
+            </div>
             <div class="agent-aux-row">
               <select id="agentAuxSelect" aria-label="Select your AUX status">
                 <option value="AVAILABLE">Available</option><option value="ON_CALL">On Call</option><option value="BREAK">Break</option><option value="LUNCH">Lunch</option><option value="COACHING">Coaching</option><option value="MEETING">Meeting</option><option value="TRAINING">Training</option><option value="BACK_OFFICE">Back Office</option><option value="PERSONAL">Personal</option><option value="OTHER">Other</option>
               </select>
               <span class="agent-aux-indicator" id="agentAuxIndicator"><i></i><b>Available</b></span>
               <button type="button" class="agent-aux-confirm" id="agentAuxConfirm">Confirm</button>
+              <button type="button" class="agent-aux-stop" id="agentAuxStop" disabled>Stop AUX</button>
             </div>
             <div class="agent-aux-timer" id="agentAuxTimer" aria-live="off">
               <div><div class="agent-aux-timer-label">Time in current AUX · local preview</div><div class="agent-aux-timer-start" id="agentAuxTimerStart">Timer starts after confirmation</div></div>
@@ -3529,68 +3547,39 @@ function toast(t){let x=document.getElementById("message");if(x)x.innerHTML=`<di
 // the API treats sessions as active for 5 minutes to tolerate browser throttling.
 let workSyncUsageTimer = null;
 let workSyncUsageSessionKey = null;
-let workSyncUsageStarting = false;
-let workSyncUsageHeartbeatBusy = false;
-
 async function workSyncUsageRequest(action){
   const {data:{session}={}} = await sb.auth.getSession();
-  if(!session?.access_token) throw new Error('No active authenticated session.');
-  if(!workSyncUsageSessionKey) throw new Error('Usage session key is not initialized.');
-
-  const controller = new AbortController();
-  const timeout = setTimeout(()=>controller.abort(),15000);
-  try{
-    const request = () => fetch('/api/worksync-usage',{
-      method:'POST',
-      cache:'no-store',
-      headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},
-      body:JSON.stringify({action,session_key:workSyncUsageSessionKey,client_timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Manila'}),
-      signal:controller.signal
-    });
-    const response = window.Sentry?.startSpan
-      ? await Sentry.startSpan({name:`WorkSync Usage ${action}`,op:'http.client'},request)
-      : await request();
-    const result = await response.json().catch(()=>({success:false,error:`Usage API returned HTTP ${response.status}.`}));
-    if(!response.ok || !result.success) throw new Error(result.error||`Usage API returned HTTP ${response.status}.`);
-    return result;
-  }catch(error){
-    if(error?.name==='AbortError') throw new Error('Usage telemetry request timed out after 15 seconds.');
-    throw error;
-  }finally{
-    clearTimeout(timeout);
-  }
+  if(!session?.access_token) return null;
+  const request = () => fetch('/api/worksync-usage',{
+    method:'POST',
+    headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},
+    body:JSON.stringify({action,session_key:workSyncUsageSessionKey,client_timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||null})
+  });
+  const response = window.Sentry?.startSpan
+    ? await Sentry.startSpan({name:`WorkSync Usage ${action}`,op:'http.client'},request)
+    : await request();
+  const result = await response.json().catch(()=>({success:false}));
+  if(!response.ok || !result.success) throw new Error(result.error||'Usage telemetry request failed.');
+  return result;
 }
-
 async function startWorkSyncUsageTracking(){
-  if(!currentUser?.id || !currentProfile?.role || workSyncUsageStarting) return false;
-  workSyncUsageStarting=true;
-  if(workSyncUsageTimer){clearInterval(workSyncUsageTimer);workSyncUsageTimer=null;}
-  try{
+  if(!currentUser?.id || !currentProfile?.role) return;
+  if(!workSyncUsageSessionKey){
     workSyncUsageSessionKey = sessionStorage.getItem('worksync.usageSessionKey');
     if(!workSyncUsageSessionKey){
       workSyncUsageSessionKey = crypto.randomUUID();
       sessionStorage.setItem('worksync.usageSessionKey',workSyncUsageSessionKey);
     }
-    // A heartbeat is valid only after the server confirms this exact session key.
-    await workSyncUsageRequest('start');
-    workSyncUsageTimer = setInterval(async()=>{
-      if(document.visibilityState==='hidden' || workSyncUsageHeartbeatBusy) return;
-      workSyncUsageHeartbeatBusy=true;
-      try{await workSyncUsageRequest('heartbeat');}
-      catch(error){console.warn('[WorkSync Usage] Heartbeat failed:',error.message);}
-      finally{workSyncUsageHeartbeatBusy=false;}
-    },120000);
-    return true;
-  }catch(error){
-    console.warn('[WorkSync Usage] Session start was not recorded; heartbeat disabled:',error.message);
-    if(workSyncUsageTimer){clearInterval(workSyncUsageTimer);workSyncUsageTimer=null;}
-    // Keep the key so a later authenticated retry can resume the same browser session.
-    return false;
-  }finally{
-    workSyncUsageStarting=false;
   }
+  try{ await workSyncUsageRequest('start'); }
+  catch(error){ console.warn('[WorkSync Usage] Session start was not recorded:',error.message); }
+  if(workSyncUsageTimer) clearInterval(workSyncUsageTimer);
+  workSyncUsageTimer = setInterval(async()=>{
+    if(document.visibilityState==='hidden') return;
+    try{ await workSyncUsageRequest('heartbeat'); }
+    catch(error){ console.warn('[WorkSync Usage] Heartbeat failed:',error.message); }
+  },120000);
 }
-
 async function stopWorkSyncUsageTracking(){
   if(workSyncUsageTimer){clearInterval(workSyncUsageTimer);workSyncUsageTimer=null;}
   if(workSyncUsageSessionKey){
@@ -3600,7 +3589,6 @@ async function stopWorkSyncUsageTracking(){
   workSyncUsageSessionKey=null;
   sessionStorage.removeItem('worksync.usageSessionKey');
 }
-
 
 async function loadSession(){
   const nav=performance.getEntriesByType("navigation")[0];
@@ -6159,6 +6147,16 @@ paintAgentAux(workSyncAuxSelection);
 renderAgentAuxTimer();
 function setAgentAuxMessage(message){const node=$("agentAuxSavedNote");if(node)node.textContent=message||"";}
 let agentAuxApiBusy=false;
+let agentAuxShiftOpen=false;
+let agentAuxCurrentCode="AVAILABLE";
+function updateAgentAuxControlButtons(){
+  const start=$("agentShiftStart"),end=$("agentShiftEnd"),stop=$("agentAuxStop"),confirmButton=$("agentAuxConfirm"),status=$("agentShiftStatus");
+  if(status)status.textContent=agentAuxShiftOpen?"Shift active":"Not clocked in";
+  if(start)start.disabled=agentAuxApiBusy||agentAuxShiftOpen;
+  if(end)end.disabled=agentAuxApiBusy||!agentAuxShiftOpen;
+  if(stop)stop.disabled=agentAuxApiBusy||!agentAuxShiftOpen||agentAuxCurrentCode==="AVAILABLE";
+  if(confirmButton)confirmButton.disabled=agentAuxApiBusy;
+}
 async function agentAuxApiRequest(action,payload={}){
   const {data:{session}={},error:sessionError}=await sb.auth.getSession();
   if(sessionError)throw sessionError;
@@ -6174,15 +6172,22 @@ async function agentAuxApiRequest(action,payload={}){
 }
 function applyAgentAuxServerState(state){
   if(!state||!state.session_id){
+    const justEndedShift=agentAuxShiftOpen;
+    agentAuxShiftOpen=false;
+    agentAuxCurrentCode="AVAILABLE";
     workSyncAuxStartedAt=null;
+    if(justEndedShift)paintAgentAux("AVAILABLE");
     setAgentAuxMessage('Not clocked in');
     const timerLabel=document.querySelector('#agentAuxTimer .agent-aux-timer-label');
     if(timerLabel)timerLabel.textContent='Time in current AUX · server status';
     renderAgentAuxTimer();
+    updateAgentAuxControlButtons();
     return;
   }
+  agentAuxShiftOpen=true;
   const code=String(state.aux_code||'').toUpperCase();
   const normalized=WORKSYNC_AUX_OPTIONS[code]?code:(String(state.current_status||'').toUpperCase()==='ON_CALL'?'ON_CALL':String(state.current_status||'').toUpperCase());
+  agentAuxCurrentCode=WORKSYNC_AUX_OPTIONS[normalized]?normalized:"AVAILABLE";
   if(WORKSYNC_AUX_OPTIONS[normalized])paintAgentAux(normalized);
   const parsed=Date.parse(state.state_since||'');
   workSyncAuxStartedAt=Number.isFinite(parsed)?parsed:null;
@@ -6190,6 +6195,7 @@ function applyAgentAuxServerState(state){
   const timerLabel=document.querySelector('#agentAuxTimer .agent-aux-timer-label');
   if(timerLabel)timerLabel.textContent='Time in current AUX · server synced';
   renderAgentAuxTimer();
+  updateAgentAuxControlButtons();
 }
 async function refreshAgentAuxFromApi(){
   if(!currentProfile||!['user','agent'].includes(String(currentProfile.role||'').toLowerCase()))return;
@@ -6207,7 +6213,8 @@ async function requestAgentAuxConfirmation(){
   const desired=workSyncAuxSelection;
   const label=WORKSYNC_AUX_OPTIONS[desired]||"Available";
   agentAuxApiBusy=true;
-  if(button){button.disabled=true;button.textContent='Saving…';}
+  updateAgentAuxControlButtons();
+  if(button){button.textContent='Saving…';}
   setAgentAuxMessage('Saving to WorkSync…');
   try{
     let current=await agentAuxApiRequest('get_activity');
@@ -6229,11 +6236,99 @@ async function requestAgentAuxConfirmation(){
     alert('Your AUX status was not saved. '+(error.message||String(error)));
   }finally{
     agentAuxApiBusy=false;
-    if(button){button.disabled=false;button.textContent='Confirm';}
+    if(button)button.textContent='Confirm';
+    updateAgentAuxControlButtons();
+  }
+}
+async function requestAgentShiftStart(){
+  if(agentAuxApiBusy)return;
+  agentAuxApiBusy=true;
+  const button=$("agentShiftStart");
+  if(button)button.textContent="Starting…";
+  updateAgentAuxControlButtons();
+  setAgentAuxMessage("Starting work shift…");
+  try{
+    const current=await agentAuxApiRequest('get_activity');
+    if(current.current_activity?.session_id){
+      applyAgentAuxServerState(current.current_activity);
+      setAgentAuxMessage("Shift already active");
+      return;
+    }
+    await agentAuxApiRequest('clock_in',{timezone:'Asia/Manila',utc_offset_minutes:480});
+    const refreshed=await agentAuxApiRequest('get_activity');
+    applyAgentAuxServerState(refreshed.current_activity||null);
+    setAgentAuxMessage("Shift started · Available");
+  }catch(error){
+    setAgentAuxMessage('Shift start failed · '+(error.message||String(error)));
+    console.error('[WorkSync Agent Shift] Start failed',error);
+    alert('Your shift was not started. '+(error.message||String(error)));
+  }finally{
+    agentAuxApiBusy=false;
+    if(button)button.textContent="Start Shift";
+    updateAgentAuxControlButtons();
+  }
+}
+async function requestAgentShiftEnd(){
+  if(agentAuxApiBusy)return;
+  if(!window.confirm("End your work shift? This will close your current AUX interval and record your clock-out time."))return;
+  agentAuxApiBusy=true;
+  const button=$("agentShiftEnd");
+  if(button)button.textContent="Ending…";
+  updateAgentAuxControlButtons();
+  setAgentAuxMessage("Ending work shift…");
+  try{
+    const current=await agentAuxApiRequest('get_activity');
+    if(!current.current_activity?.session_id){
+      applyAgentAuxServerState(current.current_activity||null);
+      setAgentAuxMessage("No active shift to end");
+      return;
+    }
+    await agentAuxApiRequest('clock_out');
+    const refreshed=await agentAuxApiRequest('get_activity');
+    applyAgentAuxServerState(refreshed.current_activity||null);
+    setAgentAuxMessage("Shift ended · clock-out saved");
+  }catch(error){
+    setAgentAuxMessage('Shift end failed · '+(error.message||String(error)));
+    console.error('[WorkSync Agent Shift] End failed',error);
+    alert('Your shift was not ended. '+(error.message||String(error)));
+  }finally{
+    agentAuxApiBusy=false;
+    if(button)button.textContent="End Shift";
+    updateAgentAuxControlButtons();
+  }
+}
+async function requestAgentAuxStop(){
+  if(agentAuxApiBusy)return;
+  agentAuxApiBusy=true;
+  const button=$("agentAuxStop");
+  if(button)button.textContent="Stopping…";
+  updateAgentAuxControlButtons();
+  setAgentAuxMessage("Returning to Available…");
+  try{
+    const current=await agentAuxApiRequest('get_activity');
+    const state=current.current_activity||null;
+    if(!state?.session_id)throw new Error("Start your work shift before stopping an AUX.");
+    const currentCode=String(state.aux_code||'').toUpperCase();
+    if(currentCode!=="AVAILABLE")await agentAuxApiRequest('change_activity',{code:'AVAILABLE'});
+    const refreshed=await agentAuxApiRequest('get_activity');
+    applyAgentAuxServerState(refreshed.current_activity||null);
+    setAgentAuxMessage("AUX stopped · Available");
+  }catch(error){
+    setAgentAuxMessage('Stop AUX failed · '+(error.message||String(error)));
+    console.error('[WorkSync Agent AUX] Stop failed',error);
+    alert('The AUX status was not changed. '+(error.message||String(error)));
+  }finally{
+    agentAuxApiBusy=false;
+    if(button)button.textContent="Stop AUX";
+    updateAgentAuxControlButtons();
   }
 }
 $("agentAuxSelect")?.addEventListener("change",e=>paintAgentAux(e.target.value));
 $("agentAuxConfirm")?.addEventListener("click",requestAgentAuxConfirmation);
+$("agentAuxStop")?.addEventListener("click",requestAgentAuxStop);
+$("agentShiftStart")?.addEventListener("click",requestAgentShiftStart);
+$("agentShiftEnd")?.addEventListener("click",requestAgentShiftEnd);
+updateAgentAuxControlButtons();
 window.addEventListener("message",e=>{
   const p=e.data||{};
   if(p.type==="WORKSYNC_AUX_PREVIEW"&&WORKSYNC_AUX_OPTIONS[p.value])paintAgentAux(p.value);
