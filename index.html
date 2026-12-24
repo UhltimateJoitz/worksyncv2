@@ -2050,8 +2050,39 @@ const SUPABASE_URL = SUPABASE_DEFAULT_URL;
 const SUPABASE_KEY = SUPABASE_DEFAULT_KEY;
 window.SUPABASE_URL = SUPABASE_URL;
 window.SUPABASE_KEY = SUPABASE_KEY;
+// Route Supabase Auth HTTP calls through this deployment's same-origin API.
+// This removes browser-to-Supabase CORS preflight from login, user lookup,
+// refresh-token, and logout calls while keeping Supabase as the auth authority.
+const workSyncNativeFetch = window.fetch.bind(window);
+async function workSyncSupabaseAuthFetch(input, init) {
+  let requestUrl;
+  try {
+    requestUrl = input instanceof Request ? input.url : String(input);
+    const target = new URL(requestUrl, window.location.href);
+    const authOrigin = new URL(SUPABASE_URL).origin;
+    if (target.origin !== authOrigin || !target.pathname.startsWith('/auth/v1/')) {
+      return workSyncNativeFetch(input, init);
+    }
+
+    const proxyUrl = new URL('/api/worksync-auth', window.location.origin);
+    proxyUrl.searchParams.set('path', target.pathname + target.search);
+
+    if (input instanceof Request) {
+      const originalRequest = new Request(input, init);
+      const proxiedRequest = new Request(proxyUrl.toString(), originalRequest);
+      return workSyncNativeFetch(proxiedRequest);
+    }
+    return workSyncNativeFetch(proxyUrl.toString(), init);
+  } catch (error) {
+    // Preserve normal fetch behavior for non-Auth URLs or unexpected URL inputs.
+    if (typeof requestUrl === 'string' && requestUrl.includes('/auth/v1/')) throw error;
+    return workSyncNativeFetch(input, init);
+  }
+}
+
 const rawSb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage }
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage },
+  global: { fetch: workSyncSupabaseAuthFetch }
 });
 
 window.WorkSyncDB = (() => {
