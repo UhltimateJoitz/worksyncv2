@@ -8,14 +8,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>WorkSync | Alpha 10</title>
 <meta name="worksync-build" content="BD-DEMO-R6-OVERLAP-RECOVERY-20261215">
-<!-- Sentry browser monitoring. The build step writes the Vercel environment here. -->
-<script src="/sentry-env.js"></script>
+<!-- Sentry browser monitoring. No generated sentry-env.js asset is required. -->
 <script>
   window.sentryOnLoad = function () {
     if (!window.Sentry || window.__WORKSYNC_SENTRY_INITIALIZED__) return;
     window.__WORKSYNC_SENTRY_INITIALIZED__ = true;
     var build = document.querySelector('meta[name="worksync-build"]')?.content || 'unknown';
-    var environment = window.WORKSYNC_SENTRY_ENV || 'development';
+    var host = window.location.hostname || '';
+    var inferredEnvironment = (host === 'localhost' || host === '127.0.0.1')
+      ? 'development'
+      : (host.includes('-git-') ? 'preview' : 'production');
+    var environment = window.WORKSYNC_SENTRY_ENV || inferredEnvironment;
     Sentry.init({
       environment: environment,
       release: 'worksync@' + build,
@@ -6191,7 +6194,16 @@ async function attendanceApiRequest(payload){
     body:JSON.stringify(payload)
   });
   const data=await response.json().catch(()=>({}));
-  if(!response.ok||data.success===false)throw new Error(data.error||`Attendance API returned HTTP ${response.status}.`);
+  if(!response.ok||data.success===false){
+    console.error("[WorkSync Attendance] API diagnostic",{
+      status:response.status,
+      code:data.code||null,
+      stage:data.diagnostic_stage||null,
+      request_id:data.request_id||null
+    });
+    const requestSuffix=data.request_id?` (Request ID: ${data.request_id})`:"";
+    throw new Error((data.error||`Attendance API returned HTTP ${response.status}.`)+requestSuffix);
+  }
   return data;
 }
 function setAgentAttendanceStatus(status, label){
