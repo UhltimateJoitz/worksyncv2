@@ -85,6 +85,12 @@ function internalOrigin(req) {
   return `${/^localhost|^127\.0\.0\.1/i.test(host) ? 'http' : 'https'}://${host}`;
 }
 
+function normalizeTeamLeader(value) {
+  return String(value || '').trim().toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+
 function csvCell(value) {
   let text = value === null || value === undefined ? '' : String(value);
   // Prevent spreadsheet formula injection when exported values are opened in Excel.
@@ -200,7 +206,20 @@ module.exports = async function worksyncAttendanceExport(req, res) {
       });
     }
 
-    const rows = Array.isArray(archiveData.rows) ? archiveData.rows : [];
+    let rows = Array.isArray(archiveData.rows) ? archiveData.rows : [];
+    const requestedTeamLeader = String(body.team_leader || '').trim();
+    if (requestedTeamLeader) {
+      if (auth.role !== 'ops') {
+        return send(res, 403, { success: false, error: 'Team Leader drill-down is available only within Operations archive scope.' });
+      }
+      const authorizedEmployees = Array.isArray(archiveData.employees) ? archiveData.employees : [];
+      const selectedKey = normalizeTeamLeader(requestedTeamLeader);
+      const authorizedLeader = authorizedEmployees.some(employee => normalizeTeamLeader(employee.team_leader) === selectedKey);
+      if (!authorizedLeader) {
+        return send(res, 403, { success: false, error: 'The selected Team Leader is outside your authorized branch scope.' });
+      }
+      rows = rows.filter(row => normalizeTeamLeader(row.team_leader) === selectedKey);
+    }
     if (!rows.length) return send(res, 404, { success: false, error: 'No attendance records matched the selected filters.' });
 
     stage = 'csv_generation';
