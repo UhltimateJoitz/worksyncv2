@@ -172,6 +172,52 @@
 </style>
 
 <meta name="worksync-performance-build" content="2026-12-17-perf-r1">
+
+<style id="worksync-attendance-feature">
+.attendance-login-card{margin-top:12px;padding:15px 16px;border:1px solid #dce6ef;border-radius:13px;background:#fff;color:#17324f;box-shadow:0 5px 18px rgba(17,42,67,.055)}
+.attendance-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.attendance-card-head h3{margin:0;font-size:13px;font-weight:900;letter-spacing:.25px}
+.attendance-status-pill{display:inline-flex;align-items:center;justify-content:center;padding:5px 10px;border-radius:999px;font-size:10px;font-weight:900;letter-spacing:.35px;white-space:nowrap;background:#eef2f6;color:#64748b}
+.attendance-status-pill.on-time{background:#e5f8ef;color:#087a48}
+.attendance-status-pill.late{background:#fee8e7;color:#b42318}
+.attendance-status-pill.rdot{background:#f0eaff;color:#6941c6}
+.attendance-status-pill.neutral{background:#eef2f6;color:#64748b}
+.attendance-card-pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:17px}
+.attendance-card-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.attendance-card-label{font-size:10px;text-transform:uppercase;letter-spacing:.55px;color:#65758a;font-weight:800}
+.attendance-card-value{font-size:20px;line-height:1.2;color:#172b45;font-weight:900;white-space:nowrap}
+.attendance-card-detail{font-size:11px;color:#74849a;min-height:14px}
+.attendance-card-detail.positive{color:#079455;font-weight:700}
+.attendance-card-detail.negative{color:#c43232;font-weight:700}
+.attendance-adherence{border-top:1px solid #e6edf3;padding-top:13px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.attendance-adherence-label{font-size:12px;color:#25384f;font-weight:900;letter-spacing:.25px;margin-bottom:6px}
+.attendance-adherence-value{font-size:19px;line-height:1.15;font-weight:900;color:#64748b}
+.attendance-adherence-value.on-time{color:#079455}.attendance-adherence-value.late{color:#c43232}.attendance-adherence-value.rdot{color:#6941c6}
+.attendance-adherence-icon{font-size:23px;line-height:1;font-weight:900;color:#94a3b8}
+.attendance-adherence-icon.on-time{color:#079455}.attendance-adherence-icon.late{color:#c43232}.attendance-adherence-icon.rdot{color:#6941c6}
+.attendance-archive-toolbar{display:grid;grid-template-columns:repeat(6,minmax(120px,1fr));gap:10px;align-items:end;margin-bottom:14px;padding:14px;border:1px solid #dce6ef;border-radius:13px;background:#fff}
+.attendance-archive-toolbar .field{min-width:0;margin:0}
+.attendance-archive-toolbar select,.attendance-archive-toolbar input{width:100%;min-width:0}
+.attendance-archive-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;grid-column:1/-1;justify-content:flex-end}
+.attendance-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.attendance-kpi{padding:13px 14px;border:1px solid #dce6ef;border-radius:12px;background:#fff;min-width:0}
+.attendance-kpi b{display:block;font-size:22px;line-height:1.15;color:#172b45;font-weight:900}
+.attendance-kpi span{display:block;margin-top:5px;font-size:10px;color:#65758a;font-weight:700;text-transform:uppercase;letter-spacing:.45px}
+.attendance-archive-note{margin:0 0 14px;padding:10px 12px;border-radius:9px;background:#f1f6fa;color:#5d6f83;font-size:11px;line-height:1.5}
+.attendance-table-wrap{max-height:620px;overflow:auto;border:1px solid #dce6ef;border-radius:12px;background:#fff}
+.attendance-table{width:100%;border-collapse:separate;border-spacing:0;font-size:11px;white-space:nowrap}
+.attendance-table th{position:sticky;top:0;z-index:1;background:#f1f5f9;color:#52657a;text-align:left;padding:10px 11px;font-size:9px;text-transform:uppercase;letter-spacing:.55px}
+.attendance-table td{padding:10px 11px;border-top:1px solid #edf1f5;color:#263b52;vertical-align:middle}
+.attendance-table tr:hover td{background:#f8fbfd}
+.attendance-table .muted-cell{color:#8190a2}
+.attendance-state{display:inline-flex;padding:4px 8px;border-radius:999px;font-size:9px;font-weight:900;letter-spacing:.25px;background:#eef2f6;color:#64748b}
+.attendance-state{background:#f0f2f5;color:#526171}.attendance-state.on-time{background:#e5f8ef;color:#087a48}.attendance-state.late{background:#fee8e7;color:#b42318}.attendance-state.rdot{background:#f0eaff;color:#6941c6}.attendance-state.work{background:#e8f1ff;color:#245cb6}.attendance-state.leave{background:#fff4db;color:#9a6700}
+.attendance-row-date strong{display:block}.attendance-row-date small{display:block;margin-top:3px;color:#8190a2;font-size:10px}
+.attendance-empty{padding:28px 16px;text-align:center;color:#74849a;font-size:12px}
+@media(max-width:1100px){.attendance-archive-toolbar{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.attendance-card-pair{gap:10px}.attendance-card-value{font-size:17px}.attendance-archive-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.attendance-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.attendance-kpi:last-child{grid-column:1/-1}}
+</style>
+
 </head>
 <body>
 
@@ -270,6 +316,7 @@
     <button class="om-only" id="omDailyStaffingNav">▦ Daily Staffing</button>
     <button class="om-only" id="omMyTLsNav">♟ My TLs</button>
     <button class="om-only" id="omRequestsNav">✎ Requests</button>
+    <button id="attendanceNav" style="display:none">▦ Attendance Archive</button>
   </nav>
 
   <section id="homeView" class="view active">
@@ -965,7 +1012,16 @@
           <div class="detail"><span>Subgroup</span><strong id="agentSubgroup">—</strong></div>
           <div class="detail"><span>LOB</span><strong id="agentLOB">CCAC</strong></div>
           <div class="detail"><span>Site</span><strong id="agentSite">—</strong></div>
-        </div></section>
+        </div>
+        <section class="attendance-login-card" id="agentAttendanceCard" aria-live="polite">
+          <div class="attendance-card-head"><h3>LOGIN VS. SCHEDULE</h3><span class="attendance-status-pill neutral" id="agentAttendanceBadge">CHECKING</span></div>
+          <div class="attendance-card-pair">
+            <div class="attendance-card-field"><span class="attendance-card-label">Scheduled Shift</span><strong class="attendance-card-value" id="agentAttendanceScheduledStart">—</strong><span class="attendance-card-detail" id="agentAttendanceScheduledEnd">—</span></div>
+            <div class="attendance-card-field"><span class="attendance-card-label" id="agentAttendanceLoginLabel">Captured Login</span><strong class="attendance-card-value" id="agentAttendanceLogin">—</strong><span class="attendance-card-detail" id="agentAttendanceDelta">Awaiting login record</span></div>
+          </div>
+          <div class="attendance-adherence"><div><div class="attendance-adherence-label">ATTENDANCE ADHERENCE</div><div class="attendance-adherence-value" id="agentAttendanceStatus">CHECKING</div></div><div class="attendance-adherence-icon" id="agentAttendanceIcon">◷</div></div>
+        </section>
+        </section>
       </div>
       <div class="agent-grid" style="margin-top:18px">
         <section class="agent-card"><h3>Today's Activities &amp; Special Events <span style="float:right;color:#8291a3;font-size:10px;font-weight:600">Today · Schedule-driven</span></h3><div id="agentActivities" class="agent-empty"><strong>No activities or special events today.</strong>Your assigned training and other scheduled activities for today will appear here.</div></section>
@@ -980,6 +1036,31 @@
       <div class="heading"><div><h1>My Schedule</h1><p>Your full published schedule for the current Workforce week.</p></div><div class="pill" id="agentScheduleWeekPill">CCAC · MY SCHEDULE</div></div>
       <div id="agentScheduleDetail" class="agent-card"><div class="agent-empty"><strong>Schedule-driven</strong>Your detailed weekly schedule will appear here once Workforce publishes one.</div></div>
     </section>
+    <section id="attendanceArchiveView" class="view">
+      <div class="heading">
+        <div><h1>Attendance &amp; Overtime Archive</h1><p>Browse captured logins, published schedules, shift records, and observed overtime by year, month, weekday, and date.</p></div>
+        <div class="pill">ATTENDANCE · PHT</div>
+      </div>
+      <div class="attendance-archive-toolbar">
+        <div class="field"><label for="attendanceYear">Year</label><select id="attendanceYear"></select></div>
+        <div class="field"><label for="attendanceMonth">Month</label><select id="attendanceMonth"><option value="">All months</option><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></div>
+        <div class="field"><label for="attendanceWeekday">Day of Week</label><select id="attendanceWeekday"><option value="">All days</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></div>
+        <div class="field"><label for="attendanceDate">Specific Date</label><input id="attendanceDate" type="date"></div>
+        <div class="field" id="attendanceBranchWrap"><label for="attendanceBranch">Branch</label><select id="attendanceBranch"><option value="">All authorized branches</option><option value="CCAC">CCAC</option><option value="CMIP">CMIP</option><option value="CDI">CDI</option></select></div>
+        <div class="field" id="attendanceEmployeeWrap"><label for="attendanceEmployee">Agent</label><select id="attendanceEmployee"><option value="">All agents</option></select></div>
+        <div class="attendance-archive-actions"><button class="secondary" id="attendanceClearDate" type="button">Clear date</button><button class="secondary" id="attendanceRefresh" type="button">↻ Load Archive</button><button class="publish" id="attendanceExport" type="button" disabled>Export CSV</button></div>
+      </div>
+      <div class="attendance-kpis" id="attendanceArchiveKpis">
+        <div class="attendance-kpi"><b id="attendanceKpiDays">0</b><span>Records</span></div>
+        <div class="attendance-kpi"><b id="attendanceKpiOnTime">0</b><span>On time</span></div>
+        <div class="attendance-kpi"><b id="attendanceKpiLate">0</b><span>Late</span></div>
+        <div class="attendance-kpi"><b id="attendanceKpiRdot">0</b><span>RDOT days</span></div>
+        <div class="attendance-kpi"><b id="attendanceKpiOt">0m</b><span>Observed overtime</span></div>
+      </div>
+      <div class="attendance-archive-note" id="attendanceArchiveNote">Login records are captured from successful WorkSync password sign-ins after this feature is deployed. Earlier dates can show published schedules and existing shift sessions, but login time is not reconstructed.</div>
+      <div class="attendance-table-wrap"><table class="attendance-table"><thead><tr><th>Date</th><th>Employee</th><th>Team Leader</th><th>Published Shift</th><th>Captured Login / Access</th><th>Attendance</th><th>Actual Shift Start</th><th>Actual Shift End</th><th>Pre-shift OT</th><th>Post-shift OT</th><th>RDOT</th></tr></thead><tbody id="attendanceArchiveBody"><tr><td colspan="11" class="attendance-empty">Choose a period and load the archive.</td></tr></tbody></table></div>
+    </section>
+
     <section id="wfmCommandCenterView" class="view">
       <div class="wfm-cc-wrap">
         <div class="wfm-cc-head">
@@ -3188,6 +3269,7 @@ chgSetSwapFields();
     settings:["settingsView","settingsNav"],
     agentHome:["agentHomeView","homeNav"],
     agentSchedule:["agentScheduleView","myScheduleNav"],
+    attendanceArchive:["attendanceArchiveView","attendanceNav"],
     agentRequests:["agentRequestsView","agentRequestsNav"],
     viewRequests:["viewRequestsView","agentRequestsNav"],
     tlHome:["tlHomeView","homeNav"],
@@ -3216,6 +3298,7 @@ async function loadViewData(name){
     else if(name==="tlRoster") await loadTLRoster();
     else if(name==="agentHome") await loadAgentHome();
     else if(name==="agentSchedule") await loadAgentSchedule();
+    else if(name==="attendanceArchive") await loadAttendanceArchive();
     else if(name==="tlHome") await loadTLHome();
     else if(name==="tlSchedule") await loadTLTeamSchedule();
     else if(name==="myTeam") await loadMyTeam();
@@ -3261,6 +3344,8 @@ function effectiveBranch(){
   
 function applyRoleUI(preferredView=null){
   const branch=effectiveBranch();
+  const attendanceNav=$("attendanceNav");
+  if(attendanceNav) attendanceNav.style.display=["agent","tl","om","wfm","admin"].includes(branch)?"":"none";
   document.body.classList.toggle("agent-mode",branch==="agent");
   document.body.classList.toggle("admin-mode",branch==="admin");
   document.body.classList.toggle("tl-mode",branch==="tl");
@@ -3271,8 +3356,8 @@ function applyRoleUI(preferredView=null){
   $("homeSubheading").textContent="Concepcion Carrier workforce management and operations dashboard.";
   $("homePill").textContent="CCAC · WORKSPACE";
 
-  const workforceViews=["home","wfmCommandCenter","wfmRequests","requestsHub","schedule","breakDispersion","coverageBrief","rosterAdmin","access"];
-  const employeeViews=["home","agentHome","agentSchedule","requestsHub","agentRequests","viewRequests","tlHome","tlSchedule","myTeam","tlRoster","tlRequests","tlViewRequests","omHome","omMyTLs","omRequests","omViewRequests"];
+  const workforceViews=["home","wfmCommandCenter","wfmRequests","requestsHub","schedule","breakDispersion","coverageBrief","rosterAdmin","access","attendanceArchive"];
+  const employeeViews=["home","agentHome","agentSchedule","attendanceArchive","requestsHub","agentRequests","viewRequests","tlHome","tlSchedule","myTeam","tlRoster","tlRequests","tlViewRequests","omHome","omMyTLs","omRequests","omViewRequests"];
   const allowed=(branch==="wfm"||branch==="admin")?workforceViews:employeeViews;
   const landing=(preferredView&&allowed.includes(preferredView))?preferredView:
     (branch==="admin"||branch==="wfm")?"wfmCommandCenter":
@@ -3623,6 +3708,7 @@ $("openAccessHome")?.addEventListener("click",()=>{
 });
 $("accessEmuBack")?.addEventListener("click",()=>showView("access"));
 $("myScheduleNav").onclick=()=>showView("agentSchedule");$("agentRequestsNav").onclick=()=>showView("requestsHub");
+$("attendanceNav")?.addEventListener("click",()=>showView("attendanceArchive"));
 $("tlMyScheduleNav").onclick=()=>showView("agentSchedule");
 $("tlScheduleNav").onclick=()=>showView("tlSchedule");
 $("myTeamNav").onclick=()=>{loadMyTeam();showView("myTeam");};
@@ -6037,6 +6123,7 @@ function countdownText(seconds){const s=Math.max(0,Math.ceil(seconds));const h=M
 function friendlyStatus(s){const x=String(s||"").toUpperCase();return x==="WORKING"?"WORKING":x||"—";}
 async function loadAgentHome(){
   if(!currentProfile?.employee_id)return;
+  loadAgentAttendanceSummary().catch(error=>console.warn("[WorkSync Attendance] Agent summary unavailable:",error.message||error));
   $("agentNameHeading").textContent=currentProfile.display_name||"Agent";$("agentSubheading").textContent="CCAC · Agent";
   $("agentEmployee").textContent=currentProfile.employee_id;
   const [rosterResult,versionResult]=await Promise.all([
@@ -6063,6 +6150,228 @@ async function loadAgentHome(){
   }
   renderWeek(rows);
 }
+const attendanceArchiveState={rows:[],employees:[],branches:[],lastQuery:null};
+function attendanceFormatTimestamp(value){
+  if(!value)return "—";
+  const date=new Date(value);
+  if(!Number.isFinite(date.getTime()))return "—";
+  return new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",hour:"2-digit",minute:"2-digit",hour12:true}).format(date);
+}
+function attendanceFormatDate(value){
+  if(!value)return "—";
+  const date=new Date(`${String(value).slice(0,10)}T00:00:00+08:00`);
+  return new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",weekday:"short",month:"short",day:"2-digit",year:"numeric"}).format(date);
+}
+function attendanceMinutes(value){
+  const n=Math.max(0,Number(value)||0);
+  if(!n)return "—";
+  const hours=Math.floor(n/60),minutes=n%60;
+  return hours?`${hours}h ${String(minutes).padStart(2,"0")}m`:`${minutes}m`;
+}
+function attendanceStatusLabel(status){
+  const labels={ON_TIME:"ON TIME",LATE:"LATE",RDOT:"RDOT",NO_LOGIN:"NO LOGIN",NOT_CAPTURED:"NOT CAPTURED",UPCOMING:"UPCOMING",SCHEDULE_INCOMPLETE:"SCHEDULE INCOMPLETE",REST_DAY:"REST DAY",REST_DAY_LOGIN:"REST DAY LOGIN",SCHEDULED_LEAVE:"LEAVE",LEAVE_LOGIN:"LEAVE · LOGIN",UNSCHEDULED_WORK:"UNSCHEDULED WORK",UNSCHEDULED_LOGIN:"UNSCHEDULED LOGIN",NO_SCHEDULE:"NO SCHEDULE"};
+  return labels[String(status||"").toUpperCase()]||String(status||"—").replaceAll("_"," ");
+}
+function attendanceStatusClass(status){
+  const value=String(status||"").toUpperCase();
+  if(value==="ON_TIME")return "on-time";
+  if(value==="LATE")return "late";
+  if(value==="RDOT")return "rdot";
+  if(value.includes("WORK"))return "work";
+  if(value.includes("LEAVE"))return "leave";
+  return "";
+}
+async function attendanceApiRequest(payload){
+  const {data:{session}={},error}=await sb.auth.getSession();
+  if(error)throw error;
+  if(!session?.access_token)throw new Error("Your WorkSync session has expired. Sign in again.");
+  const response=await fetch("/api/worksync-attendance",{
+    method:"POST",cache:"no-store",
+    headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`,apikey:SUPABASE_KEY},
+    body:JSON.stringify(payload)
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||data.success===false)throw new Error(data.error||`Attendance API returned HTTP ${response.status}.`);
+  return data;
+}
+function setAgentAttendanceStatus(status, label){
+  const badge=$("agentAttendanceBadge"),value=$("agentAttendanceStatus"),icon=$("agentAttendanceIcon");
+  const cls=attendanceStatusClass(status);
+  if(badge){badge.className=`attendance-status-pill ${cls||"neutral"}`;badge.textContent=label||attendanceStatusLabel(status);}
+  if(value){value.className=`attendance-adherence-value ${cls}`;value.textContent=label||attendanceStatusLabel(status);}
+  if(icon){icon.className=`attendance-adherence-icon ${cls}`;icon.textContent=cls==="on-time"?"✓":cls==="late"?"!":cls==="rdot"?"↻":"◷";}
+}
+function renderAgentAttendanceSummary(row){
+  const scheduledStart=$("agentAttendanceScheduledStart"),scheduledEnd=$("agentAttendanceScheduledEnd"),login=$("agentAttendanceLogin"),delta=$("agentAttendanceDelta"),loginLabel=$("agentAttendanceLoginLabel");
+  if(loginLabel)loginLabel.textContent=row?.login_source==="app_session"?"First App Access":"Captured Login";
+  if(!row){
+    if(scheduledStart)scheduledStart.textContent="—";
+    if(scheduledEnd)scheduledEnd.textContent="No published schedule";
+    if(login)login.textContent="—";
+    if(delta)delta.textContent="No attendance record for today";
+    setAgentAttendanceStatus("NO_SCHEDULE");
+    return;
+  }
+  const working=String(row.schedule_status||"").toUpperCase()==="WORKING";
+  if(scheduledStart)scheduledStart.textContent=working?fmtTime(row.shift_start):"REST DAY";
+  if(scheduledEnd)scheduledEnd.textContent=working?`${fmtTime(row.shift_end)} end`:String(row.schedule_status||"No published schedule");
+  if(login)login.textContent=attendanceFormatTimestamp(row.first_login_at);
+  if(delta){
+    delta.className="attendance-card-detail";
+    if(row.attendance_status==="ON_TIME"){
+      delta.textContent=row.early_login_minutes>0?`${row.early_login_minutes} minutes early`:"On scheduled start";
+      if(row.early_login_minutes>0)delta.classList.add("positive");
+    }else if(row.attendance_status==="LATE"){
+      delta.textContent=`${row.late_minutes} minutes late`;delta.classList.add("negative");
+    }else if(row.attendance_status==="RDOT"){
+      delta.textContent="Work recorded on a rest day";delta.classList.add("positive");
+    }else if(row.attendance_status==="UPCOMING"){
+      delta.textContent="Scheduled shift has not started";
+    }else if(row.attendance_status==="SCHEDULE_INCOMPLETE"){
+      delta.textContent="Scheduled start time unavailable";
+    }else if(!row.first_login_at){
+      delta.textContent=row.attendance_status==="NO_LOGIN"?"No login captured today":"No login captured";
+    }else{
+      delta.textContent=attendanceStatusLabel(row.attendance_status);
+    }
+  }
+  setAgentAttendanceStatus(row.attendance_status);
+}
+async function loadAgentAttendanceSummary(){
+  if(!$("agentAttendanceCard")||String(currentProfile?.role||"").toLowerCase()!=="user")return;
+  try{
+    const data=await attendanceApiRequest({action:"today",environment:window.WorkSyncDB?.getEnvironment?.()||"production"});
+    const row=(data.rows||[])[0]||null;
+    renderAgentAttendanceSummary(row);
+  }catch(error){
+    const delta=$("agentAttendanceDelta");if(delta)delta.textContent="Attendance record unavailable";
+    setAgentAttendanceStatus("NO_SCHEDULE","UNAVAILABLE");
+    console.warn("[WorkSync Attendance] Agent summary request failed:",error.message||error);
+  }
+}
+function attendancePopulateYear(){
+  const select=$("attendanceYear");if(!select||select.dataset.ready)return;
+  const today=phtDate(),year=Number(today.slice(0,4));
+  const years=[];for(let y=year+1;y>=Math.max(2020,year-6);y--)years.push(y);
+  select.innerHTML=years.map(y=>`<option value="${y}"${y===year?' selected':''}>${y}</option>`).join("");
+  select.dataset.ready="1";
+  const month=$("attendanceMonth");if(month)month.value=String(Number(today.slice(5,7)));
+}
+function attendancePopulateEmployees(employees){
+  const select=$("attendanceEmployee");if(!select)return;
+  const previous=select.value;
+  select.innerHTML='<option value="">All agents</option>'+(employees||[]).map(row=>`<option value="${escapeHtml(row.employee_id)}">${escapeHtml(row.name||row.employee_id)} · ${escapeHtml(row.employee_id)}</option>`).join("");
+  if((employees||[]).some(row=>String(row.employee_id)===previous))select.value=previous;
+}
+function attendancePopulateBranches(branches){
+  const select=$("attendanceBranch");if(!select)return;
+  const previous=select.value;
+  const list=[...new Set((branches||[]).filter(Boolean))];
+  select.innerHTML='<option value="">All authorized branches</option>'+list.map(branch=>`<option value="${escapeHtml(branch)}">${escapeHtml(branch)}</option>`).join("");
+  if(list.includes(previous))select.value=previous;
+}
+function attendanceRenderKpis(rows){
+  const list=rows||[];
+  const onTime=list.filter(row=>row.attendance_status==="ON_TIME").length;
+  const late=list.filter(row=>row.attendance_status==="LATE").length;
+  const rdot=list.filter(row=>row.attendance_status==="RDOT").length;
+  const ot=list.reduce((sum,row)=>sum+Number(row.pre_shift_minutes||0)+Number(row.post_shift_minutes||0)+Number(row.rdot_minutes||0),0);
+  $("attendanceKpiDays").textContent=String(list.length);
+  $("attendanceKpiOnTime").textContent=String(onTime);
+  $("attendanceKpiLate").textContent=String(late);
+  $("attendanceKpiRdot").textContent=String(rdot);
+  $("attendanceKpiOt").textContent=attendanceMinutes(ot);
+}
+function attendanceRenderRows(rows){
+  const body=$("attendanceArchiveBody");if(!body)return;
+  const list=rows||[];
+  if(!list.length){body.innerHTML='<tr><td colspan="11" class="attendance-empty">No published schedule or attendance records matched these filters.</td></tr>';return;}
+  body.innerHTML=list.map(row=>{
+    const status=String(row.attendance_status||"").toUpperCase(),cls=attendanceStatusClass(status);
+    const schedule=String(row.schedule_status||"").toUpperCase()==="WORKING"&&row.shift_start?`${fmtTime(row.shift_start)} – ${fmtTime(row.shift_end)}`:row.schedule_status||"—";
+    const login=attendanceFormatTimestamp(row.first_login_at);
+    const loginSource=row.login_source==="app_session"?"First app access":row.login_source==="password_login"?"Password sign-in":"";
+    const start=attendanceFormatTimestamp(row.first_shift_start_at),end=attendanceFormatTimestamp(row.last_shift_end_at);
+    return `<tr>
+      <td class="attendance-row-date"><strong>${escapeHtml(attendanceFormatDate(row.work_date))}</strong><small>${escapeHtml(row.work_date||"")}</small></td>
+      <td><strong>${escapeHtml(row.employee_name||"—")}</strong><div class="muted-cell">${escapeHtml(row.employee_id||"")}</div></td>
+      <td>${escapeHtml(row.team_leader||"—")}</td>
+      <td>${escapeHtml(schedule)}</td>
+      <td>${escapeHtml(login)}${loginSource?`<div class="muted-cell">${escapeHtml(loginSource)}</div>`:""}</td>
+      <td><span class="attendance-state ${cls}">${escapeHtml(attendanceStatusLabel(status))}</span></td>
+      <td>${escapeHtml(start)}</td><td>${escapeHtml(end)}</td>
+      <td>${escapeHtml(attendanceMinutes(row.pre_shift_minutes))}</td>
+      <td>${escapeHtml(attendanceMinutes(row.post_shift_minutes))}</td>
+      <td>${escapeHtml(attendanceMinutes(row.rdot_minutes))}</td>
+    </tr>`;
+  }).join("");
+}
+async function loadAttendanceArchive(){
+  const body=$("attendanceArchiveBody");if(!body)return;
+  attendancePopulateYear();
+  const branch=effectiveBranch(),isAgent=branch==="agent";
+  if($("attendanceEmployeeWrap"))$("attendanceEmployeeWrap").style.display=isAgent?"none":"";
+  if($("attendanceBranchWrap"))$("attendanceBranchWrap").style.display=isAgent?"none":"";
+  body.innerHTML='<tr><td colspan="11" class="attendance-empty">Loading attendance archive…</td></tr>';
+  try{
+    const payload={
+      action:"archive",
+      environment:window.WorkSyncDB?.getEnvironment?.()||"production",
+      year:Number($("attendanceYear")?.value||phtDate().slice(0,4)),
+      month:$("attendanceMonth")?.value||"",
+      weekday:$("attendanceWeekday")?.value??"",
+      date:$("attendanceDate")?.value||"",
+      branch:isAgent?"":($("attendanceBranch")?.value||""),
+      employee_id:isAgent?"":($("attendanceEmployee")?.value||"")
+    };
+    const data=await attendanceApiRequest(payload);
+    attendanceArchiveState.rows=data.rows||[];
+    attendanceArchiveState.employees=data.employees||[];
+    attendanceArchiveState.branches=data.branches||[];
+    attendanceArchiveState.lastQuery=payload;
+    attendancePopulateEmployees(attendanceArchiveState.employees);
+    attendancePopulateBranches(attendanceArchiveState.branches);
+    attendanceRenderKpis(attendanceArchiveState.rows);
+    attendanceRenderRows(attendanceArchiveState.rows);
+    const note=$("attendanceArchiveNote");
+    if(note){
+      const tail=data.truncated?" Results are capped at 10,000 rows; narrow the filters to view the full period.":"";
+      note.textContent="Login timestamps are server-captured on successful password sign-ins from the migration activation date onward. Earlier working days without a captured login are labelled NOT CAPTURED, not NO LOGIN. Existing long-lived sessions may show First App Access instead of a new password sign-in. Pre-shift and post-shift overtime are observed from Start Shift / End Shift records and are not approval or payroll determinations. Historical schedule comparisons use the published schedule version effective on each date."+tail;
+    }
+    if($("attendanceExport"))$("attendanceExport").disabled=!attendanceArchiveState.rows.length;
+  }catch(error){
+    body.innerHTML=`<tr><td colspan="11" class="attendance-empty">${escapeHtml(error.message||"Attendance archive could not be loaded.")}</td></tr>`;
+    if($("attendanceExport"))$("attendanceExport").disabled=true;
+    console.error("[WorkSync Attendance] Archive load failed:",error);
+  }
+}
+function exportAttendanceArchiveCsv(){
+  const rows=attendanceArchiveState.rows;if(!rows.length)return;
+  const columns=[
+    ["Work Date","work_date"],["Employee ID","employee_id"],["Employee Name","employee_name"],["Team Leader","team_leader"],["Branch","branch_key"],
+    ["Schedule Status","schedule_status"],["Scheduled Start","shift_start"],["Scheduled End","shift_end"],["Captured Login","first_login_at"],
+    ["Attendance Status","attendance_status"],["Late Minutes","late_minutes"],["Early Login Minutes","early_login_minutes"],
+    ["Actual Shift Start","first_shift_start_at"],["Actual Shift End","last_shift_end_at"],["Pre-shift OT Minutes","pre_shift_minutes"],
+    ["Post-shift OT Minutes","post_shift_minutes"],["RDOT Minutes","rdot_minutes"]
+  ];
+  const quote=value=>'"'+String(value??"").replaceAll('"','""')+'"';
+  const csv=[columns.map(x=>quote(x[0])).join(","),...rows.map(row=>columns.map(x=>quote(row[x[1]])).join(","))].join("\r\n");
+  const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=`WorkSync_Attendance_${attendanceArchiveState.lastQuery?.year||phtDate().slice(0,4)}_${attendanceArchiveState.lastQuery?.month||"all-months"}.csv`;
+  document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+["attendanceRefresh","attendanceYear","attendanceMonth","attendanceWeekday","attendanceDate","attendanceBranch","attendanceEmployee"].forEach(id=>{
+  const node=$(id);if(!node||node.dataset.attendanceBound)return;
+  node.addEventListener(id==="attendanceRefresh"?"click":"change",()=>{
+    if(id==="attendanceDate"&&node.value){$("attendanceMonth").value="";$("attendanceWeekday").value="";}
+    loadAttendanceArchive();
+  });
+  node.dataset.attendanceBound="1";
+});
+$("attendanceClearDate")?.addEventListener("click",()=>{if($("attendanceDate"))$("attendanceDate").value="";if($("attendanceMonth"))$("attendanceMonth").value=String(Number(phtDate().slice(5,7)));if($("attendanceWeekday"))$("attendanceWeekday").value="";loadAttendanceArchive();});
+$("attendanceExport")?.addEventListener("click",exportAttendanceArchiveCsv);
+
 async function loadAgentSchedule(){
   const box=$("agentScheduleDetail");
   if(!box || !currentProfile?.employee_id)return;
