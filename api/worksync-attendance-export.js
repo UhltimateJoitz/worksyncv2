@@ -54,12 +54,57 @@ function buildCsv(rows) {
   for (const row of rows) lines.push(columns.map(c => csvCell(c[1](row))).join(","));
   return "\uFEFF" + lines.join("\r\n");
 }
-function exportFilename(body) {
-  const year = /^\d{4}$/.test(String(body.year || "")) ? String(body.year) : new Date().toISOString().slice(0, 4);
-  const month = /^\d{1,2}$/.test(String(body.month || "")) ? String(body.month).padStart(2, "0") : "all-months";
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || "")) ? String(body.date) : "";
-  const branch = String(body.branch || "all-branches").replace(/[^a-z0-9-]/gi, "-");
-  return `WorkSync_Attendance_${branch}_${date || `${year}_${month}`}.csv`;
+function safeFilenamePart(value, fallback) {
+  const cleaned = String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60);
+  return cleaned || fallback;
+}
+
+async function getAuthenticatedExporter(authorization) {
+  const supabaseUrl = String(process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+  const anonKey = process.env.SUPABASE_ANON_KEY || "";
+  if (!supabaseUrl || !anonKey) throw Object.assign(new Error("Supabase authentication is not configured."), { statusCode: 503 });
+
+  const headers = { apikey: anonKey, Authorization: authorization };
+  const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    headers, signal: AbortSignal.timeout(10000)
+  });
+  if (!userResponse.ok) throw Object.assign(new Error("Your WorkSync session is invalid or expired."), { statusCode: 401 });
+  const user = await userResponse.json();
+  if (!user?.id) throw Object.assign(new Error("Unable to identify the authenticated WorkSync user."), { statusCode: 401 });
+
+  const profileUrl = new URL(`${supabaseUrl}/rest/v1/profiles`);
+  profileUrl.searchParams.set("id", `eq.${user.id}`);
+  profileUrl.searchParams.set("select", "display_name,role");
+  const profileResponse = await fetch(profileUrl, {
+    headers, signal: AbortSignal.timeout(10000)
+  });
+  if (!profileResponse.ok) throw Object.assign(new Error("Unable to verify the exporting user's WorkSync profile."), { statusCode: 403 });
+  const profile = (await profileResponse.json())[0];
+  if (!profile?.display_name) throw Object.assign(new Error("The exporting user's WorkSync display name is missing."), { statusCode: 403 });
+  return profile;
+}
+
+function scheduleWeekDate(body, rows) {
+  const explicitDate = String(body.date || "");
+  const sourceDate = /^\d{4}-\d{2}-\d{2}$/.test(explicitDate)
+    ? explicitDate
+    : rows.map(row => String(row.work_date || "")).filter(value => /^\d{4}-\d{2}-\d{2}$/.test(value)).sort()[0];
+  if (!sourceDate) throw Object.assign(new Error("Unable to determine the schedule date for the export filename."), { statusCode: 400 });
+  const date = new Date(`${sourceDate}T00:00:00Z`);
+  const day = date.getUTCDay();
+  date.setUTCDate(date.getUTCDate() - ((day + 6) % 7));
+  return `${String(date.getUTCMonth() + 1).padStart(2, "0")}${String(date.getUTCDate()).padStart(2, "0")}${date.getUTCFullYear()}`;
+}
+
+function exportFilename(body, role, profile, rows) {
+  const branches = [...new Set(rows.map(row => String(row.branch_key || "").trim().toUpperCase()).filter(Boolean))];
+  const requestedBranch = String(body.branch || "").trim().toUpperCase();
+  const lob = safeFilenamePart(requestedBranch || (branches.length === 1 ? branches[0] : branches.length ? "MULTI_LOB" : "UNKNOWN_LOB"), "UNKNOWN_LOB").toUpperCase();
+  const exporterRole = safeFilenamePart(role, "UNKNOWN_ROLE").toUpperCase();
+  const exporterName = safeFilenamePart(profile.display_name, "UNKNOWN_USER");
+  const weekDate = scheduleWeekDate(body, rows);
+  return `${lob}_Attendance_WS${weekDate}_${exporterRole}_${exporterName}.csv`;
 }
 
 // Invoke the existing locked Attendance API handler in-process. This reuses its
@@ -139,9 +184,12 @@ module.exports = async function worksyncAttendanceExport(req, res) {
     }
     if (!rows.length) return send(res, 404, { success: false, error: "No attendance records matched the selected export scope and date filters.", request_id: requestId });
 
+    stage = "exporter_identity";
+    const exporterProfile = await getAuthenticatedExporter(authorization);
+
     stage = "csv_generation";
     const csv = buildCsv(rows);
-    res.setHeader("Content-Disposition", `attachment; filename=\"${exportFilename(body)}\"`);
+    res.setHeader("Content-Disposition", `attachment; filename=\"${exportFilename(body, role, exporterProfile, rows)}\"`);
     res.setHeader("X-WorkSync-Export-Count", String(rows.length));
     res.setHeader("X-WorkSync-Export-Role", role);
     res.setHeader("X-WorkSync-Export-Scope", selectedEmployeeId ? "agent" : requestedLeader ? "team-leader-team" : "current-authorized-scope");
