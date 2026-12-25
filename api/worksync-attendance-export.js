@@ -85,16 +85,12 @@ async function getAuthenticatedExporter(authorization) {
   return profile;
 }
 
-function scheduleWeekDate(body, rows) {
-  const explicitDate = String(body.date || "");
-  const sourceDate = /^\d{4}-\d{2}-\d{2}$/.test(explicitDate)
-    ? explicitDate
-    : rows.map(row => String(row.work_date || "")).filter(value => /^\d{4}-\d{2}-\d{2}$/.test(value)).sort()[0];
-  if (!sourceDate) throw Object.assign(new Error("Unable to determine the schedule date for the export filename."), { statusCode: 400 });
-  const date = new Date(`${sourceDate}T00:00:00Z`);
-  const day = date.getUTCDay();
-  date.setUTCDate(date.getUTCDate() - ((day + 6) % 7));
-  return `${String(date.getUTCMonth() + 1).padStart(2, "0")}${String(date.getUTCDate()).padStart(2, "0")}${date.getUTCFullYear()}`;
+function currentPhtDateStamp(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: TZ, month: "2-digit", day: "2-digit", year: "numeric"
+  }).formatToParts(now);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.month}${values.day}${values.year}`;
 }
 
 function exportFilename(body, role, profile, rows) {
@@ -103,8 +99,8 @@ function exportFilename(body, role, profile, rows) {
   const lob = safeFilenamePart(requestedBranch || (branches.length === 1 ? branches[0] : branches.length ? "MULTI_LOB" : "UNKNOWN_LOB"), "UNKNOWN_LOB").toUpperCase();
   const exporterRole = safeFilenamePart(role, "UNKNOWN_ROLE").toUpperCase();
   const exporterName = safeFilenamePart(profile.display_name, "UNKNOWN_USER");
-  const weekDate = scheduleWeekDate(body, rows);
-  return `${lob}_Attendance_WS${weekDate}_${exporterRole}_${exporterName}.csv`;
+  const exportDate = currentPhtDateStamp();
+  return `${lob}_Attendance_WS${exportDate}_${exporterRole}_${exporterName}.csv`;
 }
 
 // Invoke the existing locked Attendance API handler in-process. This reuses its
