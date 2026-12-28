@@ -42,6 +42,14 @@ const ROSTER_SYNC_COLUMNS = [
 const ALLOWED_ROLES = new Set(['admin', 'wfm', 'ops']);
 const DISPERSION_ACTIVITY_TYPES = new Set(['Break 1', 'Lunch 1', 'Break 2', 'Lunch 2']);
 
+function normalizeBranch(value) {
+  const raw = String(value || '').trim().toUpperCase();
+  if (raw.includes('CMIP')) return 'CMIP';
+  if (raw.includes('CDI')) return 'CDI';
+  if (raw.includes('CCAC')) return 'CCAC';
+  return raw;
+}
+
 function send(res, status, body) {
   res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
@@ -104,15 +112,95 @@ async function authenticate(req) {
   });
   if (!userResponse.ok) throw Object.assign(new Error('Your WorkSync session is invalid or expired. Sign in again.'), { statusCode: 401 });
   const user = await userResponse.json();
-  const profileUrl = `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=role`;
+  const profileUrl = new URL(`${SUPABASE_URL}/rest/v1/profiles`);
+  profileUrl.searchParams.set('id', `eq.${user.id}`);
+  profileUrl.searchParams.set('select', 'id,employee_id,display_name,role');
   const profileResponse = await fetch(profileUrl, {
-    headers: { apikey: SUPABASE_ANON_KEY, Authorization: auth }
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: auth },
+    signal: AbortSignal.timeout(10000)
   });
   if (!profileResponse.ok) throw Object.assign(new Error('Could not verify your WorkSync access role.'), { statusCode: 403 });
-  const profiles = await profileResponse.json();
-  const role = String(profiles?.[0]?.role || '').trim().toLowerCase();
+  const profile = (await profileResponse.json())[0];
+  if (!profile) throw Object.assign(new Error('No WorkSync profile is linked to this account.'), { statusCode: 403 });
+  let role = String(profile.role || '').trim().toLowerCase();
+  if (role === 'ops_om') role = 'ops';
   if (!ALLOWED_ROLES.has(role)) throw Object.assign(new Error('Only Admin, WFM, or Operations roles can use the Neon Sandbox data router.'), { statusCode: 403 });
-  return { user, role };
+
+  let branches = [];
+  if (role === 'ops') {
+    const branchUrl = new URL(`${SUPABASE_URL}/rest/v1/user_branches`);
+    branchUrl.searchParams.set('profile_id', `eq.${user.id}`);
+    branchUrl.searchParams.set('select', 'branch');
+    const branchResponse = await fetch(branchUrl, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: auth },
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!branchResponse.ok) throw Object.assign(new Error('Unable to verify Operations branch access.'), { statusCode: 403 });
+    branches = (await branchResponse.json()).map(row => normalizeBranch(row.branch)).filter(x => ['CCAC', 'CMIP', 'CDI'].includes(x));
+    if (!branches.length) throw Object.assign(new Error('No Operations branch access is configured for this account.'), { statusCode: 403 });
+  }
+  return { user, profile, role, branches };
+}
+
+async function resolveHgsAccess(sql, authContext) {
+  const profileId = authContext.user.id;
+  const memberships = await sql.query(
+    `SELECT m.id AS membership_id, m.account_role, m.is_active,
+            a.id AS account_id, a.account_key, a.account_name, a.status AS account_status
+       FROM public.account_memberships m
+       JOIN public.accounts a ON a.id = m.account_id
+      WHERE m.profile_id = $1::uuid AND m.is_active = TRUE
+        AND a.account_key = 'hgs' AND a.status = 'active'
+      LIMIT 2`, [profileId]
+  );
+  if (memberships.length !== 1) {
+    throw Object.assign(new Error(memberships.length ? 'Your WorkSync account has ambiguous HGS memberships. Contact an administrator.' : 'Your HGS WorkSync membership has not been provisioned in Neon yet.'), { statusCode: 403, code: 'HGS_MEMBERSHIP_REQUIRED' });
+  }
+  const membership = memberships[0];
+  if (String(membership.account_role).toLowerCase() !== authContext.role) {
+    throw Object.assign(new Error('Your Supabase role and HGS membership role do not match. Contact a WorkSync administrator.'), { statusCode: 403, code: 'ROLE_ASSIGNMENT_MISMATCH' });
+  }
+
+  const lobs = await sql.query(
+    `SELECT DISTINCT l.lob_key, l.lob_name, la.assignment_type
+       FROM public.lob_assignments la
+       JOIN public.account_lobs l ON l.id = la.lob_id
+      WHERE la.membership_id = $1::uuid AND la.is_active = TRUE AND l.status = 'active'
+      ORDER BY l.lob_key`, [membership.membership_id]
+  );
+  const groups = await sql.query(
+    `SELECT DISTINCT g.group_key, g.group_name, l.lob_key, ga.assignment_type
+       FROM public.operating_group_assignments ga
+       JOIN public.operating_groups g ON g.id = ga.operating_group_id
+       JOIN public.account_lobs l ON l.id = g.lob_id
+      WHERE ga.membership_id = $1::uuid AND ga.is_active = TRUE AND g.status = 'active' AND l.status = 'active'
+      ORDER BY l.lob_key, g.group_key`, [membership.membership_id]
+  );
+  if (!lobs.length) throw Object.assign(new Error('No active LOB access is assigned to your HGS membership.'), { statusCode: 403, code: 'LOB_ASSIGNMENT_REQUIRED' });
+
+  const requiredAssignmentType = { admin: 'manager', wfm: 'wfm', ops: 'ops', tl: 'tl', user: 'user' }[authContext.role];
+  if (!requiredAssignmentType || lobs.some(x => String(x.assignment_type).toLowerCase() !== requiredAssignmentType) || groups.some(x => String(x.assignment_type).toLowerCase() !== requiredAssignmentType)) {
+    throw Object.assign(new Error('Your HGS LOB or operating-group assignment type does not match your WorkSync role.'), { statusCode: 403, code: 'ASSIGNMENT_ROLE_MISMATCH' });
+  }
+
+  const lobKeys = [...new Set(lobs.map(x => String(x.lob_key).toUpperCase()))];
+  const groupKeys = [...new Set(groups.map(x => String(x.group_key).toUpperCase()))];
+  const ccacBroad = lobs.some(x => String(x.lob_key).toUpperCase() === 'CCAC');
+  const effectiveBranches = [...new Set([
+    ...lobKeys.filter(x => x !== 'CCAC'),
+    ...(ccacBroad ? ['CCAC', 'CMIP', 'CDI'] : groupKeys.filter(x => ['CCAC', 'CMIP', 'CDI'].includes(x)))
+  ])];
+  if (!effectiveBranches.length) throw Object.assign(new Error('Your HGS membership has no usable roster or schedule scope.'), { statusCode: 403, code: 'EMPTY_ACCESS_SCOPE' });
+
+  return {
+    ...authContext,
+    account: { key: membership.account_key, name: membership.account_name },
+    membershipId: membership.membership_id,
+    lobKeys,
+    groupKeys,
+    branches: effectiveBranches,
+    assignments: { lobs, operatingGroups: groups }
+  };
 }
 
 async function checkSchema(sql) {
@@ -142,13 +230,37 @@ function shapeMutationRows(rows, q, returning) {
   return rows;
 }
 
-async function runGenericQuery(sql, q) {
+function branchExpr(alias) {
+  return `CASE WHEN UPPER(COALESCE(${alias}.lob, '')) LIKE '%CMIP%' THEN 'CMIP' WHEN UPPER(COALESCE(${alias}.lob, '')) LIKE '%CDI%' THEN 'CDI' WHEN UPPER(COALESCE(${alias}.lob, '')) LIKE '%CCAC%' THEN 'CCAC' ELSE UPPER(TRIM(COALESCE(${alias}.lob, ''))) END`;
+}
+
+function scopeForTable(table, branches) {
+  if (!branches || !branches.length) return 'TRUE';
+  const list = branches.map(x => `'${String(x).replace(/'/g, "''")}'`).join(',');
+  if (table === 'roster') return `${branchExpr('r')} IN (${list})`;
+  if (table === 'schedule_versions') return `UPPER(v.lob) IN (${list}) OR (UPPER(v.lob) LIKE '%CCAC%' AND 'CCAC' IN (${list}))`;
+  if (table === 'schedules') return `EXISTS (SELECT 1 FROM public.roster r JOIN public.schedule_versions v ON v.id = s.schedule_version_id WHERE r.employee_id = s.employee_id AND (${branchExpr('r')} IN (${list})) AND (${scopeForTable('schedule_versions', branches).replaceAll('v.', 'v.')}))`;
+  if (table === 'schedule_activities') return `EXISTS (SELECT 1 FROM public.schedules s JOIN public.roster r ON r.employee_id = s.employee_id JOIN public.schedule_versions v ON v.id = s.schedule_version_id WHERE s.id = a.schedule_id AND ${branchExpr('r')} IN (${list}) AND (UPPER(v.lob) IN (${list}) OR (UPPER(v.lob) LIKE '%CCAC%' AND 'CCAC' IN (${list}))))`;
+  if (table === 'schedule_change_log') return `employee_id IS NOT NULL AND EXISTS (SELECT 1 FROM public.roster r WHERE r.employee_id = schedule_change_log.employee_id AND ${branchExpr('r')} IN (${list}))`;
+  return 'FALSE';
+}
+
+function scopedTable(table, branches) {
+  if (!branches || !branches.length) return { from: `public.${ident(table)}`, where: 'TRUE' };
+  const alias = { roster: 'r', schedule_versions: 'v', schedules: 's', schedule_activities: 'a', schedule_change_log: 'schedule_change_log' }[table];
+  const from = `public.${ident(table)}${alias === 'schedule_change_log' ? '' : ` ${alias}`}`;
+  return { from, where: scopeForTable(table, branches) };
+}
+
+async function runGenericQuery(sql, q, authContext) {
   const table = String(q.table || '');
   if (!ALLOWED_TABLES.has(table)) throw new Error(`Table ${table} is not available in the Neon Sandbox router.`);
-  const tableSql = `public.${ident(table)}`;
+  const scoped = scopedTable(table, authContext.branches);
+  const tableSql = scoped.from;
   const action = String(q.action || 'select').toLowerCase();
   const params = [];
-  const where = makeWhere(q.filters, params);
+  const requestedWhere = makeWhere(q.filters, params);
+  const where = ` WHERE (${scoped.where})${requestedWhere ? ` AND (${requestedWhere.slice(7)})` : ''}`;
   const returning = q.returning ? parseSelection(q.returning) : null;
 
   if (action === 'select') {
@@ -176,6 +288,10 @@ async function runGenericQuery(sql, q) {
   }
 
   if (action === 'insert' || action === 'upsert') {
+    if (authContext.role === 'ops' || authContext.role === 'tl' || authContext.role === 'user') throw Object.assign(new Error('This role has read-only access in the Sandbox data router.'), { statusCode: 403 });
+    const incomingRows = Array.isArray(q.values) ? q.values : [q.values];
+    if (!['roster', 'schedule_versions'].includes(table)) throw Object.assign(new Error('Generic writes are limited to roster and schedule version records. Use the dedicated schedule publishing action for schedules and activities.'), { statusCode: 403 });
+    if (incomingRows.some(row => !row || !authContext.branches.includes(normalizeBranch(row.lob)))) throw Object.assign(new Error('Write contains a LOB or operating group outside your HGS assignment.'), { statusCode: 403 });
     const rows = Array.isArray(q.values) ? q.values : [q.values];
     if (!rows.length || !rows[0] || typeof rows[0] !== 'object') throw new Error('Insert payload is empty.');
     if (rows.length > 5000) throw new Error('Insert payload is too large. Split it into smaller batches.');
@@ -187,7 +303,7 @@ async function runGenericQuery(sql, q) {
       const marks = columns.map(col => { values.push(row[col] === undefined ? null : row[col]); return `$${values.length}`; });
       return `(${marks.join(', ')})`;
     });
-    let text = `INSERT INTO ${tableSql} (${columns.map(ident).join(', ')}) VALUES ${tuples.join(', ')}`;
+    let text = `INSERT INTO public.${ident(table)} (${columns.map(ident).join(', ')}) VALUES ${tuples.join(', ')}`;
     if (action === 'upsert') {
       const conflictCols = String(q.onConflict || '').split(',').map(x => x.trim()).filter(Boolean);
       if (!conflictCols.length) throw new Error('Upsert requires an onConflict column.');
@@ -202,6 +318,7 @@ async function runGenericQuery(sql, q) {
   }
 
   if (action === 'update') {
+    if (authContext.role === 'ops' || authContext.role === 'tl' || authContext.role === 'user') throw Object.assign(new Error('This role has read-only access in the Sandbox data router.'), { statusCode: 403 });
     const updateParams = [];
     const values = q.values || {};
     const entries = Object.entries(values);
@@ -215,6 +332,7 @@ async function runGenericQuery(sql, q) {
   }
 
   if (action === 'delete') {
+    if (authContext.role === 'ops' || authContext.role === 'tl' || authContext.role === 'user') throw Object.assign(new Error('This role has read-only access in the Sandbox data router.'), { statusCode: 403 });
     if (!where) throw new Error('Sandbox delete requires at least one filter.');
     const text = `DELETE FROM ${tableSql}${where}${returning ? ` RETURNING ${returning}` : ''}`;
     const result = await sql.query(text, params);
@@ -224,10 +342,12 @@ async function runGenericQuery(sql, q) {
   throw new Error(`Unsupported database action: ${action}`);
 }
 
-async function syncRoster(sql, rows) {
+async function syncRoster(sql, rows, authContext) {
+  if (!['admin', 'wfm'].includes(authContext.role)) throw Object.assign(new Error('Only Admin or WFM can synchronize the master roster.'), { statusCode: 403 });
   if (!Array.isArray(rows) || !rows.length) throw new Error('No production roster rows were supplied for synchronization.');
   if (rows.length > 2000) throw new Error('Roster sync exceeds the supported 2,000-row limit.');
   const clean = rows.map(row => {
+    if (!authContext.branches.includes(normalizeBranch(row.lob))) throw Object.assign(new Error('Roster sync includes a LOB or operating group outside your HGS assignment.'), { statusCode: 403 });
     const out = {};
     for (const col of ROSTER_SYNC_COLUMNS) if (Object.prototype.hasOwnProperty.call(row, col)) out[col] = row[col];
     out.employee_id = String(out.employee_id || '').trim();
@@ -244,14 +364,18 @@ async function syncRoster(sql, rows) {
   return { synced: clean.length };
 }
 
-async function publishSchedule(sql, payload, user) {
+async function publishSchedule(sql, payload, authContext) {
+  if (!['admin', 'wfm'].includes(authContext.role)) throw Object.assign(new Error('Only Admin or WFM can publish schedules.'), { statusCode: 403 });
+  const user = authContext.user;
   const version = payload.version || {};
   const schedules = payload.schedules;
   const activities = payload.activities;
   const lob = String(payload.lob || '').trim().toUpperCase();
   const weekStart = String(version.week_start || '').slice(0, 10);
   const weekEnd = String(version.week_end || '').slice(0, 10);
-  if (!['CCAC', 'CMIP', 'CDI', 'CET', 'CIT', 'CAT'].includes(lob)) throw new Error('Invalid schedule branch/LOB.');
+  const allowedScheduleKeys = new Set([...authContext.branches, ...(authContext.lobKeys.includes('CCAC') ? ['CET', 'CIT', 'CAT'] : [])]);
+  if (!allowedScheduleKeys.has(lob)) throw Object.assign(new Error('You are not assigned to publish schedules for this LOB or operating group.'), { statusCode: 403 });
+  if (!['CCAC', 'CMIP', 'CDI', 'CET', 'CIT', 'CAT'].includes(lob)) throw new Error('This LOB is registered but its schedule schema adapter is not yet enabled.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart) || !/^\d{4}-\d{2}-\d{2}$/.test(weekEnd)) throw new Error('Invalid schedule week dates.');
   if (!Array.isArray(schedules) || !schedules.length || !Array.isArray(activities)) throw new Error('Schedule payload is incomplete.');
   if (schedules.length > 5000 || activities.length > 20000) throw new Error('Schedule payload exceeds the supported size.');
@@ -325,13 +449,14 @@ async function publishSchedule(sql, payload, user) {
   return { success: true, versionId: row.version_id, versionNumber: Number(row.version_number), scheduleCount: Number(row.schedule_count), activityCount: Number(row.activity_count), archivedCount: Number(row.archived_count) };
 }
 
-async function loadDispersion(sql, date) {
+async function loadDispersion(sql, date, authContext) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('A valid schedule date is required.');
+  const allowedLobs = authContext.branches;
   const versions = await sql.query(
     `SELECT id, lob, version_number, week_start, week_end, status, source_file_name, published_at
      FROM public.schedule_versions
-     WHERE status = 'published' AND lob = 'CCAC' AND week_start <= $1::date AND week_end >= $1::date
-     ORDER BY version_number DESC LIMIT 1`, [date]
+     WHERE status = 'published' AND UPPER(lob) = ANY($2::text[]) AND week_start <= $1::date AND week_end >= $1::date
+     ORDER BY version_number DESC LIMIT 1`, [date, allowedLobs]
   );
   if (!versions.length) return { versions: [], schedules: [], roster: [], activities: [] };
   const schedules = await sql.query(
@@ -347,7 +472,9 @@ async function loadDispersion(sql, date) {
   return { versions, schedules, roster, activities };
 }
 
-async function applyDispersion(sql, payload) {
+async function applyDispersion(sql, payload, authContext) {
+  if (!['admin', 'wfm'].includes(authContext.role)) throw Object.assign(new Error('Only Admin or WFM can apply Break Dispersion changes.'), { statusCode: 403 });
+  if (!authContext.branches.some(x => ['CCAC', 'CMIP', 'CDI'].includes(x))) throw Object.assign(new Error('Break Dispersion is only available to users assigned to the CCAC LOB or its operating groups.'), { statusCode: 403 });
   const date = String(payload.date || '');
   const employeeIds = [...new Set((payload.employeeIds || []).map(String).filter(Boolean))];
   const activities = payload.activities || [];
@@ -425,24 +552,28 @@ module.exports = async function handler(req, res) {
     }
 
     if (action !== 'health') await requireSchema(sql);
+    const accessContext = await resolveHgsAccess(sql, authContext);
+    if (action === 'access_context') {
+      return send(res, 200, { success: true, account: accessContext.account, role: accessContext.role, lobKeys: accessContext.lobKeys, operatingGroups: accessContext.groupKeys, assignments: accessContext.assignments });
+    }
     if (action === 'query') {
-      const result = await runGenericQuery(sql, body.query || {});
+      const result = await runGenericQuery(sql, body.query || {}, accessContext);
       return send(res, 200, result);
     }
     if (action === 'sync_roster') {
-      const result = await syncRoster(sql, body.rows);
+      const result = await syncRoster(sql, body.rows, accessContext);
       return send(res, 200, { success: true, ...result });
     }
     if (action === 'publish_schedule') {
-      const result = await publishSchedule(sql, body.payload || {}, authContext.user);
+      const result = await publishSchedule(sql, body.payload || {}, accessContext);
       return send(res, 200, result);
     }
     if (action === 'dispersion_load') {
-      const result = await loadDispersion(sql, body.date);
+      const result = await loadDispersion(sql, body.date, accessContext);
       return send(res, 200, result);
     }
     if (action === 'dispersion_apply') {
-      const result = await applyDispersion(sql, body.payload || {});
+      const result = await applyDispersion(sql, body.payload || {}, accessContext);
       return send(res, 200, result);
     }
     return send(res, 400, { error: `Unknown WorkSync Neon action: ${action}` });
