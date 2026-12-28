@@ -326,7 +326,10 @@ async function runGenericQuery(sql, q, authContext) {
     const setSql = entries.map(([key, value]) => { updateParams.push(value); return `${ident(key)} = $${updateParams.length}`; }).join(', ');
     const updateWhere = makeWhere(q.filters, updateParams);
     if (!updateWhere) throw new Error('Sandbox update requires at least one filter.');
-    const text = `UPDATE ${tableSql} SET ${setSql}${updateWhere}${returning ? ` RETURNING ${returning}` : ''}`;
+    // Enforce the same server-derived tenant/LOB scope on UPDATE as SELECT/DELETE.
+    // tableSql includes the trusted per-table alias referenced by scoped.where.
+    const scopedUpdateWhere = ` WHERE (${scoped.where}) AND (${updateWhere.slice(7)})`;
+    const text = `UPDATE ${tableSql} SET ${setSql}${scopedUpdateWhere}${returning ? ` RETURNING ${returning}` : ''}`;
     const result = await sql.query(text, updateParams);
     return { data: shapeMutationRows(result, q, returning), error: null, count: result.length };
   }
@@ -451,24 +454,35 @@ async function publishSchedule(sql, payload, authContext) {
 
 async function loadDispersion(sql, date, authContext) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('A valid schedule date is required.');
-  const allowedLobs = authContext.branches;
+  const allowedBranches = authContext.branches.filter(x => ['CCAC', 'CMIP', 'CDI'].includes(x));
+  if (!allowedBranches.length) throw Object.assign(new Error('Break Dispersion is only available to users assigned to the CCAC LOB or its operating groups.'), { statusCode: 403 });
   const versions = await sql.query(
     `SELECT id, lob, version_number, week_start, week_end, status, source_file_name, published_at
      FROM public.schedule_versions
      WHERE status = 'published' AND UPPER(lob) = ANY($2::text[]) AND week_start <= $1::date AND week_end >= $1::date
-     ORDER BY version_number DESC LIMIT 1`, [date, allowedLobs]
+     ORDER BY version_number DESC, published_at DESC LIMIT 1`, [date, allowedBranches]
   );
   if (!versions.length) return { versions: [], schedules: [], roster: [], activities: [] };
+  // Join roster before returning schedules: a group-scoped WFM must not receive
+  // schedules belonging to sibling operating groups in the same CCAC version.
+  const branchSql = `CASE WHEN UPPER(COALESCE(r.lob, '')) LIKE '%CMIP%' THEN 'CMIP' WHEN UPPER(COALESCE(r.lob, '')) LIKE '%CDI%' THEN 'CDI' WHEN UPPER(COALESCE(r.lob, '')) LIKE '%CCAC%' THEN 'CCAC' ELSE UPPER(TRIM(COALESCE(r.lob, ''))) END`;
   const schedules = await sql.query(
-    `SELECT id, schedule_version_id, employee_id, schedule_date, schedule_status, shift_start, shift_end
-     FROM public.schedules WHERE schedule_version_id = $1 AND schedule_date = $2::date ORDER BY employee_id`,
-    [versions[0].id, date]
+    `SELECT s.id, s.schedule_version_id, s.employee_id, s.schedule_date, s.schedule_status, s.shift_start, s.shift_end
+     FROM public.schedules s
+     JOIN public.roster r ON r.employee_id = s.employee_id
+     WHERE s.schedule_version_id = $1 AND s.schedule_date = $2::date
+       AND ${branchSql} = ANY($3::text[])
+     ORDER BY s.employee_id`, [versions[0].id, date, allowedBranches]
   );
   const employeeIds = [...new Set(schedules.map(row => String(row.employee_id)))];
   const scheduleIds = schedules.map(row => row.id);
   let roster = [], activities = [];
-  if (employeeIds.length) roster = await sql.query('SELECT employee_id, name, team_leader, group_name, lob, site, active, channel_allocation FROM public.roster WHERE employee_id = ANY($1::text[])', [employeeIds]);
-  if (scheduleIds.length) activities = await sql.query('SELECT id, schedule_id, activity_type, start_time, end_time FROM public.schedule_activities WHERE schedule_id = ANY($1::bigint[]) ORDER BY start_time', [scheduleIds]);
+  if (employeeIds.length) roster = await sql.query(
+    'SELECT employee_id, name, team_leader, group_name, lob, site, active, channel_allocation FROM public.roster WHERE employee_id = ANY($1::text[])', [employeeIds]
+  );
+  if (scheduleIds.length) activities = await sql.query(
+    'SELECT id, schedule_id, activity_type, start_time, end_time FROM public.schedule_activities WHERE schedule_id = ANY($1::bigint[]) ORDER BY start_time', [scheduleIds]
+  );
   return { versions, schedules, roster, activities };
 }
 
@@ -480,13 +494,26 @@ async function applyDispersion(sql, payload, authContext) {
   const activities = payload.activities || [];
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !employeeIds.length || !Array.isArray(activities) || !activities.length) throw new Error('Break Dispersion apply payload is incomplete.');
   if (activities.some(a => !DISPERSION_ACTIVITY_TYPES.has(String(a.activity_type)))) throw new Error('Only Break 1, Lunch 1, Break 2, and Lunch 2 can be applied by Break Dispersion.');
+  const allowedBranches = authContext.branches.filter(x => ['CCAC', 'CMIP', 'CDI'].includes(x));
+  const branchSql = `CASE WHEN UPPER(COALESCE(r.lob, '')) LIKE '%CMIP%' THEN 'CMIP' WHEN UPPER(COALESCE(r.lob, '')) LIKE '%CDI%' THEN 'CDI' WHEN UPPER(COALESCE(r.lob, '')) LIKE '%CCAC%' THEN 'CCAC' ELSE UPPER(TRIM(COALESCE(r.lob, ''))) END`;
   const versions = await sql.query(
-    `SELECT id FROM public.schedule_versions WHERE status = 'published' AND lob = 'CCAC' AND week_start <= $1::date AND week_end >= $1::date ORDER BY version_number DESC LIMIT 1`, [date]
+    `SELECT v.id, v.lob FROM public.schedule_versions v
+     JOIN public.schedules s ON s.schedule_version_id = v.id AND s.schedule_date = $1::date
+     JOIN public.roster r ON r.employee_id = s.employee_id
+     WHERE v.status = 'published' AND UPPER(v.lob) = ANY($2::text[])
+       AND v.week_start <= $1::date AND v.week_end >= $1::date
+       AND s.employee_id = ANY($3::text[]) AND ${branchSql} = ANY($2::text[])
+     GROUP BY v.id, v.lob, v.version_number, v.published_at
+     HAVING COUNT(DISTINCT s.employee_id) = cardinality($3::text[])
+     ORDER BY v.version_number DESC, v.published_at DESC LIMIT 1`, [date, allowedBranches, employeeIds]
   );
-  if (!versions.length) throw new Error(`No published CCAC schedule version exists in Neon for ${date}.`);
+  if (!versions.length) throw Object.assign(new Error('No single published schedule version contains every requested agent within your assigned operating-group scope.'), { statusCode: 403 });
   const schedules = await sql.query(
-    `SELECT id, employee_id FROM public.schedules WHERE schedule_version_id = $1 AND schedule_date = $2::date AND employee_id = ANY($3::text[])`,
-    [versions[0].id, date, employeeIds]
+    `SELECT s.id, s.employee_id FROM public.schedules s
+     JOIN public.roster r ON r.employee_id = s.employee_id
+     WHERE s.schedule_version_id = $1 AND s.schedule_date = $2::date
+       AND s.employee_id = ANY($3::text[]) AND ${branchSql} = ANY($4::text[])`,
+    [versions[0].id, date, employeeIds, allowedBranches]
   );
   const scheduleMap = new Map(schedules.map(row => [String(row.employee_id), row.id]));
   const missing = employeeIds.filter(id => !scheduleMap.has(id));
