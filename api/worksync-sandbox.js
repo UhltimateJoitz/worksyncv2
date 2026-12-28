@@ -1,33 +1,41 @@
-const Sentry = require('@sentry/node');
-
-// Configure SENTRY_DSN in the Vercel Preview environment. No DSN is hard-coded.
+// Sentry is optional. Do not make the API depend on @sentry/node being installed
+// unless a SENTRY_DSN is configured. This prevents a missing optional package
+// from crashing the Vercel function during module initialization.
+let Sentry = null;
 if (process.env.SENTRY_DSN) {
-  Sentry.init({
-    dsn: process.env.SENTRY_DSN,
-    environment: process.env.VERCEL_ENV || process.env.NODE_ENV || 'preview',
-    release: process.env.VERCEL_GIT_COMMIT_SHA || 'worksync-unversioned',
-    tracesSampleRate: 0.05,
-    sendDefaultPii: false,
-    beforeSend(event) {
-      // API events must not contain request bodies, auth tokens, cookies, or query strings.
-      if (event.request) {
-        delete event.request.data;
-        delete event.request.cookies;
-        if (event.request.headers) {
-          for (const key of Object.keys(event.request.headers)) {
-            if (/authorization|cookie|token|apikey/i.test(key)) delete event.request.headers[key];
+  try {
+    Sentry = require('@sentry/node');
+    Sentry.init({
+      dsn: process.env.SENTRY_DSN,
+      environment: process.env.VERCEL_ENV || process.env.NODE_ENV || 'preview',
+      release: process.env.VERCEL_GIT_COMMIT_SHA || 'worksync-unversioned',
+      tracesSampleRate: 0.05,
+      sendDefaultPii: false,
+      beforeSend(event) {
+        // API events must not contain request bodies, auth tokens, cookies, or query strings.
+        if (event.request) {
+          delete event.request.data;
+          delete event.request.cookies;
+          if (event.request.headers) {
+            for (const key of Object.keys(event.request.headers)) {
+              if (/authorization|cookie|token|apikey/i.test(key)) delete event.request.headers[key];
+            }
+          }
+          if (event.request.url) {
+            try { const url = new URL(event.request.url); url.search = ''; url.hash = ''; event.request.url = url.toString(); } catch (_) {}
           }
         }
-        if (event.request.url) {
-          try { const url = new URL(event.request.url); url.search = ''; url.hash = ''; event.request.url = url.toString(); } catch (_) {}
-        }
+        return event;
       }
-      return event;
-    }
-  });
+    });
+  } catch (sentryLoadError) {
+    // Monitoring must never prevent the operational API from starting.
+    console.warn('WorkSync Sentry integration unavailable; continuing without error reporting:', sentryLoadError.message);
+    Sentry = null;
+  }
 }
 
-// Load instrumented dependencies only after Sentry has initialized.
+// Load database dependencies after optional monitoring initialization.
 const { neon } = require('@neondatabase/serverless');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://zjlauzyixseebifyvvvz.supabase.co';
@@ -607,7 +615,7 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     const status = Number(error?.statusCode) || 500;
     // Capture unexpected server failures, not expected auth/validation responses.
-    if (status >= 500 && process.env.SENTRY_DSN) {
+    if (status >= 500 && Sentry) {
       Sentry.withScope(scope => {
         scope.setTag('component', 'neon-sandbox-api');
         scope.setTag('http.status_code', String(status));
