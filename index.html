@@ -311,35 +311,6 @@
 }
 </style>
 
-
-<style id="worksync-ignite-theme">
-body.ignite-theme{--ws-accent:#f28c28;--ws-accent-strong:#d96b12;--ws-accent-soft:#fff0df;--ws-accent-ink:#713608;}
-body.ignite-theme .pill,body.ignite-theme .home-pill{border-color:#f0a45f!important;background:#fff0df!important;color:#8a430d!important;}
-body.ignite-theme .nav-item.active,body.ignite-theme .sidebar a.active{border-left-color:#f28c28!important;background:#fff0df!important;color:#8a430d!important;}
-body.ignite-theme .primary,body.ignite-theme button.primary,body.ignite-theme .btn-primary{background:linear-gradient(135deg,#f7a23d,#df7419)!important;border-color:#df7419!important;color:#211306!important;}
-body.ignite-theme .section-kicker,body.ignite-theme .eyebrow{color:#d96b12!important;}
-
-/* LOB-scoped Ignite palette. Existing non-Ignite styles remain the default blue. */
-body.ignite-theme{--ws-accent:#f28c28;--ws-accent-strong:#d96b12;--ws-accent-soft:#fff0df;--ws-accent-ink:#713608;}
-body.ignite-theme #brandContext{color:#ffb15c!important;}
-body.ignite-theme .pill,body.ignite-theme .home-pill{border-color:#f0a45f!important;background:#fff0df!important;color:#8a430d!important;}
-body.ignite-theme .nav-item.active,body.ignite-theme .sidebar a.active{border-left:4px solid #f28c28!important;background:#fff0df!important;color:#8a430d!important;}
-body.ignite-theme .nav-item:hover,body.ignite-theme .sidebar a:hover{background:#fff5e9!important;color:#8a430d!important;}
-body.ignite-theme button.primary,body.ignite-theme .btn-primary,body.ignite-theme .primary{background:linear-gradient(135deg,#f7a23d,#df7419)!important;border-color:#df7419!important;color:#211306!important;}
-body.ignite-theme .section-kicker,body.ignite-theme .eyebrow{color:#d96b12!important;}
-body.ignite-theme .tab.active,body.ignite-theme .filter-chip.active{border-color:#f28c28!important;background:#fff0df!important;color:#8a430d!important;}
-body.ignite-theme .status-dot,body.ignite-theme .accent-bar{background:#f28c28!important;}
-body.ignite-theme .stat-card .stat-value,body.ignite-theme .metric-value{color:#d96b12!important;}
-body.ignite-theme #tlHomeView .team-hero{background:linear-gradient(115deg,#713608 0%,#c65b12 58%,#f28c28 100%)!important;border:1px solid #e58a36!important;box-shadow:0 10px 28px rgba(160,76,12,.18)!important;color:#fff!important;}
-body.ignite-theme #tlHomeView .team-hero .eyebrow{color:#ffd09a!important;}
-body.ignite-theme #tlHomeView .team-hero h2,body.ignite-theme #tlHomeView .team-hero p{color:#fff!important;}
-body.ignite-theme #tlHomeView .tl-stat{border-top:3px solid #f28c28!important;}
-body.ignite-theme #tlHomeView .tl-stat .num{color:#d96b12!important;}
-body.ignite-theme #tlHomeView .tl-note{background:#fff7ed!important;border-color:#f0a45f!important;}
-body.ignite-theme #tlHomeView .tl-filterbar button.active{background:#fff0df!important;border-color:#f28c28!important;color:#8a430d!important;}
-body.ignite-theme #tlHomeView .tl-team-card,body.ignite-theme #tlHomeView .tl-stat{--ws-accent:#f28c28;}
-</style>
-
 </head>
 <body>
 
@@ -1251,7 +1222,7 @@ body.ignite-theme #tlHomeView .tl-team-card,body.ignite-theme #tlHomeView .tl-st
           <button class="wfm-branch-btn" data-wfm-branch="CDI">CDI</button>
         </div>
         <div class="wfm-cmd-layout">
-          <section class="wfm-now-panel" aria-labelledby="wfmNowTitle">
+          <section class="wfm-now-panel" aria-labelledby="wfmNowTitle" hidden>
             <div class="wfm-now-head">
               <div>
                 <div class="wfm-now-main-title">
@@ -1298,6 +1269,27 @@ body.ignite-theme #tlHomeView .tl-team-card,body.ignite-theme #tlHomeView .tl-st
               </div>
             </div>
           </section>
+        <section class="ws-live-aux-panel" id="wsLiveAuxPanel" aria-labelledby="wsLiveAuxTitle">
+          <div class="ws-live-aux-head">
+            <div><h2 id="wsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states from the Activity API · separate from scheduled activities.</p></div>
+            <div class="ws-live-aux-meta"><span id="wsLiveAuxConnection" class="ws-live-aux-connection">Waiting for data</span><span id="wsLiveAuxUpdated">Not yet refreshed</span><button type="button" id="wsLiveAuxRefresh" class="secondary">Refresh</button></div>
+          </div>
+          <div class="ws-live-aux-kpis">
+            <div><strong id="wsAuxTotal">—</strong><span>Tracked agents</span></div>
+            <div><strong id="wsAuxAvailable">—</strong><span>Available</span></div>
+            <div><strong id="wsAuxCalls">—</strong><span>On call</span></div>
+            <div><strong id="wsAuxBreak">—</strong><span>Break</span></div>
+            <div><strong id="wsAuxLunch">—</strong><span>Lunch</span></div>
+            <div><strong id="wsAuxOther">—</strong><span>Other</span></div>
+          </div>
+          <div class="ws-live-aux-table-wrap">
+            <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
+              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th></tr></thead>
+              <tbody id="wsLiveAuxBody"><tr><td colspan="6" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="ws-live-aux-foot" id="wsLiveAuxFoot">Read-only monitoring. Scheduled activities above remain unchanged.</div>
+        </section>
           <aside class="wfm-upnext-panel" aria-labelledby="wfmUpNextTitle">
             <div class="wfm-upnext-title">
               <span class="wfm-symbol blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M7 2v4M14 2v4M3 9h15"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.5 1"/></svg></span>
@@ -1321,27 +1313,6 @@ body.ignite-theme #tlHomeView .tl-team-card,body.ignite-theme #tlHomeView .tl-st
             <button type="button" class="wfm-view-schedule" id="wfmViewFullSchedule"><span><strong>View full schedule</strong><small>Explore upcoming agents and activity times</small></span><span class="arrow" aria-hidden="true">→</span></button>
           </aside>
         </div>
-        <section class="ws-live-aux-panel" id="wsLiveAuxPanel" aria-labelledby="wsLiveAuxTitle">
-          <div class="ws-live-aux-head">
-            <div><h2 id="wsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states from the Activity API · separate from scheduled activities.</p></div>
-            <div class="ws-live-aux-meta"><span id="wsLiveAuxConnection" class="ws-live-aux-connection">Waiting for data</span><span id="wsLiveAuxUpdated">Not yet refreshed</span><button type="button" id="wsLiveAuxRefresh" class="secondary">Refresh</button></div>
-          </div>
-          <div class="ws-live-aux-kpis">
-            <div><strong id="wsAuxTotal">—</strong><span>Tracked agents</span></div>
-            <div><strong id="wsAuxAvailable">—</strong><span>Available</span></div>
-            <div><strong id="wsAuxCalls">—</strong><span>On call</span></div>
-            <div><strong id="wsAuxBreak">—</strong><span>Break</span></div>
-            <div><strong id="wsAuxLunch">—</strong><span>Lunch</span></div>
-            <div><strong id="wsAuxOther">—</strong><span>Other</span></div>
-          </div>
-          <div class="ws-live-aux-table-wrap">
-            <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
-              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th></tr></thead>
-              <tbody id="wsLiveAuxBody"><tr><td colspan="6" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
-            </table>
-          </div>
-          <div class="ws-live-aux-foot" id="wsLiveAuxFoot">Read-only monitoring. Scheduled activities above remain unchanged.</div>
-        </section>
         <section class="wfm-map-panel" id="wfmIntradayMapPanel" aria-labelledby="wfmIntradayMapTitle">
           <div class="wfm-panel-head">
             <div><h2 id="wfmIntradayMapTitle">Intraday Schedule</h2><span id="wfmIntervalHelp">30-minute scheduled interval view · scroll horizontally for the full day</span></div>
@@ -1773,22 +1744,27 @@ body.ignite-theme #tlHomeView .tl-team-card,body.ignite-theme #tlHomeView .tl-st
         <div class="tl-stat leave"><div class="num" id="tlSL">0</div><div class="label">SL</div></div>
         <div class="tl-stat"><div class="num" id="tlOther">0</div><div class="label">Other / Exception</div></div>
       </div>
-      <section class="agent-card tl-team-card">
-        <div class="tl-team-head">
-          <h3>My Team Today</h3>
-        </div>
-        <div class="tl-filterbar">
-          <button class="active" data-teamfilter="ALL">All</button>
-          <button data-teamfilter="WORKING">Working</button>
-          <button data-teamfilter="OFF">OFF</button>
-          <button data-teamfilter="VL">VL</button>
-          <button data-teamfilter="ML">ML</button>
-          <button data-teamfilter="SL">SL</button>
-          <button data-teamfilter="OTHER">Other</button>
-        </div>
-        <div class="tablewrap tl-table"><table><thead><tr><th>Agent</th><th>Employee ID</th><th>Status</th><th>Shift</th><th>Agent Group</th><th>Channel Allocation</th></tr></thead><tbody id="tlTeamBody"></tbody></table></div>
-        <div class="tl-note">Team status and shift details are based on the published schedule.</div>
-      </section>
+      <section class="ws-live-aux-panel tl-live-aux-panel" id="tlWsLiveAuxPanel" aria-labelledby="wsLiveAuxTitle">
+          <div class="ws-live-aux-head">
+            <div><h2 id="tlWsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states from the Activity API · separate from scheduled activities.</p></div>
+            <div class="ws-live-aux-meta"><span id="tlWsLiveAuxConnection" class="ws-live-aux-connection">Waiting for data</span><span id="tlWsLiveAuxUpdated">Not yet refreshed</span><button type="button" id="tlWsLiveAuxRefresh" class="secondary">Refresh</button></div>
+          </div>
+          <div class="ws-live-aux-kpis">
+            <div><strong id="tlWsAuxTotal">—</strong><span>Tracked agents</span></div>
+            <div><strong id="tlWsAuxAvailable">—</strong><span>Available</span></div>
+            <div><strong id="tlWsAuxCalls">—</strong><span>On call</span></div>
+            <div><strong id="tlWsAuxBreak">—</strong><span>Break</span></div>
+            <div><strong id="tlWsAuxLunch">—</strong><span>Lunch</span></div>
+            <div><strong id="tlWsAuxOther">—</strong><span>Other</span></div>
+          </div>
+          <div class="ws-live-aux-table-wrap">
+            <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
+              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th></tr></thead>
+              <tbody id="tlWsLiveAuxBody"><tr><td colspan="6" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="ws-live-aux-foot" id="tlWsLiveAuxFoot">Read-only monitoring. Scheduled activities above remain unchanged.</div>
+        </section>
     </section>
     <section id="tlRequestsView" class="view">
       <div class="heading"><div><h1>Team Requests</h1><p>Read-only view of leave requests for agents on your team. OM decides; WFM finalizes.</p></div><div class="pill">BETA · TL</div></div>
@@ -1810,6 +1786,27 @@ body.ignite-theme #tlHomeView .tl-team-card,body.ignite-theme #tlHomeView .tl-st
         <h2>Today's Operations Snapshot</h2>
         <p id="omScopeSummary">Daily scheduled headcount and Team Leader distribution are based on the selected published schedule. Scheduled staffing is not an attendance or physical-presence indicator.</p>
       </section>
+      <section class="ws-live-aux-panel ops-live-aux-panel" id="opsWsLiveAuxPanel" aria-labelledby="wsLiveAuxTitle">
+          <div class="ws-live-aux-head">
+            <div><h2 id="opsWsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states from the Activity API · separate from scheduled activities.</p></div>
+            <div class="ws-live-aux-meta"><span id="opsWsLiveAuxConnection" class="ws-live-aux-connection">Waiting for data</span><span id="opsWsLiveAuxUpdated">Not yet refreshed</span><button type="button" id="opsWsLiveAuxRefresh" class="secondary">Refresh</button></div>
+          </div>
+          <div class="ws-live-aux-kpis">
+            <div><strong id="opsWsAuxTotal">—</strong><span>Tracked agents</span></div>
+            <div><strong id="opsWsAuxAvailable">—</strong><span>Available</span></div>
+            <div><strong id="opsWsAuxCalls">—</strong><span>On call</span></div>
+            <div><strong id="opsWsAuxBreak">—</strong><span>Break</span></div>
+            <div><strong id="opsWsAuxLunch">—</strong><span>Lunch</span></div>
+            <div><strong id="opsWsAuxOther">—</strong><span>Other</span></div>
+          </div>
+          <div class="ws-live-aux-table-wrap">
+            <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
+              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th></tr></thead>
+              <tbody id="opsWsLiveAuxBody"><tr><td colspan="6" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="ws-live-aux-foot" id="opsWsLiveAuxFoot">Read-only monitoring. Scheduled activities above remain unchanged.</div>
+        </section>
       <section class="om-dashboard-section">
         <div class="om-dashboard-section-head">
           <div><h2>Today's Scheduled Staffing</h2><p>Unique agents scheduled to work, broken down by published Agent Group and permanent CIT channel allocation.</p></div>
@@ -1895,7 +1892,7 @@ body.ignite-theme #tlHomeView .tl-team-card,body.ignite-theme #tlHomeView .tl-st
     </section>
 
     <section id="myTeamView" class="view">
-      <div class="heading"><div><h1>My Team</h1><p>Your team members and today's published scheduler status.</p></div><div class="pill" id="tlMyTeamPill">CCAC · MY TEAM</div></div>
+      <div class="heading"><div><h1>My Team</h1><p>Your team members and today's published scheduler status.</p></div><div class="pill">CCAC · MY TEAM</div></div>
       <div class="agent-card">
         <div class="tl-filterbar">
           <button class="active" data-teamfilter2="ALL">All</button>
@@ -1933,7 +1930,7 @@ body.ignite-theme #tlHomeView .tl-team-card,body.ignite-theme #tlHomeView .tl-st
     <section id="tlRosterView" class="view">
       <div class="heading">
         <div><h1>My Team Roster</h1><p>Read-only snapshot of the agents assigned to your Team Leader roster and their current workforce designations.</p></div>
-        <div class="pill" id="tlRosterPill">CCAC · TEAM ROSTER</div>
+        <div class="pill">CCAC · TEAM ROSTER</div>
       </div>
       <section class="agent-card">
         <div class="tl-roster-head">
@@ -2822,15 +2819,14 @@ window.WorkSyncEnvironment = (() => {
 </script>
 <script>
 
-// HGS LOB registry. Ignite is an independent LOB; CCAC sub-branches retain their existing keys.
-// The three Concepcion Carrier branches are stored using the existing roster/schedule keys:
+// Alpha 5: Concepcion Carrier (CCAC) is the parent LOB.
+// The three integrated branches are stored using the existing roster/schedule keys:
 // CCAC CCAC -> CCAC, CCAC CMIP -> CMIP, CCAC CDI -> CDI.
 const WORKSYNC_LOB_KEY = "CCAC";
 const WORKSYNC_BRANCHES = [
   {key:"CCAC", label:"CCAC CCAC"},
   {key:"CMIP", label:"CCAC CMIP"},
-  {key:"CDI",  label:"CCAC CDI"},
-  {key:"IGNITE",label:"IGNITE"}
+  {key:"CDI",  label:"CCAC CDI"}
 ];
 function branchLabel(key){
   const k=String(key||"").trim().toUpperCase();
@@ -3470,10 +3466,10 @@ async function loadViewData(name){
     else if(name==="agentHome") await loadAgentHome();
     else if(name==="agentSchedule") await loadAgentSchedule();
     else if(name==="attendanceArchive") await loadAttendanceArchive();
-    else if(name==="tlHome") await loadTLHome();
+    else if(name==="tlHome"){ await loadTLHome(); await loadLiveAuxMonitor(); startLiveAuxMonitorPolling(); }
     else if(name==="tlSchedule") await loadTLTeamSchedule();
     else if(name==="myTeam") await loadMyTeam();
-    else if(name==="omHome" || name==="omDailyStaffing" || name==="omMyTLs") await loadOMHome();
+    else if(name==="omHome" || name==="omDailyStaffing" || name==="omMyTLs"){ await loadOMHome(); if(name==="omHome"){ await loadLiveAuxMonitor(); startLiveAuxMonitorPolling(); } }
     else if(name==="wfmCommandCenter"){ await loadWFMCommandCenter(); await loadLiveAuxMonitor(); startLiveAuxMonitorPolling(); }
     else if(name==="access") await loadAccess();
     else if(name==="requestsHub") { setupRequestsHub(); }
@@ -3513,42 +3509,8 @@ function effectiveBranch(){
   return "admin";
 }
   
-function isIgniteOnboardingTL(profile=currentProfile){
-  if(!profile) return false;
-  const employeeId=String(profile.employee_id||profile.employeeId||"").trim().toUpperCase();
-  const email=String(profile.email||currentUser?.email||"").trim().toLowerCase();
-  const display=normName(profile.display_name||profile.name||"");
-  return employeeId==="M153085" || email==="lorenz.magboo@hgs.com" || display===normName("Magboo, Lorenz Einiel");
-}
-function igniteRosterRows(rows){return (rows||[]).filter(m=>branchKeyFromLabel(m.lob)==="IGNITE");}
-function currentUserLob(){
-  const p=currentProfile||{};
-  const direct=branchKeyFromLabel(p.lob||p.branch||p.business_unit||p.account_lob);
-  if(direct && allBranchKeys().includes(direct)) return direct;
-  const mapped=(currentBranches||[]).map(branchKeyFromLabel).find(x=>x && allBranchKeys().includes(x));
-  if(mapped) return mapped;
-  return null;
-}
-function applyLobTheme(){
-  const lob=currentUserLob();
-  document.body.classList.toggle("ignite-theme",lob==="IGNITE");
-  document.documentElement.dataset.worksyncLob=lob||"";
-}
-function branchPageLabel(suffix, fallback="CCAC"){
-  const lob=currentUserLob() || branchKeyFromLabel(currentProfile?.resolved_lob||currentProfile?.lob) || fallback;
-  return `${lob} · ${suffix}`;
-}
-function refreshBranchPageLabels(){
-  const schedulePill=$("agentScheduleWeekPill");
-  if(schedulePill) schedulePill.textContent=branchPageLabel("MY SCHEDULE");
-  const teamPill=$("tlMyTeamPill");
-  if(teamPill) teamPill.textContent=branchPageLabel("MY TEAM");
-  const rosterPill=$("tlRosterPill");
-  if(rosterPill) rosterPill.textContent=branchPageLabel("TEAM ROSTER");
-}
 function applyRoleUI(preferredView=null){
   const branch=effectiveBranch();
-  applyLobTheme();
   const attendanceNav=$("attendanceNav");
   if(attendanceNav) attendanceNav.style.display=["agent","tl","om","wfm","admin"].includes(branch)?"":"none";
   document.body.classList.toggle("agent-mode",branch==="agent");
@@ -3558,10 +3520,8 @@ function applyRoleUI(preferredView=null){
   document.body.classList.toggle("wfm-mode",branch==="wfm");
   $("headerTitle").textContent=roleTitle(currentProfile?.role,currentProfile?.display_name);
   $("homeHeading").textContent="WorkSync Home";
-  const lob=currentUserLob();
-  refreshBranchPageLabels();
-  $("homeSubheading").textContent=lob==="IGNITE"?"Ignite workforce management and operations dashboard.":"Concepcion Carrier workforce management and operations dashboard.";
-  $("homePill").textContent=lob==="IGNITE"?"IGNITE · WORKSPACE":`${branchLabel(lob||"CCAC")} · WORKSPACE`;
+  $("homeSubheading").textContent="Concepcion Carrier workforce management and operations dashboard.";
+  $("homePill").textContent="CCAC · WORKSPACE";
 
   const workforceViews=["home","wfmCommandCenter","wfmRequests","requestsHub","schedule","breakDispersion","coverageBrief","rosterAdmin","access","attendanceArchive"];
   const employeeViews=["home","agentHome","agentSchedule","attendanceArchive","requestsHub","agentRequests","viewRequests","tlHome","tlSchedule","myTeam","tlRoster","tlRequests","tlViewRequests","omHome","omMyTLs","omRequests","omViewRequests"];
@@ -4001,16 +3961,7 @@ async function loadSession(){
 async function showApp(user,preferredView=null){
   currentUser=user;
   WorkSyncStartupMetrics.mark("profile_started");
-  let {data:profile,error}=await sb.from("profiles").select("employee_id,display_name,role").eq("id",user.id).maybeSingle();
-  // Compatibility fallback for profile tables keyed by user_id or email.
-  if(error || !profile){
-    const byUser=await sb.from("profiles").select("employee_id,display_name,role").eq("user_id",user.id).maybeSingle();
-    if(!byUser.error && byUser.data){profile=byUser.data;error=null;}
-  }
-  if(error || !profile){
-    const byEmail=await sb.from("profiles").select("employee_id,display_name,role").ilike("email",String(user.email||"")).maybeSingle();
-    if(!byEmail.error && byEmail.data){profile=byEmail.data;error=null;}
-  }
+  const {data:profile,error}=await sb.from("profiles").select("employee_id,display_name,role").eq("id",user.id).single();
   WorkSyncStartupMetrics.mark("profile_complete");
   if(error||!profile){
     // Sandbox fallback: if the app is routed to Neon Sandbox and profile lookup
@@ -4053,30 +4004,11 @@ async function showApp(user,preferredView=null){
     return;
   }
 
-  currentProfile={...profile,id:profile.id||user.id,email:profile.email||user.email};
-  profile=currentProfile;
+  currentProfile=profile;
   const profileRole=String(profile.role||"").toLowerCase();
   const isOpsProfile=profileRole==="ops"||profileRole==="ops_om"||String(profile.display_name||"").trim().toLowerCase().includes("bienvenido");
-  // Explicit Ignite onboarding identity. Preserve the underlying role (TL => OPS TL).
-  if(isIgniteOnboardingTL(profile)){
-    currentProfile.lob="IGNITE";
-    currentProfile.resolved_lob="IGNITE";
-    profile=currentProfile;
-  }
   if(isOpsProfile) currentBranches=await loadUserBranches(user.id);
   else currentBranches=allBranchKeys();
-  // Resolve non-TL Ignite users from their actual branch assignment, not their role label.
-  if(profileRole==="user" && profile.employee_id){
-    const {data:agentRows,error:agentLobError}=await sb.from("roster")
-      .select("lob").eq("employee_id",profile.employee_id).limit(2);
-    if(!agentLobError && agentRows?.length){
-      const agentLobs=[...new Set(agentRows.map(r=>branchKeyFromLabel(r.lob)).filter(k=>allBranchKeys().includes(k)))];
-      if(agentLobs.length===1){currentProfile.lob=agentLobs[0];currentProfile.resolved_lob=agentLobs[0];}
-    }
-  }else if(isOpsProfile && currentBranches.length===1){
-    const opsLob=branchKeyFromLabel(currentBranches[0]);
-    if(allBranchKeys().includes(opsLob)){currentProfile.lob=opsLob;currentProfile.resolved_lob=opsLob;}
-  }
   WorkSyncStartupMetrics.mark("branch_scope_complete");
 
   configureBranchAccessUI();
@@ -4090,16 +4022,12 @@ async function showApp(user,preferredView=null){
   $("who").textContent=`Signed in as ${profile.display_name||user.email}`;
   $("headerTitle").textContent=friendly;
   const pr=String(profile.role||"").toLowerCase();
-  const profileLob=branchKeyFromLabel(profile.resolved_lob||profile.lob||profile.branch||profile.business_unit||profile.account_lob||profile.assigned_lob);
-  const brandLob=profileLob && allBranchKeys().includes(profileLob) ? profileLob : null;
-  const brandPrefix=brandLob==="IGNITE"?"IGNITE":"CONCEPCION CARRIER";
   $("brandContext").textContent=
-    pr==="user"?`${brandPrefix} · Agent Home · Alpha 10`:
-    pr==="tl"?`${brandPrefix} · TL Home · Alpha 10`:
-    (pr==="ops"||pr==="ops_om"||String(profile.display_name||"").toLowerCase().includes("bienvenido"))?`${brandPrefix} · Ops Home · Alpha 10`:
-    pr==="wfm"?`${brandPrefix} · WFM Home · Alpha 10`:
-    `${brandPrefix} · Admin Home · Alpha 10`;
-  applyLobTheme();
+    pr==="user"?"CONCEPCION CARRIER · Agent Home · Alpha 10":
+    pr==="tl"?"CONCEPCION CARRIER · TL Home · Alpha 10":
+    (pr==="ops"||pr==="ops_om"||String(profile.display_name||"").toLowerCase().includes("bienvenido"))?"CONCEPCION CARRIER · Ops Home · Alpha 10":
+    pr==="wfm"?"CONCEPCION CARRIER · WFM Home · Alpha 10":
+    "CONCEPCION CARRIER · Admin Home · Alpha 10";
 
   // Reveal the application shell as soon as identity and required role scope are ready.
   $("loginView").classList.add("hidden");
@@ -4241,27 +4169,16 @@ async function loadTLHome(){
   const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
   const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
   const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
-  const nameLinked=(allRoster||[]).filter(m=>{
+  const members=(allRoster||[]).filter(m=>{
     const source=cleanText(m.team_leader);
     if(!source)return false;
-    return normName(resolveMasterTL(source,leaders).name||source)===normName(currentTL);
+    return (resolveMasterTL(source,leaders).name||source)===currentTL;
   });
-  // The agreed Ignite onboarding has one Ignite TL: Lorenz (M153085), assigned the Ignite roster.
-  // This branch-scoped assignment cannot pull CCAC/CMIP/CDI records into his team.
-  const igniteTL=isIgniteOnboardingTL(currentProfile);
-  const members=igniteTL ? igniteRosterRows(allRoster) : nameLinked;
 
-  tlTeamBranches=igniteTL ? ["IGNITE"] : [...new Set(members.map(m=>branchKeyFromLabel(m.lob)).filter(b=>allBranchKeys().includes(b)))]
+  tlTeamBranches=[...new Set(members.map(m=>branchKeyFromLabel(m.lob)).filter(b=>allBranchKeys().includes(b)))]
     .sort((a,b)=>allBranchKeys().indexOf(a)-allBranchKeys().indexOf(b));
-  const scopeText=tlTeamBranches.length?tlTeamBranches.map(branchLabel).join(" + "):(igniteTL?"IGNITE":"No mapped branch");
-  const leadPrefix=tlTeamBranches.includes("IGNITE")?"IGNITE":(tlTeamBranches.length===1?branchLabel(tlTeamBranches[0]):"HGS");
-  $("tlSubheading").textContent=`${leadPrefix} · OPS TL · ${scopeText}`;
-  if(igniteTL){
-    currentProfile.lob="IGNITE";currentProfile.resolved_lob="IGNITE";
-    applyLobTheme();
-    if($("brandContext")) $("brandContext").textContent="IGNITE · TL HOME · ALPHA 10";
-    refreshBranchPageLabels();
-  }
+  const scopeText=tlTeamBranches.length?tlTeamBranches.map(branchLabel).join(" + "):"No mapped branch";
+  $("tlSubheading").textContent=`CCAC · OPS TL · ${scopeText}`;
 
   const today=phtDate();
   const {data:versions,error:ve}=await sb.from("schedule_versions")
@@ -4539,12 +4456,11 @@ async function loadTLRoster(){
   const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
   const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
   const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
-  const nameLinked=(allRoster||[]).filter(m=>{
+  const members=(allRoster||[]).filter(m=>{
     const source=cleanText(m.team_leader);
     if(!source)return false;
-    return normName(resolveMasterTL(source,leaders).name||source)===normName(currentTL);
+    return (resolveMasterTL(source,leaders).name||source)===currentTL;
   });
-  const members=isIgniteOnboardingTL(currentProfile)?igniteRosterRows(allRoster):nameLinked;
 
   const ids=members.map(x=>x.employee_id).filter(Boolean);
   const {data:profiles,error:pe}=ids.length
@@ -6136,10 +6052,7 @@ function scheduleWeekNextBounds(){
   return {start:iso(start),end:iso(end)};
 }
 async function getScheduleLob(){
-  // Honor the authenticated profile's resolved LOB first (especially TLs who do not
-  // have a personal agent row in the roster). Only then fall back to an agent roster row.
-  const profileLob=currentUserLob();
-  if(profileLob && allBranchKeys().includes(profileLob)) return profileLob;
+  // For an Agent/TL, resolve the published schedule from their own roster branch first.
   if(currentProfile?.employee_id){
     const {data}=await sb.from("roster").select("lob").eq("employee_id",currentProfile.employee_id).maybeSingle();
     if(data?.lob){
@@ -6472,7 +6385,7 @@ function friendlyStatus(s){const x=String(s||"").toUpperCase();return x==="WORKI
 async function loadAgentHome(){
   if(!currentProfile?.employee_id)return;
   loadAgentAttendanceSummary().catch(error=>console.warn("[WorkSync Attendance] Agent summary unavailable:",error.message||error));
-  $("agentNameHeading").textContent=currentProfile.display_name||"Agent";$("agentSubheading").textContent=`${currentUserLob()||"CCAC"} · Agent`;
+  $("agentNameHeading").textContent=currentProfile.display_name||"Agent";$("agentSubheading").textContent="CCAC · Agent";
   $("agentEmployee").textContent=currentProfile.employee_id;
   const [rosterResult,versionResult]=await Promise.all([
     sb.from("roster").select("employee_id,name,group_name,subgroup,site,team_leader,lob").eq("employee_id",currentProfile.employee_id).maybeSingle(),
@@ -11373,6 +11286,12 @@ if(nav)nav.addEventListener('click',()=>{
 </script>
 
 <style id="worksync-live-aux-monitor-restoration">
+
+/* WFM landing dashboard: Live AUX replaces the scheduled-status panel; Up Next remains alongside it. */
+#wfmCommandCenterView .wfm-cmd-layout{align-items:stretch;grid-template-columns:minmax(0,1.65fr) minmax(290px,.75fr);gap:14px}
+#wfmCommandCenterView #wsLiveAuxPanel{margin:0;min-width:0;align-self:stretch}
+#wfmCommandCenterView .wfm-now-panel[hidden]{display:none!important}
+@media(max-width:980px){#wfmCommandCenterView .wfm-cmd-layout{grid-template-columns:minmax(0,1fr)}}
 .ws-live-aux-panel{margin:16px 0 18px;padding:18px;background:#fff;border:1px solid #dce5ee;border-radius:15px;box-shadow:0 5px 18px rgba(20,48,76,.045)}
 .ws-live-aux-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:14px;flex-wrap:wrap}
 .ws-live-aux-head h2{margin:0;color:#17324f;font-size:18px;font-weight:850}
@@ -11399,90 +11318,44 @@ if(nav)nav.addEventListener('click',()=>{
 
 <script id="worksync-live-aux-monitor-restoration-js">
 (function(){
-  const endpoint='/api/worksync-activity';
-  let pollingTimer=null;
-  let requestBusy=false;
-  const statusColors={available:'#16a34a',on_call:'#2563eb',break:'#d97706',lunch:'#dc2626',coaching:'#9333ea',meeting:'#6366f1',training:'#0891b2',back_office:'#64748b',personal:'#ea580c',other:'#78716c',logged_out:'#94a3b8'};
-  const statusLabels={available:'Available',on_call:'On Call',break:'Break',lunch:'Lunch',coaching:'Coaching',meeting:'Meeting',training:'Training',back_office:'Back Office',personal:'Personal',other:'Other',logged_out:'Logged Out'};
-  function el(id){return document.getElementById(id);}
-  function durationSince(value){
-    const start=Date.parse(value||'');
-    if(!Number.isFinite(start))return '—';
-    const seconds=Math.max(0,Math.floor((Date.now()-start)/1000));
-    const h=String(Math.floor(seconds/3600)).padStart(2,'0');
-    const m=String(Math.floor((seconds%3600)/60)).padStart(2,'0');
-    const s=String(seconds%60).padStart(2,'0');
-    return `${h}:${m}:${s}`;
-  }
-  function setConnection(message,kind){
-    const node=el('wsLiveAuxConnection');if(!node)return;
-    node.textContent=message;node.className='ws-live-aux-connection'+(kind?' '+kind:'');
-  }
-  function setCounts(rows){
-    const counts={available:0,on_call:0,break:0,lunch:0,other:0};
-    rows.forEach(row=>{
-      const key=String(row.current_status||'other').toLowerCase();
-      if(key in counts)counts[key]++;else if(key!=='logged_out')counts.other++;
-    });
-    if(el('wsAuxTotal'))el('wsAuxTotal').textContent=String(rows.length);
-    if(el('wsAuxAvailable'))el('wsAuxAvailable').textContent=String(counts.available);
-    if(el('wsAuxCalls'))el('wsAuxCalls').textContent=String(counts.on_call);
-    if(el('wsAuxBreak'))el('wsAuxBreak').textContent=String(counts.break);
-    if(el('wsAuxLunch'))el('wsAuxLunch').textContent=String(counts.lunch);
-    if(el('wsAuxOther'))el('wsAuxOther').textContent=String(counts.other);
-  }
-  function renderRows(rows){
-    const body=el('wsLiveAuxBody');if(!body)return;
-    const selected=String(wfmCommandState?.selectedBranch||'ALL').toUpperCase();
+  const endpoint='/api/worksync-activity'; let pollingTimer=null, requestBusy=false;
+  const panels=[
+    {prefix:'ws',id:'wsLiveAuxPanel',scope:'wfm'},
+    {prefix:'tl',id:'tlWsLiveAuxPanel',scope:'tl'},
+    {prefix:'ops',id:'opsWsLiveAuxPanel',scope:'ops'}
+  ];
+  const colors={available:'#16a34a',on_call:'#2563eb',break:'#d97706',lunch:'#dc2626',coaching:'#9333ea',meeting:'#6366f1',training:'#0891b2',back_office:'#64748b',personal:'#ea580c',other:'#78716c',logged_out:'#94a3b8'};
+  const labels={available:'Available',on_call:'On Call',break:'Break',lunch:'Lunch',coaching:'Coaching',meeting:'Meeting',training:'Training',back_office:'Back Office',personal:'Personal',other:'Other',logged_out:'Logged Out'};
+  const el=id=>document.getElementById(id);
+  const id=(p,s)=>p==='ws'?s:p+(s[0].toUpperCase()+s.slice(1));
+  function duration(value){const t=Date.parse(value||'');if(!Number.isFinite(t))return '—';let n=Math.max(0,Math.floor((Date.now()-t)/1000));return [Math.floor(n/3600),Math.floor(n%3600/60),n%60].map(v=>String(v).padStart(2,'0')).join(':');}
+  function paint(p,rows){
+    const selected=p==='ws'?String(wfmCommandState?.selectedBranch||'ALL').toUpperCase():'ALL';
     const filtered=selected==='ALL'?rows:rows.filter(r=>String(r.lob||'').toUpperCase()===selected);
-    setCounts(filtered);
-    if(!filtered.length){
-      body.innerHTML='<tr><td colspan="6" class="ws-live-aux-empty">No live AUX state records are currently available for this view.</td></tr>';
-      return;
-    }
-    body.innerHTML=filtered.map(row=>{
-      const status=String(row.current_status||'other').toLowerCase();
-      const label=String(row.aux_label||statusLabels[status]||statusLabels.other);
-      const color=statusColors[status]||statusColors.other;
-      const name=String(row.name||'—');
-      return `<tr data-state-since="${escapeHtml(row.state_since||'')}"><td>${escapeHtml(name)}</td><td>${escapeHtml(row.employee_id||'—')}</td><td>${escapeHtml(row.lob||'—')}</td><td>${escapeHtml(row.team_leader||'—')}</td><td><span class="ws-aux-status" style="--aux-dot:${color}">${escapeHtml(label)}</span></td><td>${durationSince(row.state_since)}</td></tr>`;
-    }).join('');
+    const counts={available:0,on_call:0,break:0,lunch:0,other:0};
+    filtered.forEach(r=>{const k=String(r.current_status||'other').toLowerCase();if(k in counts)counts[k]++;else if(k!=='logged_out')counts.other++;});
+    const values={total:filtered.length,available:counts.available,calls:counts.on_call,break:counts.break,lunch:counts.lunch,other:counts.other};
+    Object.entries(values).forEach(([k,v])=>{const n=el(id(p,'wsAux'+({total:'Total',available:'Available',calls:'Calls',break:'Break',lunch:'Lunch',other:'Other'}[k])));if(n)n.textContent=String(v);});
+    const body=el(id(p,'wsLiveAuxBody'));if(!body)return;
+    body.innerHTML=filtered.length?filtered.map(r=>{const st=String(r.current_status||'other').toLowerCase(),label=String(r.aux_label||labels[st]||labels.other);return `<tr data-state-since="${escapeHtml(r.state_since||'')}"><td>${escapeHtml(r.name||'—')}</td><td>${escapeHtml(r.employee_id||'—')}</td><td>${escapeHtml(r.lob||'—')}</td><td>${escapeHtml(r.team_leader||'—')}</td><td><span class="ws-aux-status" style="--aux-dot:${colors[st]||colors.other}">${escapeHtml(label)}</span></td><td>${duration(r.state_since)}</td></tr>`;}).join(''):'<tr><td colspan="6" class="ws-live-aux-empty">No live AUX state records are currently available for this view.</td></tr>';
+    const conn=el(id(p,'wsLiveAuxConnection'));if(conn){conn.textContent='LIVE · API connected';conn.className='ws-live-aux-connection ok';}
+    const updated=el(id(p,'wsLiveAuxUpdated'));if(updated)updated.textContent='Updated '+new Date().toLocaleTimeString('en-US',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit',second:'2-digit'})+' PHT';
+    const foot=el(id(p,'wsLiveAuxFoot'));if(foot)foot.textContent=`${filtered.length} agent state record${filtered.length===1?'':'s'} returned. Refreshes every 30 seconds while this workspace is open.`;
   }
+  function errorPanel(p,error){const c=el(id(p,'wsLiveAuxConnection'));if(c){c.textContent='API ERROR';c.className='ws-live-aux-connection error';}const b=el(id(p,'wsLiveAuxBody'));if(b)b.innerHTML=`<tr><td colspan="6" class="ws-live-aux-empty">${escapeHtml(error.message||String(error))}</td></tr>`;const f=el(id(p,'wsLiveAuxFoot'));if(f)f.textContent='Live AUX monitoring could not be refreshed.';}
   window.loadLiveAuxMonitor=async function(){
-    if(requestBusy||!el('wsLiveAuxPanel'))return;
-    if(!['admin','wfm'].includes(String(currentProfile?.role||'').toLowerCase()))return;
-    requestBusy=true;setConnection('Refreshing…','');
-    try{
-      const {data:{session}={}}=await sb.auth.getSession();
-      if(!session?.access_token)throw new Error('WorkSync session expired. Sign in again.');
-      const response=await fetch(endpoint,{
-        method:'POST',cache:'no-store',
-        headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`,apikey:SUPABASE_KEY},
-        body:JSON.stringify({action:'get_activity'})
-      });
-      const data=await response.json().catch(()=>({}));
-      if(!response.ok||data.success===false)throw new Error(data.error||`Activity API returned HTTP ${response.status}.`);
-      const agents=Array.isArray(data.agents)?data.agents:[];
-      renderRows(agents);
-      setConnection('LIVE · API connected','ok');
-      if(el('wsLiveAuxUpdated'))el('wsLiveAuxUpdated').textContent='Updated '+new Date().toLocaleTimeString('en-US',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit',second:'2-digit'})+' PHT';
-      if(el('wsLiveAuxFoot'))el('wsLiveAuxFoot').textContent=`${agents.length} agent state record${agents.length===1?'':'s'} returned. Refreshes every 30 seconds while Command Center is open.`;
-    }catch(error){
-      setConnection('API ERROR','error');
-      if(el('wsLiveAuxBody'))el('wsLiveAuxBody').innerHTML=`<tr><td colspan="6" class="ws-live-aux-empty">${escapeHtml(error.message||String(error))}</td></tr>`;
-      if(el('wsLiveAuxFoot'))el('wsLiveAuxFoot').textContent='Live AUX monitoring could not be refreshed. Scheduled Command Center data is unaffected.';
-      console.error('[WorkSync Live AUX Monitor]',error);
-    }finally{requestBusy=false;}
+    const role=String(currentProfile?.role||'').toLowerCase();const visible=panels.filter(p=>el(p.id)&&((p.scope==='wfm'&&['admin','wfm'].includes(role))||(p.scope==='tl'&&role==='tl')||(p.scope==='ops'&&['ops','ops_om'].includes(role))));
+    if(requestBusy||!visible.length)return;requestBusy=true;
+    visible.forEach(p=>{const c=el(id(p.prefix,'wsLiveAuxConnection'));if(c){c.textContent='Refreshing…';c.className='ws-live-aux-connection';}});
+    try{const {data:{session}={}}=await sb.auth.getSession();if(!session?.access_token)throw new Error('WorkSync session expired. Sign in again.');
+      const response=await fetch(endpoint,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`,apikey:SUPABASE_KEY},body:JSON.stringify({action:'get_activity'})});
+      const data=await response.json().catch(()=>({}));if(!response.ok||data.success===false)throw new Error(data.error||`Activity API returned HTTP ${response.status}.`);
+      const agents=Array.isArray(data.agents)?data.agents:[];visible.forEach(p=>paint(p.prefix,agents));
+    }catch(error){visible.forEach(p=>errorPanel(p.prefix,error));console.error('[WorkSync Live AUX Monitor]',error);}finally{requestBusy=false;}
   };
-  window.startLiveAuxMonitorPolling=function(){
-    if(pollingTimer)clearInterval(pollingTimer);
-    pollingTimer=setInterval(()=>{
-      if(document.visibilityState==='visible'&&el('wfmCommandCenterView')?.classList.contains('active'))window.loadLiveAuxMonitor();
-      const rows=el('wsLiveAuxBody');
-      if(rows){rows.querySelectorAll('tr[data-state-since]').forEach(tr=>{const cells=tr.querySelectorAll('td');if(cells.length===6)cells[5].textContent=durationSince(tr.dataset.stateSince);});}
-    },30000);
-  };
-  document.addEventListener('click',event=>{if(event.target?.id==='wsLiveAuxRefresh')window.loadLiveAuxMonitor();if(event.target?.closest?.('#wfmBranchBar .wfm-branch-btn'))setTimeout(()=>window.loadLiveAuxMonitor(),0);});
+  window.startLiveAuxMonitorPolling=function(){if(pollingTimer)clearInterval(pollingTimer);pollingTimer=setInterval(()=>{if(document.visibilityState!=='visible')return;const active=panels.some(p=>el(p.id)?.closest('.view.active'));if(active)window.loadLiveAuxMonitor();panels.forEach(p=>{const b=el(id(p.prefix,'wsLiveAuxBody'));b?.querySelectorAll('tr[data-state-since]').forEach(tr=>{const cells=tr.querySelectorAll('td');if(cells.length===6)cells[5].textContent=duration(tr.dataset.stateSince);});});},30000);};
+  document.addEventListener('click',e=>{if(e.target?.id==='wsLiveAuxRefresh'||e.target?.id==='tlWsLiveAuxRefresh'||e.target?.id==='opsWsLiveAuxRefresh')window.loadLiveAuxMonitor();if(e.target?.closest?.('#wfmBranchBar .wfm-branch-btn'))setTimeout(()=>window.loadLiveAuxMonitor(),0);});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')window.loadLiveAuxMonitor();});
 })();
 </script>
 </body>
