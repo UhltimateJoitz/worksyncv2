@@ -313,15 +313,11 @@
 
 
 <style id="worksync-ignite-theme">
-/* Ignite-only visual identity. Existing branch styles remain untouched. */
-body.ignite-mode{--ignite-orange:#f47b20;--ignite-deep:#a94712;--ignite-cream:#fff7ef;}
-body.ignite-mode #headerTitle,body.ignite-mode #brandContext{color:var(--ignite-deep)!important;}
-body.ignite-mode .team-hero{background:linear-gradient(125deg,#9f3f0d 0%,#e96d16 58%,#f59a42 100%)!important;border-color:#e96d16!important;}
-body.ignite-mode .team-hero .eyebrow,body.ignite-mode .team-hero h2,body.ignite-mode .team-hero p{color:#fff!important;}
-body.ignite-mode .view .heading .pill,body.ignite-mode #tlDatePill{border-color:#f0a064!important;background:#fff2e5!important;color:#9f3f0d!important;}
-body.ignite-mode button.primary,body.ignite-mode button.publish,body.ignite-mode .publish{background:#e96d16!important;border-color:#c9570d!important;color:#fff!important;}
-body.ignite-mode button.primary:hover,body.ignite-mode button.publish:hover,body.ignite-mode .publish:hover{background:#c9570d!important;}
-body.ignite-mode .tl-grid .card,body.ignite-mode .tl-grid .panel{border-top-color:#e96d16!important;}
+body.ignite-theme{--ws-accent:#f28c28;--ws-accent-strong:#d96b12;--ws-accent-soft:#fff0df;--ws-accent-ink:#713608;}
+body.ignite-theme .pill,body.ignite-theme .home-pill{border-color:#f0a45f!important;background:#fff0df!important;color:#8a430d!important;}
+body.ignite-theme .nav-item.active,body.ignite-theme .sidebar a.active{border-left-color:#f28c28!important;background:#fff0df!important;color:#8a430d!important;}
+body.ignite-theme .primary,body.ignite-theme button.primary,body.ignite-theme .btn-primary{background:linear-gradient(135deg,#f7a23d,#df7419)!important;border-color:#df7419!important;color:#211306!important;}
+body.ignite-theme .section-kicker,body.ignite-theme .eyebrow{color:#d96b12!important;}
 </style>
 
 </head>
@@ -851,7 +847,7 @@ body.ignite-mode .tl-grid .card,body.ignite-mode .tl-grid .panel{border-top-colo
           <h3>Upload WorkSync Schedule Template</h3>
           <p>Upload the canonical WorkSync Schedule Import Template. Select the Concepcion Carrier branch first: <strong>CCAC CCAC</strong>, <strong>CCAC CMIP</strong>, or <strong>CCAC CDI</strong>. WorkSync validates Employee IDs against the authoritative branch roster, resolves Team Leader / Group / Sub Group, and publishes a branch-specific schedule version without touching the other branches.</p>
           <div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0;align-items:end">
-            <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#52677d">Concepcion Carrier Branch <select id="scheduleLob" style="padding:9px;border:1px solid #cbd6e2;border-radius:8px;min-width:150px"><option value="CCAC" selected>CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option><option value="IGNITE">IGNITE</option></select></label>
+            <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#52677d">Concepcion Carrier Branch <select id="scheduleLob" style="padding:9px;border:1px solid #cbd6e2;border-radius:8px;min-width:150px"><option value="CCAC" selected>CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option></select></label>
             <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#52677d">Week Start <input id="scheduleWeekStart" type="date" style="padding:9px;border:1px solid #cbd6e2;border-radius:8px"></label>
             <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#52677d">Week End <input id="scheduleWeekEnd" type="date" style="padding:9px;border:1px solid #cbd6e2;border-radius:8px"></label>
             <button class="secondary" id="nextWeekBtn" type="button" style="white-space:nowrap">Use Next Workforce Week</button>
@@ -937,7 +933,7 @@ body.ignite-mode .tl-grid .card,body.ignite-mode .tl-grid .panel{border-top-colo
           <div class="tablewrap roster-table" style="margin-top:12px"><table><thead><tr><th>Employee ID</th><th>Name</th><th>Email</th><th>Group</th><th>Subgroup</th><th>Site</th><th>Team Leader</th><th>Status</th></tr></thead><tbody id="masterRosterPreviewBody"></tbody></table></div>
         </div>
         <div class="roster-toolbar">
-          <div class="field"><label>Concepcion Carrier Branch</label><select id="rosterBranchFilter"><option value="CCAC" selected>CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option><option value="IGNITE">IGNITE</option></select></div>
+          <div class="field"><label>Concepcion Carrier Branch</label><select id="rosterBranchFilter"><option value="CCAC" selected>CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option></select></div>
           <div class="field"><label>Search</label><input id="rosterSearch" placeholder="Employee ID or name"></div>
           <div class="field"><label>Team Leader</label><select id="rosterTLFilter"><option value="">All Team Leaders</option><option value="__UNASSIGNED__">Unassigned</option></select></div>
           <div class="field"><label>Access</label><select id="rosterAccessFilter"><option value="">All</option><option value="linked">WorkSync access</option><option value="none">No WorkSync access</option></select></div>
@@ -948,7 +944,7 @@ body.ignite-mode .tl-grid .card,body.ignite-mode .tl-grid .panel{border-top-colo
             <tbody id="rosterAdminBody"></tbody>
           </table>
         </div>
-        <div class="roster-note"><strong>Important:</strong> This master roster is the authoritative Employee → Team Leader mapping across all configured HGS branches. Changing Team Leader assignments is scoped to the selected branch record and does not alter login access. CIT Channel is a permanent Voice/Digital assignment until changed by an authorized user; new schedule publications snapshot that allocation so older published schedules are not silently reclassified. Roster membership is independent of login access, so an employee can be visible to their TL/OM even without a WorkSync account.</div>
+        <div class="roster-note"><strong>Important:</strong> This master roster is the authoritative Employee → Team Leader mapping across the three Concepcion Carrier branches. Changing Team Leader assignments is scoped to the selected branch record and does not alter login access. CIT Channel is a permanent Voice/Digital assignment until changed by an authorized user; new schedule publications snapshot that allocation so older published schedules are not silently reclassified. Roster membership is independent of login access, so an employee can be visible to their TL/OM even without a WorkSync account.</div>
       <div class="panel" id="inactiveRosterPanel" style="margin-top:20px">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
     <div>
@@ -1173,7 +1169,7 @@ body.ignite-mode .tl-grid .card,body.ignite-mode .tl-grid .panel{border-top-colo
       </div>
       <div class="attendance-weekday-filter"><label for="attendanceWeekday">Day of Week</label><select id="attendanceWeekday"><option value="">All days</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></div>
       <div class="attendance-supervisor-filters">
-        <div class="field" id="attendanceBranchWrap"><label for="attendanceBranch">Branch</label><select id="attendanceBranch"><option value="">All authorized branches</option><option value="CCAC">CCAC</option><option value="CMIP">CMIP</option><option value="CDI">CDI</option><option value="IGNITE">IGNITE</option></select></div>
+        <div class="field" id="attendanceBranchWrap"><label for="attendanceBranch">Branch</label><select id="attendanceBranch"><option value="">All authorized branches</option><option value="CCAC">CCAC</option><option value="CMIP">CMIP</option><option value="CDI">CDI</option></select></div>
         <div class="field" id="attendanceTeamLeaderWrap" style="display:none"><label for="attendanceTeamLeader">Team Leader</label><select id="attendanceTeamLeader"><option value="">All Team Leaders</option></select></div>
         <div class="field" id="attendanceEmployeeWrap"><label for="attendanceEmployee">Agent</label><select id="attendanceEmployee"><option value="">All agents</option></select></div>
       </div>
@@ -1233,7 +1229,6 @@ body.ignite-mode .tl-grid .card,body.ignite-mode .tl-grid .panel{border-top-colo
           <button class="wfm-branch-btn" data-wfm-branch="CCAC">CCAC</button>
           <button class="wfm-branch-btn" data-wfm-branch="CMIP">CMIP</button>
           <button class="wfm-branch-btn" data-wfm-branch="CDI">CDI</button>
-          <button class="wfm-branch-btn" data-wfm-branch="IGNITE">IGNITE</button>
         </div>
         <div class="wfm-cmd-layout">
           <section class="wfm-now-panel" aria-labelledby="wfmNowTitle">
@@ -1631,7 +1626,7 @@ body.ignite-mode .tl-grid .card,body.ignite-mode .tl-grid .panel{border-top-colo
             <span class="access-pill linked">WFM SCOPE: ALL 3 BRANCHES</span>
           </div>
           <div class="access-toolbar" style="padding:14px 16px;">
-            <div class="field"><label>Branch / LOB</label><select id="accessBranch"><option value="ALL">All Branches</option><option value="CCAC">CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option><option value="IGNITE">IGNITE</option></select></div>
+            <div class="field"><label>Branch / LOB</label><select id="accessBranch"><option value="ALL">All Branches</option><option value="CCAC">CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option></select></div>
             <div class="field"><label>Team Leader</label><select id="accessTL"><option value="ALL">All Team Leaders</option></select></div>
             <div class="field"><label>Team / Group</label><select id="accessTeam"><option value="ALL">All Teams</option></select></div>
             <div class="field"><label>Agent</label><select id="accessAgent"><option value="ALL">All Agents</option></select></div>
@@ -2807,30 +2802,15 @@ window.WorkSyncEnvironment = (() => {
 </script>
 <script>
 
-// WorkSync enterprise branch registry. Existing CCAC-family keys remain unchanged.
-// Ignite is a separate enterprise branch using the IGNITE roster/schedule key.
+// HGS LOB registry. Ignite is an independent LOB; CCAC sub-branches retain their existing keys.
+// The three Concepcion Carrier branches are stored using the existing roster/schedule keys:
+// CCAC CCAC -> CCAC, CCAC CMIP -> CMIP, CCAC CDI -> CDI.
 const WORKSYNC_LOB_KEY = "CCAC";
-// Explicit Ignite TL account mapping approved for onboarding. Keep the OPS TL role/tag.
-const WORKSYNC_IGNITE_TL_PROFILE_ID = "a9e2b0ec-2bcb-4e46-a1e5-9722d301ea32";
-const WORKSYNC_IGNITE_TL_EMPLOYEE_ID = "M153085";
-function isIgniteTLProfile(profile=currentProfile){
-  return String(profile?.id||"").toLowerCase()===WORKSYNC_IGNITE_TL_PROFILE_ID;
-}
-function profileLOB(profile=currentProfile){
-  if(isIgniteTLProfile(profile)) return "IGNITE";
-  const direct=String(profile?.lob||profile?.branch||"").trim().toUpperCase();
-  if(direct) return branchKeyFromLabel(direct);
-  const assigned=Array.isArray(profile?.branches)?profile.branches:[];
-  return assigned.length===1 ? branchKeyFromLabel(assigned[0]) : "";
-}
-function isIgniteAssigned(profile=currentProfile){ return profileLOB(profile)==="IGNITE"; }
-function applyIgniteTheme(){ document.body.classList.toggle("ignite-mode",isIgniteAssigned(currentProfile)); }
-
 const WORKSYNC_BRANCHES = [
   {key:"CCAC", label:"CCAC CCAC"},
   {key:"CMIP", label:"CCAC CMIP"},
   {key:"CDI",  label:"CCAC CDI"},
-  {key:"IGNITE", label:"IGNITE"}
+  {key:"IGNITE",label:"IGNITE"}
 ];
 function branchLabel(key){
   const k=String(key||"").trim().toUpperCase();
@@ -2843,7 +2823,6 @@ function branchKeyFromLabel(value){
   if(raw.endsWith(" CCAC"))return "CCAC";
   if(raw.endsWith(" CMIP"))return "CMIP";
   if(raw.endsWith(" CDI"))return "CDI";
-  if(raw === "IGNITE" || raw.endsWith(" IGNITE"))return "IGNITE";
   return raw || null;
 }
 function allBranchKeys(){ return WORKSYNC_BRANCHES.map(x=>x.key); }
@@ -3514,9 +3493,22 @@ function effectiveBranch(){
   return "admin";
 }
   
+function currentUserLob(){
+  const p=currentProfile||{};
+  const direct=branchKeyFromLabel(p.lob||p.branch||p.business_unit||p.account_lob);
+  if(direct && allBranchKeys().includes(direct)) return direct;
+  const mapped=(currentBranches||[]).map(branchKeyFromLabel).find(x=>x && allBranchKeys().includes(x));
+  if(mapped) return mapped;
+  return null;
+}
+function applyLobTheme(){
+  const lob=currentUserLob();
+  document.body.classList.toggle("ignite-theme",lob==="IGNITE");
+  document.documentElement.dataset.worksyncLob=lob||"";
+}
 function applyRoleUI(preferredView=null){
   const branch=effectiveBranch();
-  applyIgniteTheme();
+  applyLobTheme();
   const attendanceNav=$("attendanceNav");
   if(attendanceNav) attendanceNav.style.display=["agent","tl","om","wfm","admin"].includes(branch)?"":"none";
   document.body.classList.toggle("agent-mode",branch==="agent");
@@ -3526,8 +3518,9 @@ function applyRoleUI(preferredView=null){
   document.body.classList.toggle("wfm-mode",branch==="wfm");
   $("headerTitle").textContent=roleTitle(currentProfile?.role,currentProfile?.display_name);
   $("homeHeading").textContent="WorkSync Home";
-  $("homeSubheading").textContent="HGS enterprise workforce management and operations dashboard.";
-  $("homePill").textContent="HGS · WORKSPACE";
+  const lob=currentUserLob();
+  $("homeSubheading").textContent=lob==="IGNITE"?"Ignite workforce management and operations dashboard.":"Concepcion Carrier workforce management and operations dashboard.";
+  $("homePill").textContent=lob==="IGNITE"?"IGNITE · WORKSPACE":`${branchLabel(lob||"CCAC")} · WORKSPACE`;
 
   const workforceViews=["home","wfmCommandCenter","wfmRequests","requestsHub","schedule","breakDispersion","coverageBrief","rosterAdmin","access","attendanceArchive"];
   const employeeViews=["home","agentHome","agentSchedule","attendanceArchive","requestsHub","agentRequests","viewRequests","tlHome","tlSchedule","myTeam","tlRoster","tlRequests","tlViewRequests","omHome","omMyTLs","omRequests","omViewRequests"];
@@ -3967,7 +3960,16 @@ async function loadSession(){
 async function showApp(user,preferredView=null){
   currentUser=user;
   WorkSyncStartupMetrics.mark("profile_started");
-  const {data:profile,error}=await sb.from("profiles").select("id,employee_id,display_name,role,lob").eq("id",user.id).single();
+  let {data:profile,error}=await sb.from("profiles").select("employee_id,display_name,role").eq("id",user.id).maybeSingle();
+  // Compatibility fallback for profile tables keyed by user_id or email.
+  if(error || !profile){
+    const byUser=await sb.from("profiles").select("employee_id,display_name,role").eq("user_id",user.id).maybeSingle();
+    if(!byUser.error && byUser.data){profile=byUser.data;error=null;}
+  }
+  if(error || !profile){
+    const byEmail=await sb.from("profiles").select("employee_id,display_name,role").ilike("email",String(user.email||"")).maybeSingle();
+    if(!byEmail.error && byEmail.data){profile=byEmail.data;error=null;}
+  }
   WorkSyncStartupMetrics.mark("profile_complete");
   if(error||!profile){
     // Sandbox fallback: if the app is routed to Neon Sandbox and profile lookup
@@ -4010,7 +4012,7 @@ async function showApp(user,preferredView=null){
     return;
   }
 
-  currentProfile={...profile,lob:isIgniteTLProfile(profile)?"IGNITE":profile.lob};
+  currentProfile=profile;
   const profileRole=String(profile.role||"").toLowerCase();
   const isOpsProfile=profileRole==="ops"||profileRole==="ops_om"||String(profile.display_name||"").trim().toLowerCase().includes("bienvenido");
   if(isOpsProfile) currentBranches=await loadUserBranches(user.id);
@@ -4019,7 +4021,6 @@ async function showApp(user,preferredView=null){
 
   configureBranchAccessUI();
   updateScheduleChangesNav();
-  applyIgniteTheme();
   const friendly=roleTitle(profile.role,profile.display_name);
   $("statusWelcome").textContent=`Welcome, ${profile.display_name||user.email}.`;
   $("statusUsername").textContent=user.email||"—";
@@ -4029,12 +4030,16 @@ async function showApp(user,preferredView=null){
   $("who").textContent=`Signed in as ${profile.display_name||user.email}`;
   $("headerTitle").textContent=friendly;
   const pr=String(profile.role||"").toLowerCase();
+  const profileLob=branchKeyFromLabel(profile.lob||profile.branch||profile.business_unit||profile.account_lob);
+  const brandLob=profileLob||((currentBranches||[]).map(branchKeyFromLabel).includes("IGNITE")?"IGNITE":null);
+  const brandPrefix=brandLob==="IGNITE"?"IGNITE":"CONCEPCION CARRIER";
   $("brandContext").textContent=
-    pr==="user"?"CONCEPCION CARRIER · Agent Home · Alpha 10":
-    pr==="tl"?(isIgniteTLProfile(currentProfile)?"IGNITE · TL Home · Alpha 10":"CONCEPCION CARRIER · TL Home · Alpha 10"): 
-    (pr==="ops"||pr==="ops_om"||String(profile.display_name||"").toLowerCase().includes("bienvenido"))?"CONCEPCION CARRIER · Ops Home · Alpha 10":
-    pr==="wfm"?"CONCEPCION CARRIER · WFM Home · Alpha 10":
-    "CONCEPCION CARRIER · Admin Home · Alpha 10";
+    pr==="user"?`${brandPrefix} · Agent Home · Alpha 10`:
+    pr==="tl"?`${brandPrefix} · TL Home · Alpha 10`:
+    (pr==="ops"||pr==="ops_om"||String(profile.display_name||"").toLowerCase().includes("bienvenido"))?`${brandPrefix} · Ops Home · Alpha 10`:
+    pr==="wfm"?`${brandPrefix} · WFM Home · Alpha 10`:
+    `${brandPrefix} · Admin Home · Alpha 10`;
+  applyLobTheme();
 
   // Reveal the application shell as soon as identity and required role scope are ready.
   $("loginView").classList.add("hidden");
@@ -4162,7 +4167,7 @@ async function loadTLHome(){
   // TL membership is roster-driven. A TL may supervise multiple branches,
   // and the TL does not need a personal roster row for this to work.
   const {data:allRoster,error:re}=await sb.from("roster")
-    .select("employee_id,name,group_name,subgroup,team_leader,team_leader_profile_id,site,lob,active")
+    .select("employee_id,name,group_name,subgroup,team_leader,site,lob,active")
     .eq("active",true).order("name");
   if(re){
     tlTeamRows=[];tlTeamBranches=[];tlTeamVersions=[];
@@ -4173,21 +4178,19 @@ async function loadTLHome(){
     return;
   }
 
-  let members;
-  if(isIgniteTLProfile()){
-    members=(allRoster||[]).filter(m=>String(m.team_leader_profile_id||"").toLowerCase()===WORKSYNC_IGNITE_TL_PROFILE_ID && branchKeyFromLabel(m.lob)==="IGNITE");
-  }else{
-    const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
-    const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
-    const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
-    members=(allRoster||[]).filter(m=>{const source=cleanText(m.team_leader);if(!source)return false;return (resolveMasterTL(source,leaders).name||source)===currentTL;});
-  }
+  const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
+  const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
+  const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
+  const members=(allRoster||[]).filter(m=>{
+    const source=cleanText(m.team_leader);
+    if(!source)return false;
+    return (resolveMasterTL(source,leaders).name||source)===currentTL;
+  });
 
   tlTeamBranches=[...new Set(members.map(m=>branchKeyFromLabel(m.lob)).filter(b=>allBranchKeys().includes(b)))]
     .sort((a,b)=>allBranchKeys().indexOf(a)-allBranchKeys().indexOf(b));
   const scopeText=tlTeamBranches.length?tlTeamBranches.map(branchLabel).join(" + "):"No mapped branch";
-  const tlBrand=isIgniteAssigned(currentProfile) ? "IGNITE · TEAM LEADER" : "HGS · TEAM LEADER";
-  $("tlSubheading").textContent=`${tlBrand} · ${scopeText}`;
+  $("tlSubheading").textContent=`${tlTeamBranches.includes("IGNITE")?"IGNITE": "CCAC"} · OPS TL · ${scopeText}`;
 
   const today=phtDate();
   const {data:versions,error:ve}=await sb.from("schedule_versions")
@@ -4453,7 +4456,7 @@ async function loadTLRoster(){
   $("tlRosterStatus").textContent="Loading roster designations from Supabase…";
 
   const {data:allRoster,error:re}=await sb.from("roster")
-    .select("employee_id,name,group_name,subgroup,team_leader,team_leader_profile_id,site,lob,active")
+    .select("employee_id,name,group_name,subgroup,team_leader,site,lob,active")
     .order("active",{ascending:false}).order("name");
   if(re){
     $("tlRosterSubtitle").textContent="Unable to load your team roster.";
@@ -4462,15 +4465,14 @@ async function loadTLRoster(){
     return;
   }
 
-  let members;
-  if(isIgniteTLProfile()){
-    members=(allRoster||[]).filter(m=>String(m.team_leader_profile_id||"").toLowerCase()===WORKSYNC_IGNITE_TL_PROFILE_ID && branchKeyFromLabel(m.lob)==="IGNITE");
-  }else{
-    const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
-    const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
-    const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
-    members=(allRoster||[]).filter(m=>{const source=cleanText(m.team_leader);if(!source)return false;return (resolveMasterTL(source,leaders).name||source)===currentTL;});
-  }
+  const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
+  const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
+  const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
+  const members=(allRoster||[]).filter(m=>{
+    const source=cleanText(m.team_leader);
+    if(!source)return false;
+    return (resolveMasterTL(source,leaders).name||source)===currentTL;
+  });
 
   const ids=members.map(x=>x.employee_id).filter(Boolean);
   const {data:profiles,error:pe}=ids.length
@@ -5242,7 +5244,7 @@ function parseMasterRosterSource(wb){
 
     const rawLob = cleanText(rows[r][cols.lob]) || "CCAC";
     const lob = branchKeyFromLabel(rawLob);
-    if(!allBranchKeys().includes(lob)) throw new Error(`Unsupported Concepcion Carrier branch/LOB value "${rawLob}" for employee ${emp}. Expected a configured WorkSync branch key or its full branch label.`);
+    if(!allBranchKeys().includes(lob)) throw new Error(`Unsupported Concepcion Carrier branch/LOB value "${rawLob}" for employee ${emp}. Expected CCAC, CMIP, or CDI (or the full labels CCAC CCAC / CCAC CMIP / CCAC CDI).`);
     const site = cleanText(rows[r][cols.site]) || null;
     statusCounts[sourceStatus || "BLANK"] = (statusCounts[sourceStatus || "BLANK"] || 0) + 1;
 
@@ -5479,7 +5481,7 @@ let wfmUpcomingGroups = [];
 let wfmAgentItemsCache = [];
 
 function wfmBranchLabel(key){
-  if(key==="ALL") return "ALL BRANCHES";
+  if(key==="ALL") return "ALL CCAC";
   return branchLabel(key)||key;
 }
 function wfmStatusClass(status){
@@ -6395,7 +6397,7 @@ function friendlyStatus(s){const x=String(s||"").toUpperCase();return x==="WORKI
 async function loadAgentHome(){
   if(!currentProfile?.employee_id)return;
   loadAgentAttendanceSummary().catch(error=>console.warn("[WorkSync Attendance] Agent summary unavailable:",error.message||error));
-  $("agentNameHeading").textContent=currentProfile.display_name||"Agent";$("agentSubheading").textContent=`${isIgniteAssigned(currentProfile)?"IGNITE":"CCAC"} · Agent`;
+  $("agentNameHeading").textContent=currentProfile.display_name||"Agent";$("agentSubheading").textContent="CCAC · Agent";
   $("agentEmployee").textContent=currentProfile.employee_id;
   const [rosterResult,versionResult]=await Promise.all([
     sb.from("roster").select("employee_id,name,group_name,subgroup,site,team_leader,lob").eq("employee_id",currentProfile.employee_id).maybeSingle(),
