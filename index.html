@@ -1271,7 +1271,7 @@
           </section>
         <section class="ws-live-aux-panel" id="wsLiveAuxPanel" aria-labelledby="wsLiveAuxTitle">
           <div class="ws-live-aux-head">
-            <div><h2 id="wsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states from the Activity API · separate from scheduled activities.</p></div>
+            <div><h2 id="wsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states compared with published CCAC break and lunch slots.</p></div>
             <div class="ws-live-aux-meta"><span id="wsLiveAuxConnection" class="ws-live-aux-connection">Waiting for data</span><span id="wsLiveAuxUpdated">Not yet refreshed</span><button type="button" id="wsLiveAuxRefresh" class="secondary">Refresh</button></div>
           </div>
           <div class="ws-live-aux-kpis">
@@ -1284,8 +1284,8 @@
           </div>
           <div class="ws-live-aux-table-wrap">
             <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
-              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th></tr></thead>
-              <tbody id="wsLiveAuxBody"><tr><td colspan="6" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
+              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>AUX COMPLIANCE · CCAC</th></tr></thead>
+              <tbody id="wsLiveAuxBody"><tr><td colspan="7" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
             </table>
           </div>
           <div class="ws-live-aux-foot" id="wsLiveAuxFoot">Read-only monitoring. Scheduled activities above remain unchanged.</div>
@@ -1746,7 +1746,7 @@
       </div>
       <section class="ws-live-aux-panel tl-live-aux-panel" id="tlWsLiveAuxPanel" aria-labelledby="wsLiveAuxTitle">
           <div class="ws-live-aux-head">
-            <div><h2 id="tlWsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states from the Activity API · separate from scheduled activities.</p></div>
+            <div><h2 id="tlWsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states compared with published CCAC break and lunch slots.</p></div>
             <div class="ws-live-aux-meta"><span id="tlWsLiveAuxConnection" class="ws-live-aux-connection">Waiting for data</span><span id="tlWsLiveAuxUpdated">Not yet refreshed</span><button type="button" id="tlWsLiveAuxRefresh" class="secondary">Refresh</button></div>
           </div>
           <div class="ws-live-aux-kpis">
@@ -1759,8 +1759,8 @@
           </div>
           <div class="ws-live-aux-table-wrap">
             <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
-              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th></tr></thead>
-              <tbody id="tlWsLiveAuxBody"><tr><td colspan="6" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
+              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>AUX COMPLIANCE · CCAC</th></tr></thead>
+              <tbody id="tlWsLiveAuxBody"><tr><td colspan="7" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
             </table>
           </div>
           <div class="ws-live-aux-foot" id="tlWsLiveAuxFoot">Read-only monitoring. Scheduled activities above remain unchanged.</div>
@@ -1788,7 +1788,7 @@
       </section>
       <section class="ws-live-aux-panel ops-live-aux-panel" id="opsWsLiveAuxPanel" aria-labelledby="wsLiveAuxTitle">
           <div class="ws-live-aux-head">
-            <div><h2 id="opsWsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states from the Activity API · separate from scheduled activities.</p></div>
+            <div><h2 id="opsWsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states compared with published CCAC break and lunch slots.</p></div>
             <div class="ws-live-aux-meta"><span id="opsWsLiveAuxConnection" class="ws-live-aux-connection">Waiting for data</span><span id="opsWsLiveAuxUpdated">Not yet refreshed</span><button type="button" id="opsWsLiveAuxRefresh" class="secondary">Refresh</button></div>
           </div>
           <div class="ws-live-aux-kpis">
@@ -1801,8 +1801,8 @@
           </div>
           <div class="ws-live-aux-table-wrap">
             <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
-              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th></tr></thead>
-              <tbody id="opsWsLiveAuxBody"><tr><td colspan="6" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
+              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>AUX COMPLIANCE · CCAC</th></tr></thead>
+              <tbody id="opsWsLiveAuxBody"><tr><td colspan="7" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
             </table>
           </div>
           <div class="ws-live-aux-foot" id="opsWsLiveAuxFoot">Read-only monitoring. Scheduled activities above remain unchanged.</div>
@@ -11248,7 +11248,7 @@ if(nav)nav.addEventListener('click',()=>{
 })();
 </script>
 
-<script>window.WORKSYNC_BUILD_ID="BD-DEMO-R5-PARTIAL-ACTIVITY-20261215";</script>
+<script>window.WORKSYNC_BUILD_ID="BD-CCAC-AUX-COMPLIANCE-R1-20261230";</script>
 
 <script id="worksync-performance-telemetry">
 /* WorkSync lightweight performance telemetry. No request bodies, auth headers, query strings, or user data are recorded. */
@@ -11314,6 +11314,13 @@ if(nav)nav.addEventListener('click',()=>{
 .ws-live-aux-foot{margin-top:9px;color:#8592a1;font-size:10px}
 @media(max-width:850px){.ws-live-aux-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.ws-live-aux-head{display:block}.ws-live-aux-meta{margin-top:10px}}
 @media(max-width:480px){.ws-live-aux-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.ws-aux-compliance{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 9px;font-size:11px;font-weight:800;white-space:nowrap;background:#f1f5f9;color:#475569}
+.ws-aux-compliance.ok{background:#e8f7ef;color:#087443}
+.ws-aux-compliance.over{background:#fee2e2;color:#b42318}
+.ws-aux-compliance.warn{background:#fff4df;color:#9a5b00}
+.ws-aux-compliance.na{background:#f1f5f9;color:#64748b}
+.ws-aux-over-row{background:#fff7f7!important}
 </style>
 
 <script id="worksync-live-aux-monitor-restoration-js">
@@ -11329,7 +11336,46 @@ if(nav)nav.addEventListener('click',()=>{
   const el=id=>document.getElementById(id);
   const id=(p,s)=>p==='ws'?s:p+(s[0].toUpperCase()+s.slice(1));
   function duration(value){const t=Date.parse(value||'');if(!Number.isFinite(t))return '—';let n=Math.max(0,Math.floor((Date.now()-t)/1000));return [Math.floor(n/3600),Math.floor(n%3600/60),n%60].map(v=>String(v).padStart(2,'0')).join(':');}
-  function paint(p,rows){
+  function elapsedSeconds(value){const t=Date.parse(value||'');return Number.isFinite(t)?Math.max(0,Math.floor((Date.now()-t)/1000)):null;}
+  function phtMinutesFromIso(value){const d=new Date(value);if(!Number.isFinite(d.getTime()))return null;const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(d);return Number(parts.find(x=>x.type==='hour')?.value||0)*60+Number(parts.find(x=>x.type==='minute')?.value||0);}
+  function auxKind(row){const raw=[row.aux_code,row.current_status,row.aux_label].join(' ').toLowerCase();if(raw.includes('break'))return 'break';if(raw.includes('lunch'))return 'lunch';if(raw.includes('wrap')||raw.includes('acw'))return 'acw';if(raw.includes('documentation')||raw.includes('bop doc'))return 'bop_doc';if(raw.includes('auto call off')||raw.includes('autocalloff'))return 'auto_call_off';if(/\bbop\b/.test(raw))return 'bop';return '';}
+  function activityKind(value){const raw=String(value||'').toLowerCase();if(raw.includes('break'))return 'break';if(raw.includes('lunch'))return 'lunch';return '';}
+  function scheduleTimeMinutes(value){if(typeof wfmTimeToMinutes==='function'){const n=wfmTimeToMinutes(value);if(n!=null&&Number.isFinite(n))return n;}const m=String(value||'').match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);if(!m)return null;let h=Number(m[1]),minute=Number(m[2]);if(m[3]){const ap=m[3].toUpperCase();if(ap==='PM'&&h!==12)h+=12;if(ap==='AM'&&h===12)h=0;}return h*60+minute;}
+  function complianceFor(row,activityMap,scheduleAvailable){
+    // CCAC scheduled break/lunch compliance is measured against the published slot END,
+    // not a fresh allowance starting when the agent enters AUX.
+    if(String(row.lob||'').toUpperCase().indexOf('CCAC')<0)return {text:'Not in CCAC scope',kind:'na',over:false};
+    const kind=auxKind(row);if(!kind)return {text:'—',kind:'na',over:false};
+    const elapsed=elapsedSeconds(row.state_since);if(elapsed==null)return {text:'Timer unavailable',kind:'warn',over:false};
+    const timedLimits={acw:{label:'ACW',seconds:120},bop_doc:{label:'BOP DOC',seconds:120},auto_call_off:{label:'AUTO CALL OFF',seconds:60}};
+    if(timedLimits[kind]){const rule=timedLimits[kind],excess=elapsed-rule.seconds;if(excess>0)return {text:`OVER ${rule.label} · +${Math.ceil(excess/60)}m`,kind:'over',over:true};return {text:`Within ${rule.label} · ${Math.ceil((rule.seconds-elapsed)/60)}m left`,kind:'ok',over:false};}
+    if(kind==='bop')return {text:'Offphone · no timed limit',kind:'na',over:false};
+    if(!scheduleAvailable)return {text:'Schedule unavailable',kind:'warn',over:false};
+    const items=(activityMap.get(String(row.employee_id))||[]).filter(a=>activityKind(a.activity_type)===kind);
+    if(!items.length)return {text:'Unscheduled '+kind,kind:'warn',over:false};
+    const started=phtMinutesFromIso(row.state_since);if(started==null)return {text:'Timer unavailable',kind:'warn',over:false};
+    let candidate=null,best=Infinity;
+    for(const a of items){
+      const aStart=scheduleTimeMinutes(a.start_time),aEnd=scheduleTimeMinutes(a.end_time);if(aStart==null||aEnd==null)continue;
+      let span=aEnd-aStart;if(span<=0)span+=1440;
+      let diff=Math.abs(started-aStart);diff=Math.min(diff,1440-diff);
+      if(diff<best){best=diff;candidate={start:aStart,end:aEnd,span,diff};}
+    }
+    // Avoid assigning an AUX to a different break/lunch slot several hours away.
+    if(!candidate||candidate.diff>60)return {text:'Unscheduled '+kind,kind:'warn',over:false};
+    const nowParts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).formatToParts(new Date());
+    const nowMinute=Number(nowParts.find(x=>x.type==='hour')?.value||0)*60+Number(nowParts.find(x=>x.type==='minute')?.value||0);
+    const nowSecond=Number(nowParts.find(x=>x.type==='second')?.value||0);
+    let endMinute=candidate.end;
+    // Handle a scheduled activity that crosses midnight.
+    if(candidate.end<=candidate.start&&nowMinute<candidate.start)endMinute+=1440;
+    let currentMinute=nowMinute;if(endMinute>=1440&&nowMinute<candidate.start)currentMinute+=1440;
+    const secondsPast=(currentMinute-endMinute)*60+nowSecond;
+    if(secondsPast>0){const mins=Math.ceil(secondsPast/60);return {text:`OVER${kind==='break'?'BREAK':' LUNCH'} · +${mins}m`,kind:'over',over:true};}
+    const remaining=Math.ceil(Math.max(0,-secondsPast)/60);
+    return {text:`Within schedule · ${remaining}m left`,kind:'ok',over:false};
+  }
+  function paint(p,rows,activityMap,scheduleAvailable){
     const selected=p==='ws'?String(wfmCommandState?.selectedBranch||'ALL').toUpperCase():'ALL';
     const filtered=selected==='ALL'?rows:rows.filter(r=>String(r.lob||'').toUpperCase()===selected);
     const counts={available:0,on_call:0,break:0,lunch:0,other:0};
@@ -11337,12 +11383,13 @@ if(nav)nav.addEventListener('click',()=>{
     const values={total:filtered.length,available:counts.available,calls:counts.on_call,break:counts.break,lunch:counts.lunch,other:counts.other};
     Object.entries(values).forEach(([k,v])=>{const n=el(id(p,'wsAux'+({total:'Total',available:'Available',calls:'Calls',break:'Break',lunch:'Lunch',other:'Other'}[k])));if(n)n.textContent=String(v);});
     const body=el(id(p,'wsLiveAuxBody'));if(!body)return;
-    body.innerHTML=filtered.length?filtered.map(r=>{const st=String(r.current_status||'other').toLowerCase(),label=String(r.aux_label||labels[st]||labels.other);return `<tr data-state-since="${escapeHtml(r.state_since||'')}"><td>${escapeHtml(r.name||'—')}</td><td>${escapeHtml(r.employee_id||'—')}</td><td>${escapeHtml(r.lob||'—')}</td><td>${escapeHtml(r.team_leader||'—')}</td><td><span class="ws-aux-status" style="--aux-dot:${colors[st]||colors.other}">${escapeHtml(label)}</span></td><td>${duration(r.state_since)}</td></tr>`;}).join(''):'<tr><td colspan="6" class="ws-live-aux-empty">No live AUX state records are currently available for this view.</td></tr>';
+    body.innerHTML=filtered.length?filtered.map(r=>{const st=String(r.current_status||'other').toLowerCase(),label=String(r.aux_label||labels[st]||labels.other),comp=complianceFor(r,activityMap,scheduleAvailable);return `<tr data-state-since="${escapeHtml(r.state_since||'')}" class="${comp.over?'ws-aux-over-row':''}"><td>${escapeHtml(r.name||'—')}</td><td>${escapeHtml(r.employee_id||'—')}</td><td>${escapeHtml(r.lob||'—')}</td><td>${escapeHtml(r.team_leader||'—')}</td><td><span class="ws-aux-status" style="--aux-dot:${colors[st]||colors.other}">${escapeHtml(label)}</span></td><td>${duration(r.state_since)}</td><td><span class="ws-aux-compliance ${comp.kind}">${escapeHtml(comp.text)}</span></td></tr>`;}).join(''):'<tr><td colspan="7" class="ws-live-aux-empty">No live AUX state records are currently available for this view.</td></tr>';
     const conn=el(id(p,'wsLiveAuxConnection'));if(conn){conn.textContent='LIVE · API connected';conn.className='ws-live-aux-connection ok';}
     const updated=el(id(p,'wsLiveAuxUpdated'));if(updated)updated.textContent='Updated '+new Date().toLocaleTimeString('en-US',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit',second:'2-digit'})+' PHT';
-    const foot=el(id(p,'wsLiveAuxFoot'));if(foot)foot.textContent=`${filtered.length} agent state record${filtered.length===1?'':'s'} returned. Refreshes every 30 seconds while this workspace is open.`;
+    const overCount=filtered.filter(r=>complianceFor(r,activityMap,scheduleAvailable).over).length;
+    const foot=el(id(p,'wsLiveAuxFoot'));if(foot)foot.textContent=`${filtered.length} agent state record${filtered.length===1?'':'s'} returned · ${overCount} CCAC over-allowance alert${overCount===1?'':'s'}. Schedule-based AUX compliance refreshes every 30 seconds.`;
   }
-  function errorPanel(p,error){const c=el(id(p,'wsLiveAuxConnection'));if(c){c.textContent='API ERROR';c.className='ws-live-aux-connection error';}const b=el(id(p,'wsLiveAuxBody'));if(b)b.innerHTML=`<tr><td colspan="6" class="ws-live-aux-empty">${escapeHtml(error.message||String(error))}</td></tr>`;const f=el(id(p,'wsLiveAuxFoot'));if(f)f.textContent='Live AUX monitoring could not be refreshed.';}
+  function errorPanel(p,error){const c=el(id(p,'wsLiveAuxConnection'));if(c){c.textContent='API ERROR';c.className='ws-live-aux-connection error';}const b=el(id(p,'wsLiveAuxBody'));if(b)b.innerHTML=`<tr><td colspan="7" class="ws-live-aux-empty">${escapeHtml(error.message||String(error))}</td></tr>`;const f=el(id(p,'wsLiveAuxFoot'));if(f)f.textContent='Live AUX monitoring could not be refreshed.';}
   window.loadLiveAuxMonitor=async function(){
     const role=String(currentProfile?.role||'').toLowerCase();const visible=panels.filter(p=>el(p.id)&&((p.scope==='wfm'&&['admin','wfm'].includes(role))||(p.scope==='tl'&&role==='tl')||(p.scope==='ops'&&['ops','ops_om'].includes(role))));
     if(requestBusy||!visible.length)return;requestBusy=true;
@@ -11350,10 +11397,25 @@ if(nav)nav.addEventListener('click',()=>{
     try{const {data:{session}={}}=await sb.auth.getSession();if(!session?.access_token)throw new Error('WorkSync session expired. Sign in again.');
       const response=await fetch(endpoint,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`,apikey:SUPABASE_KEY},body:JSON.stringify({action:'get_activity'})});
       const data=await response.json().catch(()=>({}));if(!response.ok||data.success===false)throw new Error(data.error||`Activity API returned HTTP ${response.status}.`);
-      const agents=Array.isArray(data.agents)?data.agents:[];visible.forEach(p=>paint(p.prefix,agents));
+      const agents=Array.isArray(data.agents)?data.agents:[];
+      const ccacAgents=agents.filter(r=>String(r.lob||'').toUpperCase().includes('CCAC'));
+      const activityMap=new Map();let scheduleAvailable=false;
+      if(ccacAgents.length){
+        const today=phtDate();
+        const {data:versions,error:versionError}=await sb.from('schedule_versions').select('id,lob,week_start,week_end,published_at').eq('status','published').lte('week_start',today).gte('week_end',today).order('week_start',{ascending:false}).order('published_at',{ascending:false});
+        if(versionError)throw versionError;
+        const ccacVersionIds=(versions||[]).filter(v=>branchKeyFromLabel(v.lob)==='CCAC').map(v=>v.id).filter(Boolean);
+        const employeeIds=ccacAgents.map(r=>String(r.employee_id)).filter(Boolean);
+        let scheduleRows=[];
+        if(ccacVersionIds.length&&employeeIds.length){const {data:schedules,error:scheduleError}=await sb.from('schedules').select('id,employee_id,schedule_date,schedule_status').in('schedule_version_id',ccacVersionIds).eq('schedule_date',today).in('employee_id',employeeIds);if(scheduleError)throw scheduleError;scheduleRows=schedules||[];}
+        const scheduleIds=scheduleRows.filter(r=>String(r.schedule_status||'').toUpperCase()==='WORKING').map(r=>r.id).filter(Boolean);
+        if(scheduleIds.length){const {data:activities,error:activityError}=await sb.from('schedule_activities').select('schedule_id,activity_type,start_time,end_time').in('schedule_id',scheduleIds).order('start_time');if(activityError)throw activityError;const employeeBySchedule=new Map(scheduleRows.map(r=>[String(r.id),String(r.employee_id)]));(activities||[]).forEach(a=>{const eid=employeeBySchedule.get(String(a.schedule_id));if(!eid)return;if(!activityMap.has(eid))activityMap.set(eid,[]);activityMap.get(eid).push(a);});}
+        scheduleAvailable=ccacVersionIds.length>0;
+      }
+      visible.forEach(p=>paint(p.prefix,agents,activityMap,scheduleAvailable));
     }catch(error){visible.forEach(p=>errorPanel(p.prefix,error));console.error('[WorkSync Live AUX Monitor]',error);}finally{requestBusy=false;}
   };
-  window.startLiveAuxMonitorPolling=function(){if(pollingTimer)clearInterval(pollingTimer);pollingTimer=setInterval(()=>{if(document.visibilityState!=='visible')return;const active=panels.some(p=>el(p.id)?.closest('.view.active'));if(active)window.loadLiveAuxMonitor();panels.forEach(p=>{const b=el(id(p.prefix,'wsLiveAuxBody'));b?.querySelectorAll('tr[data-state-since]').forEach(tr=>{const cells=tr.querySelectorAll('td');if(cells.length===6)cells[5].textContent=duration(tr.dataset.stateSince);});});},30000);};
+  window.startLiveAuxMonitorPolling=function(){if(pollingTimer)clearInterval(pollingTimer);pollingTimer=setInterval(()=>{if(document.visibilityState!=='visible')return;const active=panels.some(p=>el(p.id)?.closest('.view.active'));if(active)window.loadLiveAuxMonitor();panels.forEach(p=>{const b=el(id(p.prefix,'wsLiveAuxBody'));b?.querySelectorAll('tr[data-state-since]').forEach(tr=>{const cells=tr.querySelectorAll('td');if(cells.length>=6)cells[5].textContent=duration(tr.dataset.stateSince);});});},30000);};
   document.addEventListener('click',e=>{if(e.target?.id==='wsLiveAuxRefresh'||e.target?.id==='tlWsLiveAuxRefresh'||e.target?.id==='opsWsLiveAuxRefresh')window.loadLiveAuxMonitor();if(e.target?.closest?.('#wfmBranchBar .wfm-branch-btn'))setTimeout(()=>window.loadLiveAuxMonitor(),0);});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')window.loadLiveAuxMonitor();});
 })();
