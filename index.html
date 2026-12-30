@@ -311,6 +311,19 @@
 }
 </style>
 
+
+<style id="worksync-ignite-brand-theme">
+/* Ignite is a separate HGS LOB. Theme is activated only for an Ignite-scoped authenticated TL. */
+body.ignite-mode{--ignite:#f28c28;--ignite-deep:#a94d08;--ignite-soft:#fff2e5;--ignite-ink:#542706;}
+body.ignite-mode #topBar,body.ignite-mode .topbar{background:#24170f !important;border-bottom:3px solid var(--ignite) !important;}
+body.ignite-mode #brandContext{color:#ffc184 !important;}
+body.ignite-mode #tlHomeView .tl-hero,body.ignite-mode #tlHomeView .tl-team-hero,body.ignite-mode #tlHomeView .tl-schedule-hero{background:linear-gradient(115deg,#71320a,#d96b13 58%,#f28c28) !important;border-color:#f28c28 !important;}
+body.ignite-mode #tlHomeView .tl-stat-card strong,body.ignite-mode #tlHomeView .tl-stat-value{color:#b9570b !important;}
+body.ignite-mode #tlHomeView button.active,body.ignite-mode #tlHomeView button[aria-pressed="true"]{background:var(--ignite-soft) !important;border-color:var(--ignite) !important;color:var(--ignite-deep) !important;}
+body.ignite-mode #tlHomeView :is(button,a):focus-visible{outline-color:var(--ignite) !important;}
+body.ignite-mode #tlHomeView .section-kicker,body.ignite-mode #tlHomeView .eyebrow{color:var(--ignite-deep) !important;}
+</style>
+
 </head>
 <body>
 
@@ -2798,9 +2811,9 @@ window.WorkSyncEnvironment = (() => {
 // Ignite is a separate enterprise branch using the IGNITE roster/schedule key.
 const WORKSYNC_LOB_KEY = "CCAC";
 const WORKSYNC_BRANCHES = [
-  {key:"CCAC", label:"CCAC CCAC"},
-  {key:"CMIP", label:"CCAC CMIP"},
-  {key:"CDI",  label:"CCAC CDI"},
+  {key:"CCAC", label:"CCAC"},
+  {key:"CMIP", label:"CMIP"},
+  {key:"CDI",  label:"CDI"},
   {key:"IGNITE", label:"IGNITE"}
 ];
 function branchLabel(key){
@@ -3467,7 +3480,7 @@ function roleTitle(role, displayName){
   // Beta 1: permission role and displayed job title are kept separate.
   // WFM is the workforce role; "workforce" is not a second role.
   if(r==="user") return "Agent";
-  if(r==="tl") return "OPS TL";
+  if(r==="tl") return currentProfile?.lob && branchKeyFromLabel(currentProfile.lob)==="IGNITE" ? "IGNITE TL" : (currentBranches?.length===1 && currentBranches[0]==="IGNITE" ? "IGNITE TL" : "TEAM LEADER");
   if(r==="ops" || r==="ops_om" || n.includes("bienvenido")) return "Ops OM";
   if(r==="wfm") return "WFM";
   if(r==="admin") return "Admin";
@@ -3538,7 +3551,7 @@ function accessNorm(v){return cleanText(v).toLowerCase();}
 function accessRoleFromProfile(p){
   const r=String(p?.role||"").toLowerCase();
   if(r==="user")return "Agent";
-  if(r==="tl")return "OPS TL";
+  if(r==="tl")return p?.lob && branchKeyFromLabel(p.lob)==="IGNITE" ? "IGNITE TL" : "TEAM LEADER";
   if(r==="ops"||r==="ops_om")return "Ops OM";
   if(r==="wfm")return "WFM";
   if(r==="admin")return "Admin";
@@ -3937,7 +3950,7 @@ async function loadSession(){
 async function showApp(user,preferredView=null){
   currentUser=user;
   WorkSyncStartupMetrics.mark("profile_started");
-  const {data:profile,error}=await sb.from("profiles").select("employee_id,display_name,role").eq("id",user.id).single();
+  const {data:profile,error}=await sb.from("profiles").select("id,employee_id,display_name,role").eq("id",user.id).single();
   WorkSyncStartupMetrics.mark("profile_complete");
   if(error||!profile){
     // Sandbox fallback: if the app is routed to Neon Sandbox and profile lookup
@@ -3983,7 +3996,7 @@ async function showApp(user,preferredView=null){
   currentProfile=profile;
   const profileRole=String(profile.role||"").toLowerCase();
   const isOpsProfile=profileRole==="ops"||profileRole==="ops_om"||String(profile.display_name||"").trim().toLowerCase().includes("bienvenido");
-  if(isOpsProfile) currentBranches=await loadUserBranches(user.id);
+  if(isOpsProfile || profileRole==="tl") currentBranches=await loadUserBranches(user.id);
   else currentBranches=allBranchKeys();
   WorkSyncStartupMetrics.mark("branch_scope_complete");
 
@@ -4000,7 +4013,7 @@ async function showApp(user,preferredView=null){
   const pr=String(profile.role||"").toLowerCase();
   $("brandContext").textContent=
     pr==="user"?"CONCEPCION CARRIER · Agent Home · Alpha 10":
-    pr==="tl"?"CONCEPCION CARRIER · TL Home · Alpha 10":
+    pr==="tl"?(currentBranches.length===1 && currentBranches[0]==="IGNITE"?"IGNITE · TEAM LEADER · Alpha 10":"HGS · TEAM LEADER · Alpha 10") :
     (pr==="ops"||pr==="ops_om"||String(profile.display_name||"").toLowerCase().includes("bienvenido"))?"CONCEPCION CARRIER · Ops Home · Alpha 10":
     pr==="wfm"?"CONCEPCION CARRIER · WFM Home · Alpha 10":
     "CONCEPCION CARRIER · Admin Home · Alpha 10";
@@ -4131,7 +4144,7 @@ async function loadTLHome(){
   // TL membership is roster-driven. A TL may supervise multiple branches,
   // and the TL does not need a personal roster row for this to work.
   const {data:allRoster,error:re}=await sb.from("roster")
-    .select("employee_id,name,group_name,subgroup,team_leader,site,lob,active")
+    .select("employee_id,name,group_name,subgroup,team_leader,team_leader_profile_id,site,lob,active")
     .eq("active",true).order("name");
   if(re){
     tlTeamRows=[];tlTeamBranches=[];tlTeamVersions=[];
@@ -4142,10 +4155,14 @@ async function loadTLHome(){
     return;
   }
 
-  const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
+  const {data:tlProfiles}=await sb.from("profiles").select("id,display_name").eq("role","tl").order("display_name");
   const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
   const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
+  const hasExplicitTLLink=(allRoster||[]).some(m=>Object.prototype.hasOwnProperty.call(m,"team_leader_profile_id"));
   const members=(allRoster||[]).filter(m=>{
+    if(m.team_leader_profile_id) return String(m.team_leader_profile_id)===String(currentProfile.id);
+    // Keep legacy name-based assignment for existing non-Ignite LOBs only. Ignite uses profile-ID assignment.
+    if(branchKeyFromLabel(m.lob)==="IGNITE" || hasExplicitTLLink) return false;
     const source=cleanText(m.team_leader);
     if(!source)return false;
     return (resolveMasterTL(source,leaders).name||source)===currentTL;
@@ -4153,6 +4170,7 @@ async function loadTLHome(){
 
   tlTeamBranches=[...new Set(members.map(m=>branchKeyFromLabel(m.lob)).filter(b=>allBranchKeys().includes(b)))]
     .sort((a,b)=>allBranchKeys().indexOf(a)-allBranchKeys().indexOf(b));
+  document.body.classList.toggle("ignite-mode",tlTeamBranches.length===1 && tlTeamBranches[0]==="IGNITE");
   const scopeText=tlTeamBranches.length?tlTeamBranches.map(branchLabel).join(" + "):"No mapped branch";
   const tlBrand=tlTeamBranches.length===1 && tlTeamBranches[0]==="IGNITE" ? "IGNITE · TEAM LEADER" : "HGS · TEAM LEADER";
   $("tlSubheading").textContent=`${tlBrand} · ${scopeText}`;
@@ -4430,10 +4448,14 @@ async function loadTLRoster(){
     return;
   }
 
-  const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
+  const {data:tlProfiles}=await sb.from("profiles").select("id,display_name").eq("role","tl").order("display_name");
   const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
   const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
+  const hasExplicitTLLink=(allRoster||[]).some(m=>Object.prototype.hasOwnProperty.call(m,"team_leader_profile_id"));
   const members=(allRoster||[]).filter(m=>{
+    if(m.team_leader_profile_id) return String(m.team_leader_profile_id)===String(currentProfile.id);
+    // Keep legacy name-based assignment for existing non-Ignite LOBs only. Ignite uses profile-ID assignment.
+    if(branchKeyFromLabel(m.lob)==="IGNITE" || hasExplicitTLLink) return false;
     const source=cleanText(m.team_leader);
     if(!source)return false;
     return (resolveMasterTL(source,leaders).name||source)===currentTL;
