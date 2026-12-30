@@ -318,6 +318,11 @@ body.ignite-theme .pill,body.ignite-theme .home-pill{border-color:#f0a45f!import
 body.ignite-theme .nav-item.active,body.ignite-theme .sidebar a.active{border-left-color:#f28c28!important;background:#fff0df!important;color:#8a430d!important;}
 body.ignite-theme .primary,body.ignite-theme button.primary,body.ignite-theme .btn-primary{background:linear-gradient(135deg,#f7a23d,#df7419)!important;border-color:#df7419!important;color:#211306!important;}
 body.ignite-theme .section-kicker,body.ignite-theme .eyebrow{color:#d96b12!important;}
+body.ignite-theme .stat-card .stat-value,body.ignite-theme .metric-value{color:#d96b12!important;}
+body.ignite-theme .card,body.ignite-theme .panel,body.ignite-theme .dashboard-card{--ws-accent:#f28c28;}
+body.ignite-theme .nav-item:hover,body.ignite-theme .sidebar a:hover{background:#fff5e9!important;color:#8a430d!important;}
+body.ignite-theme .tab.active,body.ignite-theme .filter-chip.active{border-color:#f28c28!important;background:#fff0df!important;color:#8a430d!important;}
+body.ignite-theme .status-dot,body.ignite-theme .accent-bar{background:#f28c28!important;}
 </style>
 
 </head>
@@ -3495,11 +3500,13 @@ function effectiveBranch(){
   
 function currentUserLob(){
   const p=currentProfile||{};
-  const direct=branchKeyFromLabel(p.lob||p.branch||p.business_unit||p.account_lob);
+  const direct=branchKeyFromLabel(p.lob||p.branch||p.business_unit||p.account_lob||p.assigned_lob);
   if(direct && allBranchKeys().includes(direct)) return direct;
-  const mapped=(currentBranches||[]).map(branchKeyFromLabel).find(x=>x && allBranchKeys().includes(x));
-  if(mapped) return mapped;
-  return null;
+  // currentBranches is an authorization scope for Ops, not a user's LOB.
+  // A role with access to every branch must never be branded as the first branch.
+  const explicit=(p.resolved_lob||p.team_lob||p.roster_lob);
+  const resolved=branchKeyFromLabel(explicit);
+  return resolved && allBranchKeys().includes(resolved) ? resolved : null;
 }
 function applyLobTheme(){
   const lob=currentUserLob();
@@ -4012,7 +4019,8 @@ async function showApp(user,preferredView=null){
     return;
   }
 
-  currentProfile=profile;
+  currentProfile={...profile,id:profile.id||user.id,email:profile.email||user.email};
+  profile=currentProfile;
   const profileRole=String(profile.role||"").toLowerCase();
   const isOpsProfile=profileRole==="ops"||profileRole==="ops_om"||String(profile.display_name||"").trim().toLowerCase().includes("bienvenido");
   if(isOpsProfile) currentBranches=await loadUserBranches(user.id);
@@ -4030,8 +4038,8 @@ async function showApp(user,preferredView=null){
   $("who").textContent=`Signed in as ${profile.display_name||user.email}`;
   $("headerTitle").textContent=friendly;
   const pr=String(profile.role||"").toLowerCase();
-  const profileLob=branchKeyFromLabel(profile.lob||profile.branch||profile.business_unit||profile.account_lob);
-  const brandLob=profileLob||((currentBranches||[]).map(branchKeyFromLabel).includes("IGNITE")?"IGNITE":null);
+  const profileLob=branchKeyFromLabel(profile.lob||profile.branch||profile.business_unit||profile.account_lob||profile.assigned_lob);
+  const brandLob=profileLob && allBranchKeys().includes(profileLob) ? profileLob : null;
   const brandPrefix=brandLob==="IGNITE"?"IGNITE":"CONCEPCION CARRIER";
   $("brandContext").textContent=
     pr==="user"?`${brandPrefix} · Agent Home · Alpha 10`:
@@ -4167,7 +4175,7 @@ async function loadTLHome(){
   // TL membership is roster-driven. A TL may supervise multiple branches,
   // and the TL does not need a personal roster row for this to work.
   const {data:allRoster,error:re}=await sb.from("roster")
-    .select("employee_id,name,group_name,subgroup,team_leader,site,lob,active")
+    .select("employee_id,name,group_name,subgroup,team_leader,team_leader_profile_id,site,lob,active")
     .eq("active",true).order("name");
   if(re){
     tlTeamRows=[];tlTeamBranches=[];tlTeamVersions=[];
@@ -4181,7 +4189,8 @@ async function loadTLHome(){
   const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
   const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
   const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
-  const members=(allRoster||[]).filter(m=>{
+  const profileLinked=(allRoster||[]).filter(m=>String(m.team_leader_profile_id||"")===String(currentProfile.id||""));
+  const members=profileLinked.length ? profileLinked : (allRoster||[]).filter(m=>{
     const source=cleanText(m.team_leader);
     if(!source)return false;
     return (resolveMasterTL(source,leaders).name||source)===currentTL;
@@ -4190,7 +4199,10 @@ async function loadTLHome(){
   tlTeamBranches=[...new Set(members.map(m=>branchKeyFromLabel(m.lob)).filter(b=>allBranchKeys().includes(b)))]
     .sort((a,b)=>allBranchKeys().indexOf(a)-allBranchKeys().indexOf(b));
   const scopeText=tlTeamBranches.length?tlTeamBranches.map(branchLabel).join(" + "):"No mapped branch";
-  $("tlSubheading").textContent=`${tlTeamBranches.includes("IGNITE")?"IGNITE": "CCAC"} · OPS TL · ${scopeText}`;
+  if(tlTeamBranches.length===1) currentProfile.resolved_lob=tlTeamBranches[0];
+  applyLobTheme();
+  const leadPrefix=tlTeamBranches.includes("IGNITE")?"IGNITE":(tlTeamBranches.length===1?branchLabel(tlTeamBranches[0]):"HGS");
+  $("tlSubheading").textContent=`${leadPrefix} · OPS TL · ${scopeText}`;
 
   const today=phtDate();
   const {data:versions,error:ve}=await sb.from("schedule_versions")
@@ -4468,7 +4480,8 @@ async function loadTLRoster(){
   const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
   const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
   const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
-  const members=(allRoster||[]).filter(m=>{
+  const profileLinked=(allRoster||[]).filter(m=>String(m.team_leader_profile_id||"")===String(currentProfile.id||""));
+  const members=profileLinked.length ? profileLinked : (allRoster||[]).filter(m=>{
     const source=cleanText(m.team_leader);
     if(!source)return false;
     return (resolveMasterTL(source,leaders).name||source)===currentTL;
