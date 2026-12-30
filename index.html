@@ -1274,13 +1274,13 @@
             <div><h2 id="wsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states compared with published CCAC break and lunch slots.</p></div>
             <div class="ws-live-aux-meta"><span id="wsLiveAuxConnection" class="ws-live-aux-connection">Waiting for data</span><span id="wsLiveAuxUpdated">Not yet refreshed</span><button type="button" id="wsLiveAuxRefresh" class="secondary">Refresh</button></div>
           </div>
-          <div class="ws-live-aux-kpis">
-            <div><strong id="wsAuxTotal">—</strong><span>Tracked agents</span></div>
-            <div><strong id="wsAuxAvailable">—</strong><span>Available</span></div>
-            <div><strong id="wsAuxCalls">—</strong><span>On call</span></div>
-            <div><strong id="wsAuxBreak">—</strong><span>Break</span></div>
-            <div><strong id="wsAuxLunch">—</strong><span>Lunch</span></div>
-            <div><strong id="wsAuxOther">—</strong><span>Other</span></div>
+          <div class="ws-live-aux-kpis" role="group" aria-label="Filter agents by live AUX status">
+            <button type="button" class="ws-aux-kpi is-active" data-aux-filter="all" aria-pressed="true"><strong id="wsAuxTotal">—</strong><span>Tracked agents</span></button>
+            <button type="button" class="ws-aux-kpi" data-aux-filter="available" aria-pressed="false"><strong id="wsAuxAvailable">—</strong><span>Available</span></button>
+            <button type="button" class="ws-aux-kpi" data-aux-filter="on_call" aria-pressed="false"><strong id="wsAuxCalls">—</strong><span>On call</span></button>
+            <button type="button" class="ws-aux-kpi" data-aux-filter="break" aria-pressed="false"><strong id="wsAuxBreak">—</strong><span>Break</span></button>
+            <button type="button" class="ws-aux-kpi" data-aux-filter="lunch" aria-pressed="false"><strong id="wsAuxLunch">—</strong><span>Lunch</span></button>
+            <button type="button" class="ws-aux-kpi" data-aux-filter="other" aria-pressed="false"><strong id="wsAuxOther">—</strong><span>Other</span></button>
           </div>
           <div class="ws-live-aux-table-wrap">
             <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
@@ -1749,13 +1749,13 @@
             <div><h2 id="tlWsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states compared with published CCAC break and lunch slots.</p></div>
             <div class="ws-live-aux-meta"><span id="tlWsLiveAuxConnection" class="ws-live-aux-connection">Waiting for data</span><span id="tlWsLiveAuxUpdated">Not yet refreshed</span><button type="button" id="tlWsLiveAuxRefresh" class="secondary">Refresh</button></div>
           </div>
-          <div class="ws-live-aux-kpis">
-            <div><strong id="tlWsAuxTotal">—</strong><span>Tracked agents</span></div>
-            <div><strong id="tlWsAuxAvailable">—</strong><span>Available</span></div>
-            <div><strong id="tlWsAuxCalls">—</strong><span>On call</span></div>
-            <div><strong id="tlWsAuxBreak">—</strong><span>Break</span></div>
-            <div><strong id="tlWsAuxLunch">—</strong><span>Lunch</span></div>
-            <div><strong id="tlWsAuxOther">—</strong><span>Other</span></div>
+          <div class="ws-live-aux-kpis" role="group" aria-label="Filter agents by live AUX status">
+            <button type="button" class="ws-aux-kpi is-active" data-aux-filter="all" aria-pressed="true"><strong id="tlWsAuxTotal">—</strong><span>Tracked agents</span></button>
+            <button type="button" class="ws-aux-kpi" data-aux-filter="available" aria-pressed="false"><strong id="tlWsAuxAvailable">—</strong><span>Available</span></button>
+            <button type="button" class="ws-aux-kpi" data-aux-filter="on_call" aria-pressed="false"><strong id="tlWsAuxCalls">—</strong><span>On call</span></button>
+            <button type="button" class="ws-aux-kpi" data-aux-filter="break" aria-pressed="false"><strong id="tlWsAuxBreak">—</strong><span>Break</span></button>
+            <button type="button" class="ws-aux-kpi" data-aux-filter="lunch" aria-pressed="false"><strong id="tlWsAuxLunch">—</strong><span>Lunch</span></button>
+            <button type="button" class="ws-aux-kpi" data-aux-filter="other" aria-pressed="false"><strong id="tlWsAuxOther">—</strong><span>Other</span></button>
           </div>
           <div class="ws-live-aux-table-wrap">
             <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
@@ -1791,13 +1791,13 @@
             <div><h2 id="opsWsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states compared with published CCAC break and lunch slots.</p></div>
             <div class="ws-live-aux-meta"><span id="opsWsLiveAuxConnection" class="ws-live-aux-connection">Waiting for data</span><span id="opsWsLiveAuxUpdated">Not yet refreshed</span><button type="button" id="opsWsLiveAuxRefresh" class="secondary">Refresh</button></div>
           </div>
-          <div class="ws-live-aux-kpis">
-            <div><strong id="opsWsAuxTotal">—</strong><span>Tracked agents</span></div>
-            <div><strong id="opsWsAuxAvailable">—</strong><span>Available</span></div>
-            <div><strong id="opsWsAuxCalls">—</strong><span>On call</span></div>
-            <div><strong id="opsWsAuxBreak">—</strong><span>Break</span></div>
-            <div><strong id="opsWsAuxLunch">—</strong><span>Lunch</span></div>
-            <div><strong id="opsWsAuxOther">—</strong><span>Other</span></div>
+          <div class="ws-live-aux-kpis" role="group" aria-label="Filter agents by live AUX status">
+            <button type="button" class="ws-aux-kpi is-active" data-aux-filter="all" aria-pressed="true"><strong id="opsWsAuxTotal">—</strong><span>Tracked agents</span></button>
+            <button type="button" class="ws-aux-kpi" data-aux-filter="available" aria-pressed="false"><strong id="opsWsAuxAvailable">—</strong><span>Available</span></button>
+            <button type="button" class="ws-aux-kpi" data-aux-filter="on_call" aria-pressed="false"><strong id="opsWsAuxCalls">—</strong><span>On call</span></button>
+            <button type="button" class="ws-aux-kpi" data-aux-filter="break" aria-pressed="false"><strong id="opsWsAuxBreak">—</strong><span>Break</span></button>
+            <button type="button" class="ws-aux-kpi" data-aux-filter="lunch" aria-pressed="false"><strong id="opsWsAuxLunch">—</strong><span>Lunch</span></button>
+            <button type="button" class="ws-aux-kpi" data-aux-filter="other" aria-pressed="false"><strong id="opsWsAuxOther">—</strong><span>Other</span></button>
           </div>
           <div class="ws-live-aux-table-wrap">
             <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
@@ -11301,7 +11301,10 @@ if(nav)nav.addEventListener('click',()=>{
 .ws-live-aux-connection.ok{background:#e8f7ef;color:#168354}.ws-live-aux-connection.error{background:#fff0ef;color:#bd3c35}
 .ws-live-aux-meta button{padding:7px 11px;border:1px solid #d7e1eb;border-radius:8px;background:#fff;color:#17324f;font-size:10px;font-weight:800;cursor:pointer}
 .ws-live-aux-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin-bottom:13px}
-.ws-live-aux-kpis>div{padding:10px 12px;border:1px solid #e4ebf1;border-radius:10px;background:#f8fafc;min-width:0}
+.ws-live-aux-kpis>.ws-aux-kpi{appearance:none;text-align:left;width:100%;padding:10px 12px;border:1px solid #e4ebf1;border-radius:10px;background:#f8fafc;min-width:0;cursor:pointer;color:inherit;transition:border-color .15s ease,background .15s ease,box-shadow .15s ease}
+.ws-live-aux-kpis>.ws-aux-kpi:hover{border-color:#8eb9d8;background:#f1f7fb}
+.ws-live-aux-kpis>.ws-aux-kpi.is-active{border-color:#1687bd;background:#eaf5fb;box-shadow:inset 0 0 0 1px #1687bd}
+.ws-live-aux-kpis>.ws-aux-kpi:focus-visible{outline:2px solid #1687bd;outline-offset:2px}
 .ws-live-aux-kpis strong{display:block;color:#17324f;font-size:22px;line-height:1.1;font-weight:900;font-variant-numeric:tabular-nums}
 .ws-live-aux-kpis span{display:block;margin-top:5px;color:#738398;font-size:10px;font-weight:750}
 .ws-live-aux-table-wrap{overflow:auto;border:1px solid #e2e9ef;border-radius:10px}
@@ -11349,7 +11352,7 @@ if(nav)nav.addEventListener('click',()=>{
 
 <script id="worksync-live-aux-monitor-restoration-js">
 (function(){
-  const endpoint='/api/worksync-activity'; let pollingTimer=null, requestBusy=false;
+  const endpoint='/api/worksync-activity'; let pollingTimer=null, requestBusy=false; const activeFilters={ws:'all',tl:'all',ops:'all'};
   const panels=[
     {prefix:'ws',id:'wsLiveAuxPanel',scope:'wfm'},
     {prefix:'tl',id:'tlWsLiveAuxPanel',scope:'tl'},
@@ -11401,7 +11404,11 @@ if(nav)nav.addEventListener('click',()=>{
     const values={total:filtered.length,available:counts.available,calls:counts.on_call,break:counts.break,lunch:counts.lunch,other:counts.other};
     Object.entries(values).forEach(([k,v])=>{const n=el(id(p,'wsAux'+({total:'Total',available:'Available',calls:'Calls',break:'Break',lunch:'Lunch',other:'Other'}[k])));if(n)n.textContent=String(v);});
     const body=el(id(p,'wsLiveAuxBody'));if(!body)return;
-    body.innerHTML=filtered.length?filtered.map(r=>{const st=String(r.current_status||'other').toLowerCase(),label=String(r.aux_label||labels[st]||labels.other),comp=complianceFor(r,activityMap,scheduleAvailable);return `<tr data-state-since="${escapeHtml(r.state_since||'')}" class="${comp.over?'ws-aux-over-row':''}"><td>${escapeHtml(r.name||'—')}</td><td>${escapeHtml(r.employee_id||'—')}</td><td>${escapeHtml(r.lob||'—')}</td><td>${escapeHtml(r.team_leader||'—')}</td><td><span class="ws-aux-status" style="--aux-dot:${colors[st]||colors.other}">${escapeHtml(label)}</span></td><td>${duration(r.state_since)}</td><td><span class="ws-aux-compliance ${comp.kind}">${escapeHtml(comp.text)}</span></td></tr>`;}).join(''):'<tr><td colspan="7" class="ws-live-aux-empty">No live AUX state records are currently available for this view.</td></tr>';
+    const activeFilter=activeFilters[p]||'all';
+    const shown=activeFilter==='all'?filtered:filtered.filter(r=>{const st=String(r.current_status||'other').toLowerCase();if(activeFilter==='other')return !['available','on_call','break','lunch','logged_out'].includes(st);return st===activeFilter;});
+    const panel=el(p==='ws'?'wsLiveAuxPanel':p==='tl'?'tlWsLiveAuxPanel':'opsWsLiveAuxPanel');
+    panel?.querySelectorAll('.ws-aux-kpi').forEach(b=>{const active=b.dataset.auxFilter===activeFilter;b.classList.toggle('is-active',active);b.setAttribute('aria-pressed',String(active));});
+    body.innerHTML=shown.length?shown.map(r=>{const st=String(r.current_status||'other').toLowerCase(),label=String(r.aux_label||labels[st]||labels.other),comp=complianceFor(r,activityMap,scheduleAvailable);return `<tr data-state-since="${escapeHtml(r.state_since||'')}" class="${comp.over?'ws-aux-over-row':''}"><td>${escapeHtml(r.name||'—')}</td><td>${escapeHtml(r.employee_id||'—')}</td><td>${escapeHtml(r.lob||'—')}</td><td>${escapeHtml(r.team_leader||'—')}</td><td><span class="ws-aux-status" style="--aux-dot:${colors[st]||colors.other}">${escapeHtml(label)}</span></td><td>${duration(r.state_since)}</td><td><span class="ws-aux-compliance ${comp.kind}">${escapeHtml(comp.text)}</span></td></tr>`;}).join(''):'<tr><td colspan="7" class="ws-live-aux-empty">No agents match this AUX filter.</td></tr>';
     const conn=el(id(p,'wsLiveAuxConnection'));if(conn){conn.textContent='LIVE · API connected';conn.className='ws-live-aux-connection ok';}
     const updated=el(id(p,'wsLiveAuxUpdated'));if(updated)updated.textContent='Updated '+new Date().toLocaleTimeString('en-US',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit',second:'2-digit'})+' PHT';
     const overCount=filtered.filter(r=>complianceFor(r,activityMap,scheduleAvailable).over).length;
@@ -11434,7 +11441,7 @@ if(nav)nav.addEventListener('click',()=>{
     }catch(error){visible.forEach(p=>errorPanel(p.prefix,error));console.error('[WorkSync Live AUX Monitor]',error);}finally{requestBusy=false;}
   };
   window.startLiveAuxMonitorPolling=function(){if(pollingTimer)clearInterval(pollingTimer);pollingTimer=setInterval(()=>{if(document.visibilityState!=='visible')return;const active=panels.some(p=>el(p.id)?.closest('.view.active'));if(active)window.loadLiveAuxMonitor();panels.forEach(p=>{const b=el(id(p.prefix,'wsLiveAuxBody'));b?.querySelectorAll('tr[data-state-since]').forEach(tr=>{const cells=tr.querySelectorAll('td');if(cells.length>=6)cells[5].textContent=duration(tr.dataset.stateSince);});});},30000);};
-  document.addEventListener('click',e=>{if(e.target?.id==='wsLiveAuxRefresh'||e.target?.id==='tlWsLiveAuxRefresh'||e.target?.id==='opsWsLiveAuxRefresh')window.loadLiveAuxMonitor();if(e.target?.closest?.('#wfmBranchBar .wfm-branch-btn'))setTimeout(()=>window.loadLiveAuxMonitor(),0);});
+  document.addEventListener('click',e=>{const kpi=e.target?.closest?.('.ws-aux-kpi');if(kpi){const panel=kpi.closest('.ws-live-aux-panel');const p=panel?.id==='wsLiveAuxPanel'?'ws':panel?.id==='tlWsLiveAuxPanel'?'tl':panel?.id==='opsWsLiveAuxPanel'?'ops':null;if(p){activeFilters[p]=kpi.dataset.auxFilter||'all';window.loadLiveAuxMonitor();}}if(e.target?.id==='wsLiveAuxRefresh'||e.target?.id==='tlWsLiveAuxRefresh'||e.target?.id==='opsWsLiveAuxRefresh')window.loadLiveAuxMonitor();if(e.target?.closest?.('#wfmBranchBar .wfm-branch-btn'))setTimeout(()=>window.loadLiveAuxMonitor(),0);});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')window.loadLiveAuxMonitor();});
 })();
 </script>
