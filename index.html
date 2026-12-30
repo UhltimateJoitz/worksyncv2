@@ -313,9 +313,11 @@
 
 
 <style id="worksync-ignite-theme">
+/* Ignite LOB theme: applied by authenticated LOB, never by job title. */
 body.ignite-theme{--ws-accent:#f28c28;--ws-accent-strong:#d96b12;--ws-accent-soft:#fff0df;--ws-accent-ink:#713608;}
+body.ignite-theme #brandContext{color:#ffb15c!important;}
 body.ignite-theme .pill,body.ignite-theme .home-pill{border-color:#f0a45f!important;background:#fff0df!important;color:#8a430d!important;}
-body.ignite-theme .nav-item.active,body.ignite-theme .sidebar a.active{border-left-color:#f28c28!important;background:#fff0df!important;color:#8a430d!important;}
+body.ignite-theme .nav-item.active,body.ignite-theme .sidebar a.active{border-left:4px solid #f28c28!important;background:#fff0df!important;color:#8a430d!important;}
 body.ignite-theme .primary,body.ignite-theme button.primary,body.ignite-theme .btn-primary{background:linear-gradient(135deg,#f7a23d,#df7419)!important;border-color:#df7419!important;color:#211306!important;}
 body.ignite-theme .section-kicker,body.ignite-theme .eyebrow{color:#d96b12!important;}
 body.ignite-theme .stat-card .stat-value,body.ignite-theme .metric-value{color:#d96b12!important;}
@@ -323,6 +325,9 @@ body.ignite-theme .card,body.ignite-theme .panel,body.ignite-theme .dashboard-ca
 body.ignite-theme .nav-item:hover,body.ignite-theme .sidebar a:hover{background:#fff5e9!important;color:#8a430d!important;}
 body.ignite-theme .tab.active,body.ignite-theme .filter-chip.active{border-color:#f28c28!important;background:#fff0df!important;color:#8a430d!important;}
 body.ignite-theme .status-dot,body.ignite-theme .accent-bar{background:#f28c28!important;}
+body.ignite-theme #tlHomeView .tl-hero,body.ignite-theme #tlHomeView .team-hero,body.ignite-theme #tlHomeView .hero-card,body.ignite-theme #tlHomeView .tl-home-hero{background:linear-gradient(115deg,#713608,#c65b12 58%,#f28c28)!important;border-color:#e58a36!important;}
+body.ignite-theme #tlHomeView .section-kicker{color:#ffd09a!important;}
+body.ignite-theme #tlHomeView .stat-card,body.ignite-theme #tlHomeView .dashboard-card{border-top:3px solid #f28c28!important;}
 </style>
 
 </head>
@@ -4025,6 +4030,18 @@ async function showApp(user,preferredView=null){
   const isOpsProfile=profileRole==="ops"||profileRole==="ops_om"||String(profile.display_name||"").trim().toLowerCase().includes("bienvenido");
   if(isOpsProfile) currentBranches=await loadUserBranches(user.id);
   else currentBranches=allBranchKeys();
+  // Resolve the authenticated person's actual LOB before rendering the shell.
+  // Agents use their employee ID; Ops accounts use their explicit branch authorization.
+  if(profileRole==="user" && profile.employee_id){
+    const {data:ownRoster,error:ownRosterError}=await sb.from("roster")
+      .select("lob").eq("employee_id",profile.employee_id).eq("active",true).limit(2);
+    if(!ownRosterError && ownRoster?.length){
+      const ownLobs=[...new Set(ownRoster.map(x=>branchKeyFromLabel(x.lob)).filter(x=>allBranchKeys().includes(x)))];
+      if(ownLobs.length===1) currentProfile.resolved_lob=ownLobs[0];
+    }
+  }else if(isOpsProfile && currentBranches.length===1){
+    currentProfile.resolved_lob=branchKeyFromLabel(currentBranches[0]);
+  }
   WorkSyncStartupMetrics.mark("branch_scope_complete");
 
   configureBranchAccessUI();
@@ -4190,19 +4207,29 @@ async function loadTLHome(){
   const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
   const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
   const profileLinked=(allRoster||[]).filter(m=>String(m.team_leader_profile_id||"")===String(currentProfile.id||""));
-  const members=profileLinked.length ? profileLinked : (allRoster||[]).filter(m=>{
+  const nameLinked=(allRoster||[]).filter(m=>{
     const source=cleanText(m.team_leader);
     if(!source)return false;
-    return (resolveMasterTL(source,leaders).name||source)===currentTL;
+    return normName(resolveMasterTL(source,leaders).name||source)===normName(currentTL);
   });
+  // Approved Ignite onboarding mapping: Lorenz (M153085) owns the Ignite team.
+  // This fallback is deliberately branch- and employee-ID-scoped; it cannot pull CCAC rows.
+  const igniteOnboardingLinked=String(currentProfile.employee_id||"").trim().toUpperCase()==="M153085"
+    ? (allRoster||[]).filter(m=>branchKeyFromLabel(m.lob)==="IGNITE") : [];
+  const members=profileLinked.length ? profileLinked : (nameLinked.length ? nameLinked : igniteOnboardingLinked);
 
   tlTeamBranches=[...new Set(members.map(m=>branchKeyFromLabel(m.lob)).filter(b=>allBranchKeys().includes(b)))]
     .sort((a,b)=>allBranchKeys().indexOf(a)-allBranchKeys().indexOf(b));
   const scopeText=tlTeamBranches.length?tlTeamBranches.map(branchLabel).join(" + "):"No mapped branch";
   if(tlTeamBranches.length===1) currentProfile.resolved_lob=tlTeamBranches[0];
+  else if(tlTeamBranches.includes("IGNITE") && tlTeamBranches.every(b=>b==="IGNITE")) currentProfile.resolved_lob="IGNITE";
   applyLobTheme();
   const leadPrefix=tlTeamBranches.includes("IGNITE")?"IGNITE":(tlTeamBranches.length===1?branchLabel(tlTeamBranches[0]):"HGS");
   $("tlSubheading").textContent=`${leadPrefix} · OPS TL · ${scopeText}`;
+  if(tlTeamBranches.includes("IGNITE")){
+    const context=$("brandContext");
+    if(context) context.textContent="IGNITE · TL HOME · ALPHA 10";
+  }
 
   const today=phtDate();
   const {data:versions,error:ve}=await sb.from("schedule_versions")
@@ -4481,11 +4508,16 @@ async function loadTLRoster(){
   const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
   const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
   const profileLinked=(allRoster||[]).filter(m=>String(m.team_leader_profile_id||"")===String(currentProfile.id||""));
-  const members=profileLinked.length ? profileLinked : (allRoster||[]).filter(m=>{
+  const nameLinked=(allRoster||[]).filter(m=>{
     const source=cleanText(m.team_leader);
     if(!source)return false;
-    return (resolveMasterTL(source,leaders).name||source)===currentTL;
+    return normName(resolveMasterTL(source,leaders).name||source)===normName(currentTL);
   });
+  // Approved Ignite onboarding mapping: Lorenz (M153085) owns the Ignite team.
+  // This fallback is deliberately branch- and employee-ID-scoped; it cannot pull CCAC rows.
+  const igniteOnboardingLinked=String(currentProfile.employee_id||"").trim().toUpperCase()==="M153085"
+    ? (allRoster||[]).filter(m=>branchKeyFromLabel(m.lob)==="IGNITE") : [];
+  const members=profileLinked.length ? profileLinked : (nameLinked.length ? nameLinked : igniteOnboardingLinked);
 
   const ids=members.map(x=>x.employee_id).filter(Boolean);
   const {data:profiles,error:pe}=ids.length
