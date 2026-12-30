@@ -1895,7 +1895,7 @@ body.ignite-theme #tlHomeView .tl-team-card,body.ignite-theme #tlHomeView .tl-st
     </section>
 
     <section id="myTeamView" class="view">
-      <div class="heading"><div><h1>My Team</h1><p>Your team members and today's published scheduler status.</p></div><div class="pill">CCAC · MY TEAM</div></div>
+      <div class="heading"><div><h1>My Team</h1><p>Your team members and today's published scheduler status.</p></div><div class="pill" id="tlMyTeamPill">CCAC · MY TEAM</div></div>
       <div class="agent-card">
         <div class="tl-filterbar">
           <button class="active" data-teamfilter2="ALL">All</button>
@@ -1933,7 +1933,7 @@ body.ignite-theme #tlHomeView .tl-team-card,body.ignite-theme #tlHomeView .tl-st
     <section id="tlRosterView" class="view">
       <div class="heading">
         <div><h1>My Team Roster</h1><p>Read-only snapshot of the agents assigned to your Team Leader roster and their current workforce designations.</p></div>
-        <div class="pill">CCAC · TEAM ROSTER</div>
+        <div class="pill" id="tlRosterPill">CCAC · TEAM ROSTER</div>
       </div>
       <section class="agent-card">
         <div class="tl-roster-head">
@@ -3534,6 +3534,18 @@ function applyLobTheme(){
   document.body.classList.toggle("ignite-theme",lob==="IGNITE");
   document.documentElement.dataset.worksyncLob=lob||"";
 }
+function branchPageLabel(suffix, fallback="CCAC"){
+  const lob=currentUserLob() || branchKeyFromLabel(currentProfile?.resolved_lob||currentProfile?.lob) || fallback;
+  return `${lob} · ${suffix}`;
+}
+function refreshBranchPageLabels(){
+  const schedulePill=$("agentScheduleWeekPill");
+  if(schedulePill) schedulePill.textContent=branchPageLabel("MY SCHEDULE");
+  const teamPill=$("tlMyTeamPill");
+  if(teamPill) teamPill.textContent=branchPageLabel("MY TEAM");
+  const rosterPill=$("tlRosterPill");
+  if(rosterPill) rosterPill.textContent=branchPageLabel("TEAM ROSTER");
+}
 function applyRoleUI(preferredView=null){
   const branch=effectiveBranch();
   applyLobTheme();
@@ -3547,6 +3559,7 @@ function applyRoleUI(preferredView=null){
   $("headerTitle").textContent=roleTitle(currentProfile?.role,currentProfile?.display_name);
   $("homeHeading").textContent="WorkSync Home";
   const lob=currentUserLob();
+  refreshBranchPageLabels();
   $("homeSubheading").textContent=lob==="IGNITE"?"Ignite workforce management and operations dashboard.":"Concepcion Carrier workforce management and operations dashboard.";
   $("homePill").textContent=lob==="IGNITE"?"IGNITE · WORKSPACE":`${branchLabel(lob||"CCAC")} · WORKSPACE`;
 
@@ -4247,6 +4260,7 @@ async function loadTLHome(){
     currentProfile.lob="IGNITE";currentProfile.resolved_lob="IGNITE";
     applyLobTheme();
     if($("brandContext")) $("brandContext").textContent="IGNITE · TL HOME · ALPHA 10";
+    refreshBranchPageLabels();
   }
 
   const today=phtDate();
@@ -6122,7 +6136,10 @@ function scheduleWeekNextBounds(){
   return {start:iso(start),end:iso(end)};
 }
 async function getScheduleLob(){
-  // For an Agent/TL, resolve the published schedule from their own roster branch first.
+  // Honor the authenticated profile's resolved LOB first (especially TLs who do not
+  // have a personal agent row in the roster). Only then fall back to an agent roster row.
+  const profileLob=currentUserLob();
+  if(profileLob && allBranchKeys().includes(profileLob)) return profileLob;
   if(currentProfile?.employee_id){
     const {data}=await sb.from("roster").select("lob").eq("employee_id",currentProfile.employee_id).maybeSingle();
     if(data?.lob){
@@ -6455,7 +6472,7 @@ function friendlyStatus(s){const x=String(s||"").toUpperCase();return x==="WORKI
 async function loadAgentHome(){
   if(!currentProfile?.employee_id)return;
   loadAgentAttendanceSummary().catch(error=>console.warn("[WorkSync Attendance] Agent summary unavailable:",error.message||error));
-  $("agentNameHeading").textContent=currentProfile.display_name||"Agent";$("agentSubheading").textContent="CCAC · Agent";
+  $("agentNameHeading").textContent=currentProfile.display_name||"Agent";$("agentSubheading").textContent=`${currentUserLob()||"CCAC"} · Agent`;
   $("agentEmployee").textContent=currentProfile.employee_id;
   const [rosterResult,versionResult]=await Promise.all([
     sb.from("roster").select("employee_id,name,group_name,subgroup,site,team_leader,lob").eq("employee_id",currentProfile.employee_id).maybeSingle(),
