@@ -11248,7 +11248,7 @@ if(nav)nav.addEventListener('click',()=>{
 })();
 </script>
 
-<script>window.WORKSYNC_BUILD_ID="BD-CCAC-AUX-COMPLIANCE-R1-20261230";</script>
+<script>window.WORKSYNC_BUILD_ID="BD-CCAC-AUX-COMPLIANCE-R3-20261230";</script>
 
 <script id="worksync-performance-telemetry">
 /* WorkSync lightweight performance telemetry. No request bodies, auth headers, query strings, or user data are recorded. */
@@ -11365,13 +11365,11 @@ if(nav)nav.addEventListener('click',()=>{
   function activityKind(value){const raw=String(value||'').toLowerCase();if(raw.includes('break'))return 'break';if(raw.includes('lunch'))return 'lunch';return '';}
   function scheduleTimeMinutes(value){if(typeof wfmTimeToMinutes==='function'){const n=wfmTimeToMinutes(value);if(n!=null&&Number.isFinite(n))return n;}const m=String(value||'').match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);if(!m)return null;let h=Number(m[1]),minute=Number(m[2]);if(m[3]){const ap=m[3].toUpperCase();if(ap==='PM'&&h!==12)h+=12;if(ap==='AM'&&h===12)h=0;}return h*60+minute;}
   function complianceFor(row,activityMap,scheduleAvailable){
-    // CCAC scheduled break/lunch compliance is measured against the published slot END,
-    // not a fresh allowance starting when the agent enters AUX.
     if(String(row.lob||'').toUpperCase().indexOf('CCAC')<0)return {text:'Not in CCAC scope',kind:'na',over:false};
     const kind=auxKind(row);if(!kind)return {text:'—',kind:'na',over:false};
     const elapsed=elapsedSeconds(row.state_since);if(elapsed==null)return {text:'Timer unavailable',kind:'warn',over:false};
     const timedLimits={acw:{label:'ACW',seconds:120},bop_doc:{label:'BOP DOC',seconds:120},auto_call_off:{label:'AUTO CALL OFF',seconds:60}};
-    if(timedLimits[kind]){const rule=timedLimits[kind],excess=elapsed-rule.seconds;if(excess>0)return {text:`OVER ${rule.label} · +${Math.ceil(excess/60)}m`,kind:'over',over:true};return {text:`Within ${rule.label} · ${Math.ceil((rule.seconds-elapsed)/60)}m left`,kind:'ok',over:false};}
+    if(timedLimits[kind]){const rule=timedLimits[kind],excess=elapsed-rule.seconds;if(excess>=0)return {text:`OVER ${rule.label} · +${Math.ceil(excess/60)}m`,kind:'over',over:true};return {text:`Within ${rule.label} · ${Math.ceil((rule.seconds-elapsed)/60)}m left`,kind:'ok',over:false};}
     if(kind==='bop')return {text:'Offphone · no timed limit',kind:'na',over:false};
     if(!scheduleAvailable)return {text:'Schedule unavailable',kind:'warn',over:false};
     const items=(activityMap.get(String(row.employee_id))||[]).filter(a=>activityKind(a.activity_type)===kind);
@@ -11381,22 +11379,18 @@ if(nav)nav.addEventListener('click',()=>{
     for(const a of items){
       const aStart=scheduleTimeMinutes(a.start_time),aEnd=scheduleTimeMinutes(a.end_time);if(aStart==null||aEnd==null)continue;
       let span=aEnd-aStart;if(span<=0)span+=1440;
-      let diff=Math.abs(started-aStart);diff=Math.min(diff,1440-diff);
-      if(diff<best){best=diff;candidate={start:aStart,end:aEnd,span,diff};}
+      let diff=started-aStart;while(diff>720)diff-=1440;while(diff< -720)diff+=1440;
+      if(Math.abs(diff)<best){best=Math.abs(diff);candidate={start:aStart,end:aEnd,span,diff};}
     }
-    // Avoid assigning an AUX to a different break/lunch slot several hours away.
-    if(!candidate||candidate.diff>60)return {text:'Unscheduled '+kind,kind:'warn',over:false};
-    const nowParts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).formatToParts(new Date());
-    const nowMinute=Number(nowParts.find(x=>x.type==='hour')?.value||0)*60+Number(nowParts.find(x=>x.type==='minute')?.value||0);
-    const nowSecond=Number(nowParts.find(x=>x.type==='second')?.value||0);
-    let endMinute=candidate.end;
-    // Handle a scheduled activity that crosses midnight.
-    if(candidate.end<=candidate.start&&nowMinute<candidate.start)endMinute+=1440;
-    let currentMinute=nowMinute;if(endMinute>=1440&&nowMinute<candidate.start)currentMinute+=1440;
-    const secondsPast=(currentMinute-endMinute)*60+nowSecond;
-    if(secondsPast>0){const mins=Math.ceil(secondsPast/60);return {text:`OVER${kind==='break'?'BREAK':' LUNCH'} · +${mins}m`,kind:'over',over:true};}
-    const remaining=Math.ceil(Math.max(0,-secondsPast)/60);
-    return {text:`Within schedule · ${remaining}m left`,kind:'ok',over:false};
+    // Match an early/late AUX to the nearest same-type scheduled slot, including a 3-hour window.
+    // Do not call a break unscheduled merely because it began before its scheduled start.
+    if(!candidate||candidate.diff>180)return {text:'Unscheduled '+kind,kind:'warn',over:false};
+    const allowance=candidate.span*60;
+    const excess=elapsed-allowance;
+    if(excess>=0){const mins=Math.ceil(excess/60);return {text:`OVER${kind==='break'?'BREAK':' LUNCH'} · +${mins}m`,kind:'over',over:true};}
+    const remaining=Math.ceil((allowance-elapsed)/60);
+    const timing=candidate.diff< -1?'Early ':candidate.diff>1?'Late ':'Scheduled ';
+    return {text:`${timing}${kind==='break'?'break':'lunch'} · ${remaining}m left`,kind:'warn',over:false};
   }
   function paint(p,rows,activityMap,scheduleAvailable){
     const selected=p==='ws'?String(wfmCommandState?.selectedBranch||'ALL').toUpperCase():'ALL';
