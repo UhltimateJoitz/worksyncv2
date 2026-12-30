@@ -37,6 +37,7 @@ if (process.env.SENTRY_DSN) {
 
 // Load database dependencies after optional monitoring initialization.
 const { neon } = require('@neondatabase/serverless');
+const { verifySupabaseAccessToken } = require('./_lib/supabase-jwt');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://zjlauzyixseebifyvvvz.supabase.co';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_cFJ4HQ5nSa3T5GDYJl56sw_OUpXHF7l';
@@ -115,11 +116,7 @@ function asError(message, code) { return { message: String(message || 'Database 
 async function authenticate(req) {
   const auth = req.headers.authorization || '';
   if (!/^Bearer\s+\S+/i.test(auth)) throw Object.assign(new Error('Sign in to WorkSync before using the Neon Sandbox.'), { statusCode: 401 });
-  const userResponse = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-    headers: { apikey: SUPABASE_ANON_KEY, Authorization: auth }
-  });
-  if (!userResponse.ok) throw Object.assign(new Error('Your WorkSync session is invalid or expired. Sign in again.'), { statusCode: 401 });
-  const user = await userResponse.json();
+  const user = await verifySupabaseAccessToken(auth);
   const profileUrl = new URL(`${SUPABASE_URL}/rest/v1/profiles`);
   profileUrl.searchParams.set('id', `eq.${user.id}`);
   profileUrl.searchParams.set('select', 'id,employee_id,display_name,role');

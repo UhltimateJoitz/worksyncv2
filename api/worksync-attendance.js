@@ -2,6 +2,7 @@
 
 const { Pool } = require('pg');
 const { randomUUID } = require('node:crypto');
+const { verifySupabaseAccessToken } = require('./_lib/supabase-jwt');
 
 const SUPABASE_URL = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
@@ -75,12 +76,7 @@ async function authenticate(req) {
   const authorization = req.headers.authorization || '';
   if (!/^Bearer\s+\S+/i.test(authorization)) throw httpError('Authentication is required.', 401);
 
-  const userResponse = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-    headers: { apikey: SUPABASE_ANON_KEY, Authorization: authorization },
-    signal: AbortSignal.timeout(10000)
-  });
-  if (!userResponse.ok) throw httpError('Your WorkSync session is invalid or expired.', 401);
-  const user = await userResponse.json();
+  const user = await verifySupabaseAccessToken(authorization);
 
   const profileUrl = new URL(`${SUPABASE_URL}/rest/v1/profiles`);
   profileUrl.searchParams.set('id', `eq.${user.id}`);

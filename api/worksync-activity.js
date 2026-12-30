@@ -5,6 +5,7 @@ const { Pool } = require('pg');
 const { randomUUID } = require('node:crypto');
 const { AsyncLocalStorage } = require('node:async_hooks');
 const { performance } = require('node:perf_hooks');
+const { verifySupabaseAccessToken } = require('./_lib/supabase-jwt');
 
 // Per-request metrics remain isolated across concurrent serverless invocations.
 const requestMetricsStorage = new AsyncLocalStorage();
@@ -187,22 +188,10 @@ async function authenticate(req) {
   }
 
   const metrics = requestMetricsStorage.getStore();
-  let stageStarted = performance.now();
-  const authResponse = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: authorization
-    }
-  });
-  if (metrics) metrics.authUserFetchMs = performance.now() - stageStarted;
-
-  if (!authResponse.ok) {
-    fail('Your WorkSync session is invalid or expired.', 401);
-  }
-
-  stageStarted = performance.now();
-  const user = await authResponse.json();
-  if (metrics) metrics.authUserJsonMs = performance.now() - stageStarted;
+  const authVerifyStarted = performance.now();
+  const user = await verifySupabaseAccessToken(authorization);
+  if (metrics) metrics.authLocalVerifyMs = performance.now() - authVerifyStarted;
+  let stageStarted;
 
   const profileUrl = new URL(`${SUPABASE_URL}/rest/v1/profiles`);
   profileUrl.searchParams.set('id', `eq.${user.id}`);
@@ -1104,8 +1093,7 @@ module.exports = async function handler(req, res) {
   const metrics = {
     requestId: randomUUID(),
     startedAt: performance.now(),
-    authUserFetchMs: 0,
-    authUserJsonMs: 0,
+    authLocalVerifyMs: 0,
     profileFetchMs: 0,
     profileJsonMs: 0,
     branchFetchMs: 0,
@@ -1208,8 +1196,7 @@ module.exports = async function handler(req, res) {
         role: metrics.role,
         status: metrics.status,
         total_ms: Number(totalMs.toFixed(2)),
-        auth_user_fetch_ms: Number(metrics.authUserFetchMs.toFixed(2)),
-        auth_user_json_ms: Number(metrics.authUserJsonMs.toFixed(2)),
+        auth_local_verify_ms: Number(metrics.authLocalVerifyMs.toFixed(2)),
         profile_fetch_ms: Number(metrics.profileFetchMs.toFixed(2)),
         profile_json_ms: Number(metrics.profileJsonMs.toFixed(2)),
         branch_fetch_ms: Number(metrics.branchFetchMs.toFixed(2)),

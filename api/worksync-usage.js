@@ -1,5 +1,7 @@
 'use strict';
 
+const { verifySupabaseAccessToken } = require('./_lib/supabase-jwt');
+
 const Sentry = require('@sentry/node');
 if (process.env.SENTRY_DSN) {
   Sentry.init({
@@ -64,7 +66,7 @@ async function authenticate(req) {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) fail('Supabase environment is not configured.', 503);
   const authorization = req.headers.authorization || '';
   if (!/^Bearer\s+\S+/i.test(authorization)) fail('Authentication is required.', 401);
-  const user = await sbFetch('/auth/v1/user', authorization);
+  const user = await verifySupabaseAccessToken(authorization);
   const profiles = await sbFetch(`/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=id,employee_id,display_name,role`, authorization);
   const profile = profiles && profiles[0];
   if (!profile) fail('WorkSync profile could not be verified.', 403);
