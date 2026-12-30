@@ -311,6 +311,18 @@
 }
 </style>
 
+
+<style id="worksync-ignite-theme">
+/* Ignite-only visual identity. Existing branch styles remain untouched. */
+body.ignite-mode{--ignite-orange:#f47b20;--ignite-deep:#a94712;--ignite-cream:#fff7ef;}
+body.ignite-mode #headerTitle,body.ignite-mode #brandContext{color:var(--ignite-deep)!important;}
+body.ignite-mode .team-hero{background:linear-gradient(125deg,#9f3f0d 0%,#e96d16 58%,#f59a42 100%)!important;border-color:#e96d16!important;}
+body.ignite-mode .team-hero .eyebrow,body.ignite-mode .team-hero h2,body.ignite-mode .team-hero p{color:#fff!important;}
+body.ignite-mode .view .heading .pill,body.ignite-mode #tlDatePill{border-color:#f0a064!important;background:#fff2e5!important;color:#9f3f0d!important;}
+body.ignite-mode button.primary,body.ignite-mode button.publish,body.ignite-mode .publish{background:#e96d16!important;border-color:#c9570d!important;color:#fff!important;}
+body.ignite-mode button.primary:hover,body.ignite-mode button.publish:hover,body.ignite-mode .publish:hover{background:#c9570d!important;}
+body.ignite-mode .tl-grid .card,body.ignite-mode .tl-grid .panel{border-top-color:#e96d16!important;}
+</style>
 </head>
 <body>
 
@@ -2823,10 +2835,24 @@ window.WorkSyncEnvironment = (() => {
 // The three integrated branches are stored using the existing roster/schedule keys:
 // CCAC CCAC -> CCAC, CCAC CMIP -> CMIP, CCAC CDI -> CDI.
 const WORKSYNC_LOB_KEY = "CCAC";
+// Previously approved Ignite Team Leader identity mapping. No database records are changed here.
+const WORKSYNC_IGNITE_TL_PROFILE_ID = "a9e2b0ec-2bcb-4e46-a1e5-9722d301ea32";
+const WORKSYNC_IGNITE_TL_EMPLOYEE_ID = "M153085";
+function isIgniteTLProfile(profile=currentProfile){ return String(profile?.id||"").toLowerCase()===WORKSYNC_IGNITE_TL_PROFILE_ID; }
+function profileLOB(profile=currentProfile){
+  if(isIgniteTLProfile(profile)) return "IGNITE";
+  const direct=String(profile?.lob||profile?.branch||"").trim().toUpperCase();
+  if(direct) return branchKeyFromLabel(direct);
+  const assigned=Array.isArray(profile?.branches)?profile.branches:[];
+  return assigned.length===1 ? branchKeyFromLabel(assigned[0]) : "";
+}
+function isIgniteAssigned(profile=currentProfile){ return profileLOB(profile)==="IGNITE"; }
+function applyIgniteTheme(){ document.body.classList.toggle("ignite-mode",isIgniteAssigned(currentProfile)); }
 const WORKSYNC_BRANCHES = [
   {key:"CCAC", label:"CCAC CCAC"},
   {key:"CMIP", label:"CCAC CMIP"},
-  {key:"CDI",  label:"CCAC CDI"}
+  {key:"CDI",  label:"CCAC CDI"},
+  {key:"IGNITE", label:"IGNITE"}
 ];
 function branchLabel(key){
   const k=String(key||"").trim().toUpperCase();
@@ -2839,6 +2865,7 @@ function branchKeyFromLabel(value){
   if(raw.endsWith(" CCAC"))return "CCAC";
   if(raw.endsWith(" CMIP"))return "CMIP";
   if(raw.endsWith(" CDI"))return "CDI";
+  if(raw === "IGNITE" || raw.endsWith(" IGNITE"))return "IGNITE";
   return raw || null;
 }
 function allBranchKeys(){ return WORKSYNC_BRANCHES.map(x=>x.key); }
@@ -3961,7 +3988,7 @@ async function loadSession(){
 async function showApp(user,preferredView=null){
   currentUser=user;
   WorkSyncStartupMetrics.mark("profile_started");
-  const {data:profile,error}=await sb.from("profiles").select("employee_id,display_name,role").eq("id",user.id).single();
+  const {data:profile,error}=await sb.from("profiles").select("id,employee_id,display_name,role").eq("id",user.id).single();
   WorkSyncStartupMetrics.mark("profile_complete");
   if(error||!profile){
     // Sandbox fallback: if the app is routed to Neon Sandbox and profile lookup
@@ -4004,7 +4031,7 @@ async function showApp(user,preferredView=null){
     return;
   }
 
-  currentProfile=profile;
+  currentProfile={...profile,lob:isIgniteTLProfile(profile)?"IGNITE":profile.lob};
   const profileRole=String(profile.role||"").toLowerCase();
   const isOpsProfile=profileRole==="ops"||profileRole==="ops_om"||String(profile.display_name||"").trim().toLowerCase().includes("bienvenido");
   if(isOpsProfile) currentBranches=await loadUserBranches(user.id);
@@ -4013,6 +4040,7 @@ async function showApp(user,preferredView=null){
 
   configureBranchAccessUI();
   updateScheduleChangesNav();
+  applyIgniteTheme();
   const friendly=roleTitle(profile.role,profile.display_name);
   $("statusWelcome").textContent=`Welcome, ${profile.display_name||user.email}.`;
   $("statusUsername").textContent=user.email||"—";
@@ -4024,7 +4052,7 @@ async function showApp(user,preferredView=null){
   const pr=String(profile.role||"").toLowerCase();
   $("brandContext").textContent=
     pr==="user"?"CONCEPCION CARRIER · Agent Home · Alpha 10":
-    pr==="tl"?"CONCEPCION CARRIER · TL Home · Alpha 10":
+    pr==="tl"?(isIgniteTLProfile(currentProfile)?"IGNITE · TL Home · Alpha 10":"CONCEPCION CARRIER · TL Home · Alpha 10"):
     (pr==="ops"||pr==="ops_om"||String(profile.display_name||"").toLowerCase().includes("bienvenido"))?"CONCEPCION CARRIER · Ops Home · Alpha 10":
     pr==="wfm"?"CONCEPCION CARRIER · WFM Home · Alpha 10":
     "CONCEPCION CARRIER · Admin Home · Alpha 10";
@@ -4155,7 +4183,7 @@ async function loadTLHome(){
   // TL membership is roster-driven. A TL may supervise multiple branches,
   // and the TL does not need a personal roster row for this to work.
   const {data:allRoster,error:re}=await sb.from("roster")
-    .select("employee_id,name,group_name,subgroup,team_leader,site,lob,active")
+    .select("employee_id,name,group_name,subgroup,team_leader,team_leader_profile_id,site,lob,active")
     .eq("active",true).order("name");
   if(re){
     tlTeamRows=[];tlTeamBranches=[];tlTeamVersions=[];
@@ -4166,19 +4194,25 @@ async function loadTLHome(){
     return;
   }
 
-  const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
-  const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
-  const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
-  const members=(allRoster||[]).filter(m=>{
-    const source=cleanText(m.team_leader);
-    if(!source)return false;
-    return (resolveMasterTL(source,leaders).name||source)===currentTL;
-  });
+  let members;
+  if(isIgniteTLProfile()){
+    members=(allRoster||[]).filter(m=>String(m.team_leader_profile_id||"").toLowerCase()===WORKSYNC_IGNITE_TL_PROFILE_ID && branchKeyFromLabel(m.lob)==="IGNITE");
+  }else{
+    const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
+    const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
+    const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
+    members=(allRoster||[]).filter(m=>{
+      const source=cleanText(m.team_leader);
+      if(!source)return false;
+      return (resolveMasterTL(source,leaders).name||source)===currentTL;
+    });
+  }
 
   tlTeamBranches=[...new Set(members.map(m=>branchKeyFromLabel(m.lob)).filter(b=>allBranchKeys().includes(b)))]
     .sort((a,b)=>allBranchKeys().indexOf(a)-allBranchKeys().indexOf(b));
   const scopeText=tlTeamBranches.length?tlTeamBranches.map(branchLabel).join(" + "):"No mapped branch";
-  $("tlSubheading").textContent=`CCAC · OPS TL · ${scopeText}`;
+  const tlBrand=isIgniteAssigned(currentProfile) ? "IGNITE · TEAM LEADER" : "HGS · TEAM LEADER";
+  $("tlSubheading").textContent=`${tlBrand} · ${scopeText}`;
 
   const today=phtDate();
   const {data:versions,error:ve}=await sb.from("schedule_versions")
@@ -4444,7 +4478,7 @@ async function loadTLRoster(){
   $("tlRosterStatus").textContent="Loading roster designations from Supabase…";
 
   const {data:allRoster,error:re}=await sb.from("roster")
-    .select("employee_id,name,group_name,subgroup,team_leader,site,lob,active")
+    .select("employee_id,name,group_name,subgroup,team_leader,team_leader_profile_id,site,lob,active")
     .order("active",{ascending:false}).order("name");
   if(re){
     $("tlRosterSubtitle").textContent="Unable to load your team roster.";
@@ -4453,14 +4487,19 @@ async function loadTLRoster(){
     return;
   }
 
-  const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
-  const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
-  const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
-  const members=(allRoster||[]).filter(m=>{
-    const source=cleanText(m.team_leader);
-    if(!source)return false;
-    return (resolveMasterTL(source,leaders).name||source)===currentTL;
-  });
+  let members;
+  if(isIgniteTLProfile()){
+    members=(allRoster||[]).filter(m=>String(m.team_leader_profile_id||"").toLowerCase()===WORKSYNC_IGNITE_TL_PROFILE_ID && branchKeyFromLabel(m.lob)==="IGNITE");
+  }else{
+    const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
+    const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
+    const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
+    members=(allRoster||[]).filter(m=>{
+      const source=cleanText(m.team_leader);
+      if(!source)return false;
+      return (resolveMasterTL(source,leaders).name||source)===currentTL;
+    });
+  }
 
   const ids=members.map(x=>x.employee_id).filter(Boolean);
   const {data:profiles,error:pe}=ids.length
@@ -6385,7 +6424,7 @@ function friendlyStatus(s){const x=String(s||"").toUpperCase();return x==="WORKI
 async function loadAgentHome(){
   if(!currentProfile?.employee_id)return;
   loadAgentAttendanceSummary().catch(error=>console.warn("[WorkSync Attendance] Agent summary unavailable:",error.message||error));
-  $("agentNameHeading").textContent=currentProfile.display_name||"Agent";$("agentSubheading").textContent="CCAC · Agent";
+  $("agentNameHeading").textContent=currentProfile.display_name||"Agent";$("agentSubheading").textContent=`${isIgniteAssigned(currentProfile)?"IGNITE":"CCAC"} · Agent`;
   $("agentEmployee").textContent=currentProfile.employee_id;
   const [rosterResult,versionResult]=await Promise.all([
     sb.from("roster").select("employee_id,name,group_name,subgroup,site,team_leader,lob").eq("employee_id",currentProfile.employee_id).maybeSingle(),
