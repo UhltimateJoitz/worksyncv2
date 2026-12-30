@@ -11321,6 +11321,29 @@ if(nav)nav.addEventListener('click',()=>{
 .ws-aux-compliance.warn{background:#fff4df;color:#9a5b00}
 .ws-aux-compliance.na{background:#f1f5f9;color:#64748b}
 .ws-aux-over-row{background:#fff7f7!important}
+
+/* Compact Live AUX Monitoring layout — shared by WFM, TL and Operations. */
+.ws-live-aux-panel{margin:9px 0 12px;padding:12px;border-radius:12px}
+.ws-live-aux-head{gap:10px;margin-bottom:8px;align-items:center}
+.ws-live-aux-head h2{font-size:16px;line-height:1.15}
+.ws-live-aux-head p{margin-top:3px;font-size:10px}
+.ws-live-aux-meta{gap:7px;font-size:9px}
+.ws-live-aux-connection{padding:4px 7px}
+.ws-live-aux-meta button{padding:5px 9px;font-size:9px}
+.ws-live-aux-kpis{gap:6px;margin-bottom:8px}
+.ws-live-aux-kpis>div{padding:7px 9px;border-radius:8px}
+.ws-live-aux-kpis strong{font-size:18px}
+.ws-live-aux-kpis span{margin-top:3px;font-size:9px}
+.ws-live-aux-table-wrap{max-height:310px;overflow:auto}
+.ws-live-aux-table th{position:sticky;top:0;z-index:1;padding:7px 9px;font-size:8px}
+.ws-live-aux-table td{padding:6px 9px;font-size:10px;line-height:1.2}
+.ws-live-aux-table .ws-live-aux-empty{padding:12px}
+.ws-aux-status{padding:3px 7px;font-size:9px}
+.ws-aux-compliance{padding:3px 7px;font-size:9px}
+.ws-live-aux-foot{margin-top:6px;font-size:9px}
+@media(max-width:850px){.ws-live-aux-panel{padding:10px}.ws-live-aux-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:480px){.ws-live-aux-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ws-live-aux-table-wrap{max-height:280px}}
+
 </style>
 
 <script id="worksync-live-aux-monitor-restoration-js">
