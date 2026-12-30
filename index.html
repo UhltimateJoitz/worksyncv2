@@ -838,7 +838,7 @@
           <h3>Upload WorkSync Schedule Template</h3>
           <p>Upload the canonical WorkSync Schedule Import Template. Select the Concepcion Carrier branch first: <strong>CCAC CCAC</strong>, <strong>CCAC CMIP</strong>, or <strong>CCAC CDI</strong>. WorkSync validates Employee IDs against the authoritative branch roster, resolves Team Leader / Group / Sub Group, and publishes a branch-specific schedule version without touching the other branches.</p>
           <div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0;align-items:end">
-            <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#52677d">Concepcion Carrier Branch <select id="scheduleLob" style="padding:9px;border:1px solid #cbd6e2;border-radius:8px;min-width:150px"><option value="CCAC" selected>CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option></select></label>
+            <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#52677d">Concepcion Carrier Branch <select id="scheduleLob" style="padding:9px;border:1px solid #cbd6e2;border-radius:8px;min-width:150px"><option value="CCAC" selected>CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option><option value="IGNITE">IGNITE</option></select></label>
             <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#52677d">Week Start <input id="scheduleWeekStart" type="date" style="padding:9px;border:1px solid #cbd6e2;border-radius:8px"></label>
             <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#52677d">Week End <input id="scheduleWeekEnd" type="date" style="padding:9px;border:1px solid #cbd6e2;border-radius:8px"></label>
             <button class="secondary" id="nextWeekBtn" type="button" style="white-space:nowrap">Use Next Workforce Week</button>
@@ -924,7 +924,7 @@
           <div class="tablewrap roster-table" style="margin-top:12px"><table><thead><tr><th>Employee ID</th><th>Name</th><th>Email</th><th>Group</th><th>Subgroup</th><th>Site</th><th>Team Leader</th><th>Status</th></tr></thead><tbody id="masterRosterPreviewBody"></tbody></table></div>
         </div>
         <div class="roster-toolbar">
-          <div class="field"><label>Concepcion Carrier Branch</label><select id="rosterBranchFilter"><option value="CCAC" selected>CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option></select></div>
+          <div class="field"><label>Concepcion Carrier Branch</label><select id="rosterBranchFilter"><option value="CCAC" selected>CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option><option value="IGNITE">IGNITE</option></select></div>
           <div class="field"><label>Search</label><input id="rosterSearch" placeholder="Employee ID or name"></div>
           <div class="field"><label>Team Leader</label><select id="rosterTLFilter"><option value="">All Team Leaders</option><option value="__UNASSIGNED__">Unassigned</option></select></div>
           <div class="field"><label>Access</label><select id="rosterAccessFilter"><option value="">All</option><option value="linked">WorkSync access</option><option value="none">No WorkSync access</option></select></div>
@@ -935,7 +935,7 @@
             <tbody id="rosterAdminBody"></tbody>
           </table>
         </div>
-        <div class="roster-note"><strong>Important:</strong> This master roster is the authoritative Employee → Team Leader mapping across the three Concepcion Carrier branches. Changing Team Leader assignments is scoped to the selected branch record and does not alter login access. CIT Channel is a permanent Voice/Digital assignment until changed by an authorized user; new schedule publications snapshot that allocation so older published schedules are not silently reclassified. Roster membership is independent of login access, so an employee can be visible to their TL/OM even without a WorkSync account.</div>
+        <div class="roster-note"><strong>Important:</strong> This master roster is the authoritative Employee → Team Leader mapping across all configured HGS branches. Changing Team Leader assignments is scoped to the selected branch record and does not alter login access. CIT Channel is a permanent Voice/Digital assignment until changed by an authorized user; new schedule publications snapshot that allocation so older published schedules are not silently reclassified. Roster membership is independent of login access, so an employee can be visible to their TL/OM even without a WorkSync account.</div>
       <div class="panel" id="inactiveRosterPanel" style="margin-top:20px">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
     <div>
@@ -1160,7 +1160,7 @@
       </div>
       <div class="attendance-weekday-filter"><label for="attendanceWeekday">Day of Week</label><select id="attendanceWeekday"><option value="">All days</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></div>
       <div class="attendance-supervisor-filters">
-        <div class="field" id="attendanceBranchWrap"><label for="attendanceBranch">Branch</label><select id="attendanceBranch"><option value="">All authorized branches</option><option value="CCAC">CCAC</option><option value="CMIP">CMIP</option><option value="CDI">CDI</option></select></div>
+        <div class="field" id="attendanceBranchWrap"><label for="attendanceBranch">Branch</label><select id="attendanceBranch"><option value="">All authorized branches</option><option value="CCAC">CCAC</option><option value="CMIP">CMIP</option><option value="CDI">CDI</option><option value="IGNITE">IGNITE</option></select></div>
         <div class="field" id="attendanceTeamLeaderWrap" style="display:none"><label for="attendanceTeamLeader">Team Leader</label><select id="attendanceTeamLeader"><option value="">All Team Leaders</option></select></div>
         <div class="field" id="attendanceEmployeeWrap"><label for="attendanceEmployee">Agent</label><select id="attendanceEmployee"><option value="">All agents</option></select></div>
       </div>
@@ -1220,6 +1220,7 @@
           <button class="wfm-branch-btn" data-wfm-branch="CCAC">CCAC</button>
           <button class="wfm-branch-btn" data-wfm-branch="CMIP">CMIP</button>
           <button class="wfm-branch-btn" data-wfm-branch="CDI">CDI</button>
+          <button class="wfm-branch-btn" data-wfm-branch="IGNITE">IGNITE</button>
         </div>
         <div class="wfm-cmd-layout">
           <section class="wfm-now-panel" aria-labelledby="wfmNowTitle">
@@ -1617,7 +1618,7 @@
             <span class="access-pill linked">WFM SCOPE: ALL 3 BRANCHES</span>
           </div>
           <div class="access-toolbar" style="padding:14px 16px;">
-            <div class="field"><label>Branch / LOB</label><select id="accessBranch"><option value="ALL">All Branches</option><option value="CCAC">CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option></select></div>
+            <div class="field"><label>Branch / LOB</label><select id="accessBranch"><option value="ALL">All Branches</option><option value="CCAC">CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option><option value="IGNITE">IGNITE</option></select></div>
             <div class="field"><label>Team Leader</label><select id="accessTL"><option value="ALL">All Team Leaders</option></select></div>
             <div class="field"><label>Team / Group</label><select id="accessTeam"><option value="ALL">All Teams</option></select></div>
             <div class="field"><label>Agent</label><select id="accessAgent"><option value="ALL">All Agents</option></select></div>
@@ -2793,14 +2794,14 @@ window.WorkSyncEnvironment = (() => {
 </script>
 <script>
 
-// Alpha 5: Concepcion Carrier (CCAC) is the parent LOB.
-// The three integrated branches are stored using the existing roster/schedule keys:
-// CCAC CCAC -> CCAC, CCAC CMIP -> CMIP, CCAC CDI -> CDI.
+// WorkSync enterprise branch registry. Existing CCAC-family keys remain unchanged.
+// Ignite is a separate enterprise branch using the IGNITE roster/schedule key.
 const WORKSYNC_LOB_KEY = "CCAC";
 const WORKSYNC_BRANCHES = [
   {key:"CCAC", label:"CCAC CCAC"},
   {key:"CMIP", label:"CCAC CMIP"},
-  {key:"CDI",  label:"CCAC CDI"}
+  {key:"CDI",  label:"CCAC CDI"},
+  {key:"IGNITE", label:"IGNITE"}
 ];
 function branchLabel(key){
   const k=String(key||"").trim().toUpperCase();
@@ -2813,6 +2814,7 @@ function branchKeyFromLabel(value){
   if(raw.endsWith(" CCAC"))return "CCAC";
   if(raw.endsWith(" CMIP"))return "CMIP";
   if(raw.endsWith(" CDI"))return "CDI";
+  if(raw === "IGNITE" || raw.endsWith(" IGNITE"))return "IGNITE";
   return raw || null;
 }
 function allBranchKeys(){ return WORKSYNC_BRANCHES.map(x=>x.key); }
@@ -3494,8 +3496,8 @@ function applyRoleUI(preferredView=null){
   document.body.classList.toggle("wfm-mode",branch==="wfm");
   $("headerTitle").textContent=roleTitle(currentProfile?.role,currentProfile?.display_name);
   $("homeHeading").textContent="WorkSync Home";
-  $("homeSubheading").textContent="Concepcion Carrier workforce management and operations dashboard.";
-  $("homePill").textContent="CCAC · WORKSPACE";
+  $("homeSubheading").textContent="HGS enterprise workforce management and operations dashboard.";
+  $("homePill").textContent="HGS · WORKSPACE";
 
   const workforceViews=["home","wfmCommandCenter","wfmRequests","requestsHub","schedule","breakDispersion","coverageBrief","rosterAdmin","access","attendanceArchive"];
   const employeeViews=["home","agentHome","agentSchedule","attendanceArchive","requestsHub","agentRequests","viewRequests","tlHome","tlSchedule","myTeam","tlRoster","tlRequests","tlViewRequests","omHome","omMyTLs","omRequests","omViewRequests"];
@@ -4152,7 +4154,8 @@ async function loadTLHome(){
   tlTeamBranches=[...new Set(members.map(m=>branchKeyFromLabel(m.lob)).filter(b=>allBranchKeys().includes(b)))]
     .sort((a,b)=>allBranchKeys().indexOf(a)-allBranchKeys().indexOf(b));
   const scopeText=tlTeamBranches.length?tlTeamBranches.map(branchLabel).join(" + "):"No mapped branch";
-  $("tlSubheading").textContent=`CCAC · OPS TL · ${scopeText}`;
+  const tlBrand=tlTeamBranches.length===1 && tlTeamBranches[0]==="IGNITE" ? "IGNITE · TEAM LEADER" : "HGS · TEAM LEADER";
+  $("tlSubheading").textContent=`${tlBrand} · ${scopeText}`;
 
   const today=phtDate();
   const {data:versions,error:ve}=await sb.from("schedule_versions")
@@ -5206,7 +5209,7 @@ function parseMasterRosterSource(wb){
 
     const rawLob = cleanText(rows[r][cols.lob]) || "CCAC";
     const lob = branchKeyFromLabel(rawLob);
-    if(!allBranchKeys().includes(lob)) throw new Error(`Unsupported Concepcion Carrier branch/LOB value "${rawLob}" for employee ${emp}. Expected CCAC, CMIP, or CDI (or the full labels CCAC CCAC / CCAC CMIP / CCAC CDI).`);
+    if(!allBranchKeys().includes(lob)) throw new Error(`Unsupported Concepcion Carrier branch/LOB value "${rawLob}" for employee ${emp}. Expected a configured WorkSync branch key or its full branch label.`);
     const site = cleanText(rows[r][cols.site]) || null;
     statusCounts[sourceStatus || "BLANK"] = (statusCounts[sourceStatus || "BLANK"] || 0) + 1;
 
@@ -5443,7 +5446,7 @@ let wfmUpcomingGroups = [];
 let wfmAgentItemsCache = [];
 
 function wfmBranchLabel(key){
-  if(key==="ALL") return "ALL CCAC";
+  if(key==="ALL") return "ALL BRANCHES";
   return branchLabel(key)||key;
 }
 function wfmStatusClass(status){
