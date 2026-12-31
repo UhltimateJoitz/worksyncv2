@@ -108,11 +108,13 @@ module.exports = async function handler(req, res) {
 
     const fromDate = clean(body.from_date, 10);
     const toDate = clean(body.to_date, 10);
-    if (!validDate(fromDate) || !validDate(toDate) || toDate < fromDate) {
-      fail('Valid from_date and to_date values in YYYY-MM-DD format are required.');
+    if (body.mode !== 'filters') {
+      if (!validDate(fromDate) || !validDate(toDate) || toDate < fromDate) {
+        fail('Valid from_date and to_date values in YYYY-MM-DD format are required.');
+      }
+      const dayCount = (Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`)) / 86400000 + 1;
+      if (dayCount > 31) fail('The maximum report range is 31 calendar days.');
     }
-    const dayCount = (Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`)) / 86400000 + 1;
-    if (dayCount > 31) fail('The maximum report range is 31 calendar days.');
 
     const requestedLob = clean(body.lob, 30).toUpperCase();
     const authorizedLobs = auth.role === 'ops' || auth.role === 'ops_om'
@@ -123,6 +125,29 @@ module.exports = async function handler(req, res) {
       : authorizedLobs;
     if (!lobs.length) fail('Requested LOB is outside your authorized scope.', 403);
 
+    if (body.mode === 'filters') {
+      const requestedTeamLeader = clean(body.team_leader, 120);
+      if (auth.role === 'tl' && !auth.profile.display_name) fail('Your Team Leader profile has no display name.', 403);
+      if (auth.role === 'tl' && requestedTeamLeader && requestedTeamLeader.toLowerCase() !== auth.profile.display_name.toLowerCase()) {
+        fail('Team Leaders may only access their assigned team.', 403);
+      }
+      const teamLeaderFilter = auth.role === 'tl' ? auth.profile.display_name : (requestedTeamLeader || null);
+      const filterRows = await sql.query(`
+        SELECT employee_id, name, team_leader
+        FROM public.roster
+        WHERE active = TRUE
+          AND UPPER(lob) = ANY($1::text[])
+          AND ($2::text IS NULL OR LOWER(COALESCE(team_leader, '')) = LOWER($2))
+        ORDER BY team_leader NULLS LAST, name, employee_id
+      `, [lobs, teamLeaderFilter]);
+      const teamLeaders = [...new Set(filterRows.map(row => clean(row.team_leader, 120)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      return res.status(200).json({
+        success: true,
+        lobs,
+        team_leaders: teamLeaders,
+        employees: filterRows.map(row => ({ employee_id: row.employee_id, name: row.name }))
+      });
+    }
     const requestedTeamLeader = clean(body.team_leader, 120);
     const requestedEmployee = clean(body.employee_id, 40);
     if (auth.role === 'tl') {
