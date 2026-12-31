@@ -253,11 +253,21 @@ async function authenticate(req) {
     }
 
     stageStarted = performance.now();
-    branches = (await branchResponse.json()).map(row => row.branch);
+    branches = [...new Set((await branchResponse.json()).map(row => normalizeLob(row.branch)).filter(Boolean))];
+    if (!branches.length) fail('No Operations branch access is configured for this account.', 403);
     if (metrics) metrics.branchJsonMs = performance.now() - stageStarted;
   }
 
   return { user, profile, role, branches };
+}
+
+function normalizeLob(value) {
+  const raw = String(value || '').trim().toUpperCase();
+  if (raw.includes('IGNITE')) return 'IGNITE';
+  if (raw.includes('CMIP')) return 'CMIP';
+  if (raw.includes('CDI')) return 'CDI';
+  if (raw.includes('CCAC')) return 'CCAC';
+  return raw;
 }
 
 function canReadEmployee(ctx, employee) {
@@ -271,7 +281,7 @@ function canReadEmployee(ctx, employee) {
   }
 
   if (ctx.role === 'ops') {
-    return ctx.branches.includes(employee.lob);
+    return ctx.branches.includes(normalizeLob(employee.lob));
   }
 
   if (ctx.role === 'tl') {

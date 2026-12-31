@@ -14,6 +14,7 @@ function fail(message, statusCode = 400) {
   throw error;
 }
 function clean(value, max = 120) { return String(value ?? '').trim().slice(0, max); }
+function normalizeLob(value) { const raw = clean(value, 30).toUpperCase(); if (raw.includes('IGNITE')) return 'IGNITE'; if (raw.includes('CMIP')) return 'CMIP'; if (raw.includes('CDI')) return 'CDI'; if (raw.includes('CCAC')) return 'CCAC'; return raw; }
 function getPool() {
   if (!process.env.SUPABASE_DB_URL) fail('SUPABASE_DB_URL is not configured for this deployment.', 503);
   if (!pool) pool = new Pool({
@@ -68,7 +69,7 @@ async function authenticate(req) {
     });
     if (!branchResponse.ok) fail('Could not verify Operations branch access.', 403);
     branches = [...new Set((await branchResponse.json())
-      .map(row => clean(row.branch, 30).toUpperCase())
+      .map(row => normalizeLob(row.branch))
       .filter(branch => ALLOWED_LOBS.has(branch)))];
     if (!branches.length) fail('No Operations LOB access is assigned to this profile.', 403);
   } else if (!lobScope.length) {

@@ -53,6 +53,7 @@ const DISPERSION_ACTIVITY_TYPES = new Set(['Break 1', 'Lunch 1', 'Break 2', 'Lun
 
 function normalizeBranch(value) {
   const raw = String(value || '').trim().toUpperCase();
+  if (raw.includes('IGNITE')) return 'IGNITE';
   if (raw.includes('CMIP')) return 'CMIP';
   if (raw.includes('CDI')) return 'CDI';
   if (raw.includes('CCAC')) return 'CCAC';
@@ -141,7 +142,7 @@ async function authenticate(req) {
       signal: AbortSignal.timeout(10000)
     });
     if (!branchResponse.ok) throw Object.assign(new Error('Unable to verify Operations branch access.'), { statusCode: 403 });
-    branches = (await branchResponse.json()).map(row => normalizeBranch(row.branch)).filter(x => ['CCAC', 'CMIP', 'CDI'].includes(x));
+    branches = (await branchResponse.json()).map(row => normalizeBranch(row.branch)).filter(x => ['CCAC', 'CMIP', 'CDI', 'IGNITE'].includes(x));
     if (!branches.length) throw Object.assign(new Error('No Operations branch access is configured for this account.'), { statusCode: 403 });
   }
   return { user, profile, role, branches };
@@ -236,16 +237,16 @@ function shapeMutationRows(rows, q, returning) {
 }
 
 function branchExpr(alias) {
-  return `CASE WHEN UPPER(COALESCE(${alias}.lob, '')) LIKE '%CMIP%' THEN 'CMIP' WHEN UPPER(COALESCE(${alias}.lob, '')) LIKE '%CDI%' THEN 'CDI' WHEN UPPER(COALESCE(${alias}.lob, '')) LIKE '%CCAC%' THEN 'CCAC' ELSE UPPER(TRIM(COALESCE(${alias}.lob, ''))) END`;
+  return `CASE WHEN UPPER(COALESCE(${alias}.lob, '')) LIKE '%IGNITE%' THEN 'IGNITE' WHEN UPPER(COALESCE(${alias}.lob, '')) LIKE '%CMIP%' THEN 'CMIP' WHEN UPPER(COALESCE(${alias}.lob, '')) LIKE '%CDI%' THEN 'CDI' WHEN UPPER(COALESCE(${alias}.lob, '')) LIKE '%CCAC%' THEN 'CCAC' ELSE UPPER(TRIM(COALESCE(${alias}.lob, ''))) END`;
 }
 
 function scopeForTable(table, branches) {
   if (!branches || !branches.length) return 'TRUE';
   const list = branches.map(x => `'${String(x).replace(/'/g, "''")}'`).join(',');
   if (table === 'roster') return `${branchExpr('r')} IN (${list})`;
-  if (table === 'schedule_versions') return `UPPER(v.lob) IN (${list}) OR (UPPER(v.lob) LIKE '%CCAC%' AND 'CCAC' IN (${list}))`;
+  if (table === 'schedule_versions') return `${branchExpr('v')} IN (${list})`;
   if (table === 'schedules') return `EXISTS (SELECT 1 FROM public.roster r JOIN public.schedule_versions v ON v.id = s.schedule_version_id WHERE r.employee_id = s.employee_id AND (${branchExpr('r')} IN (${list})) AND (${scopeForTable('schedule_versions', branches).replaceAll('v.', 'v.')}))`;
-  if (table === 'schedule_activities') return `EXISTS (SELECT 1 FROM public.schedules s JOIN public.roster r ON r.employee_id = s.employee_id JOIN public.schedule_versions v ON v.id = s.schedule_version_id WHERE s.id = a.schedule_id AND ${branchExpr('r')} IN (${list}) AND (UPPER(v.lob) IN (${list}) OR (UPPER(v.lob) LIKE '%CCAC%' AND 'CCAC' IN (${list}))))`;
+  if (table === 'schedule_activities') return `EXISTS (SELECT 1 FROM public.schedules s JOIN public.roster r ON r.employee_id = s.employee_id JOIN public.schedule_versions v ON v.id = s.schedule_version_id WHERE s.id = a.schedule_id AND ${branchExpr('r')} IN (${list}) AND ${branchExpr('v')} IN (${list}))`;
   if (table === 'schedule_change_log') return `employee_id IS NOT NULL AND EXISTS (SELECT 1 FROM public.roster r WHERE r.employee_id = schedule_change_log.employee_id AND ${branchExpr('r')} IN (${list}))`;
   return 'FALSE';
 }
@@ -383,7 +384,7 @@ async function publishSchedule(sql, payload, authContext) {
   const weekEnd = String(version.week_end || '').slice(0, 10);
   const allowedScheduleKeys = new Set([...authContext.branches, ...(authContext.lobKeys.includes('CCAC') ? ['CET', 'CIT', 'CAT'] : [])]);
   if (!allowedScheduleKeys.has(lob)) throw Object.assign(new Error('You are not assigned to publish schedules for this LOB or operating group.'), { statusCode: 403 });
-  if (!['CCAC', 'CMIP', 'CDI', 'CET', 'CIT', 'CAT'].includes(lob)) throw new Error('This LOB is registered but its schedule schema adapter is not yet enabled.');
+  if (!['CCAC', 'CMIP', 'CDI', 'IGNITE', 'CET', 'CIT', 'CAT'].includes(lob)) throw new Error('This LOB is registered but its schedule schema adapter is not yet enabled.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart) || !/^\d{4}-\d{2}-\d{2}$/.test(weekEnd)) throw new Error('Invalid schedule week dates.');
   if (!Array.isArray(schedules) || !schedules.length || !Array.isArray(activities)) throw new Error('Schedule payload is incomplete.');
   if (schedules.length > 5000 || activities.length > 20000) throw new Error('Schedule payload exceeds the supported size.');

@@ -8,7 +8,7 @@ const SUPABASE_URL = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
 const TZ = 'Asia/Manila';
 const ALLOWED_ROLES = new Set(['user', 'tl', 'ops', 'ops_om', 'wfm', 'admin']);
-const VALID_BRANCHES = new Set(['CCAC', 'CMIP', 'CDI']);
+const VALID_BRANCHES = new Set(['CCAC', 'CMIP', 'CDI', 'IGNITE']);
 
 let pool;
 let neonSql;
@@ -51,6 +51,7 @@ function send(res, status, payload) {
 
 function normalizeBranch(value) {
   const raw = String(value || '').trim().toUpperCase();
+  if (raw.includes('IGNITE')) return 'IGNITE';
   if (raw.includes('CMIP')) return 'CMIP';
   if (raw.includes('CDI')) return 'CDI';
   if (raw.includes('CCAC')) return 'CCAC';
@@ -125,6 +126,7 @@ async function authenticate(req) {
 }
 
 const ROSTER_BRANCH_SQL = `CASE
+  WHEN UPPER(COALESCE(r.lob, '')) LIKE '%IGNITE%' THEN 'IGNITE'
   WHEN UPPER(COALESCE(r.lob, '')) LIKE '%CMIP%' THEN 'CMIP'
   WHEN UPPER(COALESCE(r.lob, '')) LIKE '%CDI%' THEN 'CDI'
   WHEN UPPER(COALESCE(r.lob, '')) LIKE '%CCAC%' THEN 'CCAC'
@@ -466,6 +468,7 @@ async function queryAttendance(client, ctx, body, action, captureStartDate) {
           AND v.published_at IS NOT NULL
           AND d.work_date BETWEEN v.week_start AND v.week_end
           AND CASE
+            WHEN UPPER(COALESCE(v.lob, '')) LIKE '%IGNITE%' THEN 'IGNITE'
             WHEN UPPER(COALESCE(v.lob, '')) LIKE '%CMIP%' THEN 'CMIP'
             WHEN UPPER(COALESCE(v.lob, '')) LIKE '%CDI%' THEN 'CDI'
             WHEN UPPER(COALESCE(v.lob, '')) LIKE '%CCAC%' THEN 'CCAC'
@@ -671,6 +674,7 @@ async function queryAttendanceSandbox(sql, client, ctx, body, action, captureSta
         AND v.published_at IS NOT NULL
         AND d.work_date BETWEEN v.week_start AND v.week_end
         AND CASE
+          WHEN UPPER(COALESCE(v.lob, '')) LIKE '%IGNITE%' THEN 'IGNITE'
           WHEN UPPER(COALESCE(v.lob, '')) LIKE '%CMIP%' THEN 'CMIP'
           WHEN UPPER(COALESCE(v.lob, '')) LIKE '%CDI%' THEN 'CDI'
           WHEN UPPER(COALESCE(v.lob, '')) LIKE '%CCAC%' THEN 'CCAC'
@@ -821,7 +825,7 @@ module.exports = async function worksyncAttendance(req, res) {
         ? ctx.branches
         : ctx.role === 'tl'
           ? [...new Set(employees.map(row => row.branch_key).filter(branch => VALID_BRANCHES.has(branch)))].sort()
-          : ['CCAC', 'CMIP', 'CDI'];
+          : ['CCAC', 'CMIP', 'CDI', 'IGNITE'];
       return send(res, 200, {
         success: true, environment, ...result, employees,
         branches: branchOptions,
@@ -844,7 +848,7 @@ module.exports = async function worksyncAttendance(req, res) {
       ? ctx.branches
       : ctx.role === 'tl'
         ? [...new Set(employees.map(row => row.branch_key).filter(branch => VALID_BRANCHES.has(branch)))].sort()
-        : ['CCAC', 'CMIP', 'CDI'];
+        : ['CCAC', 'CMIP', 'CDI', 'IGNITE'];
     return send(res, 200, {
       success: true, environment, ...result, employees,
       branches: branchOptions,
