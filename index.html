@@ -11525,7 +11525,7 @@ if(nav)nav.addEventListener('click',()=>{
 
 <script id="worksync-live-aux-monitor-restoration-js">
 (function(){
-  const endpoint='/api/worksync-activity'; let pollingTimer=null, requestBusy=false; const activeFilters={ws:'all',tl:'all',ops:'all'}; let latestAgents=[], latestActivityMap=new Map(), latestScheduleAvailable=false;
+  const endpoint='/api/worksync-activity'; let pollingTimer=null, requestBusy=false, refreshQueued=false; const activeFilters={ws:'all',tl:'all',ops:'all'}; let latestAgents=[], latestActivityMap=new Map(), latestScheduleAvailable=false;
   const panels=[
     {prefix:'ws',id:'wsLiveAuxPanel',scope:'wfm'},
     {prefix:'tl',id:'tlWsLiveAuxPanel',scope:'tl'},
@@ -11589,29 +11589,85 @@ if(nav)nav.addEventListener('click',()=>{
   }
   function errorPanel(p,error){const c=el(id(p,'wsLiveAuxConnection'));if(c){c.textContent='API ERROR';c.className='ws-live-aux-connection error';}const b=el(id(p,'wsLiveAuxBody'));if(b)b.innerHTML=`<tr><td colspan="7" class="ws-live-aux-empty">${escapeHtml(error.message||String(error))}</td></tr>`;const f=el(id(p,'wsLiveAuxFoot'));if(f)f.textContent='Live AUX monitoring could not be refreshed.';}
   window.loadLiveAuxMonitor=async function(){
-    const role=String(currentProfile?.role||'').toLowerCase();const visible=panels.filter(p=>el(p.id)&&((p.scope==='wfm'&&['admin','wfm'].includes(role))||(p.scope==='tl'&&role==='tl')||(p.scope==='ops'&&['ops','ops_om'].includes(role))));
-    if(requestBusy||!visible.length)return;requestBusy=true;
+    const role=String(currentProfile?.role||'').toLowerCase();
+    const visible=panels.filter(p=>el(p.id)&&((p.scope==='wfm'&&['admin','wfm'].includes(role))||(p.scope==='tl'&&role==='tl')||(p.scope==='ops'&&['ops','ops_om'].includes(role))));
+    if(!visible.length)return;
+    // Coalesce clicks/poll ticks while a request is in flight instead of dropping them.
+    if(requestBusy){refreshQueued=true;return;}
+    requestBusy=true;
     visible.forEach(p=>{const c=el(id(p.prefix,'wsLiveAuxConnection'));if(c){c.textContent='Refreshing…';c.className='ws-live-aux-connection';}});
-    try{const {data:{session}={}}=await sb.auth.getSession();if(!session?.access_token)throw new Error('WorkSync session expired. Sign in again.');
+    try{
+      const {data:{session}={}}=await sb.auth.getSession();
+      if(!session?.access_token)throw new Error('WorkSync session expired. Sign in again.');
       const response=await fetch(endpoint,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`,apikey:SUPABASE_KEY},body:JSON.stringify({action:'get_activity'})});
-      const data=await response.json().catch(()=>({}));if(!response.ok||data.success===false)throw new Error(data.error||`Activity API returned HTTP ${response.status}.`);
-      const agents=Array.isArray(data.agents)?data.agents:[]; latestAgents=agents;
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok||data.success===false)throw new Error(data.error||`Activity API returned HTTP ${response.status}.`);
+      const agents=Array.isArray(data.agents)?data.agents:[];
+      latestAgents=agents;
       const ccacAgents=agents.filter(r=>String(r.lob||'').toUpperCase().includes('CCAC'));
-      const activityMap=new Map();let scheduleAvailable=false;
+      const activityMap=new Map();
+      let scheduleAvailable=false;
+      let scheduleError=null;
       if(ccacAgents.length){
-        const today=phtDate();
-        const {data:versions,error:versionError}=await sb.from('schedule_versions').select('id,lob,week_start,week_end,published_at').eq('status','published').lte('week_start',today).gte('week_end',today).order('week_start',{ascending:false}).order('published_at',{ascending:false});
-        if(versionError)throw versionError;
-        const ccacVersionIds=(versions||[]).filter(v=>branchKeyFromLabel(v.lob)==='CCAC').map(v=>v.id).filter(Boolean);
-        const employeeIds=ccacAgents.map(r=>String(r.employee_id)).filter(Boolean);
-        let scheduleRows=[];
-        if(ccacVersionIds.length&&employeeIds.length){const {data:schedules,error:scheduleError}=await sb.from('schedules').select('id,employee_id,schedule_date,schedule_status').in('schedule_version_id',ccacVersionIds).eq('schedule_date',today).in('employee_id',employeeIds);if(scheduleError)throw scheduleError;scheduleRows=schedules||[];}
-        const scheduleIds=scheduleRows.filter(r=>String(r.schedule_status||'').toUpperCase()==='WORKING').map(r=>r.id).filter(Boolean);
-        if(scheduleIds.length){const {data:activities,error:activityError}=await sb.from('schedule_activities').select('schedule_id,activity_type,start_time,end_time').in('schedule_id',scheduleIds).order('start_time');if(activityError)throw activityError;const employeeBySchedule=new Map(scheduleRows.map(r=>[String(r.id),String(r.employee_id)]));(activities||[]).forEach(a=>{const eid=employeeBySchedule.get(String(a.schedule_id));if(!eid)return;if(!activityMap.has(eid))activityMap.set(eid,[]);activityMap.get(eid).push(a);});}
-        scheduleAvailable=ccacVersionIds.length>0;
+        try{
+          // `sb` is WorkSync's environment-aware client: Production reads Supabase;
+          // Sandbox reads Neon through /api/worksync-sandbox. Never bypass this router.
+          const today=phtDate();
+          const {data:versions,error:versionError}=await sb.from('schedule_versions')
+            .select('id,lob,week_start,week_end,published_at')
+            .eq('status','published').lte('week_start',today).gte('week_end',today)
+            .order('week_start',{ascending:false}).order('published_at',{ascending:false});
+          if(versionError)throw versionError;
+          const ccacVersionIds=(versions||[]).filter(v=>branchKeyFromLabel(v.lob)==='CCAC').slice(0,1).map(v=>v.id).filter(Boolean);
+          if(ccacVersionIds.length){
+            const employeeIds=[...new Set(ccacAgents.map(r=>String(r.employee_id||'').trim()).filter(Boolean))];
+            let scheduleRows=[];
+            if(employeeIds.length){
+              const {data:schedules,error:scheduleError}=await sb.from('schedules')
+                .select('id,employee_id,schedule_date,schedule_status')
+                .in('schedule_version_id',ccacVersionIds).eq('schedule_date',today).in('employee_id',employeeIds);
+              if(scheduleError)throw scheduleError;
+              scheduleRows=schedules||[];
+            }
+            const scheduleIds=scheduleRows.filter(r=>String(r.schedule_status||'').toUpperCase()==='WORKING').map(r=>r.id).filter(Boolean);
+            if(scheduleIds.length){
+              const {data:activities,error:activityError}=await sb.from('schedule_activities')
+                .select('schedule_id,activity_type,start_time,end_time').in('schedule_id',scheduleIds).order('start_time');
+              if(activityError)throw activityError;
+              const employeeBySchedule=new Map(scheduleRows.map(r=>[String(r.id),String(r.employee_id)]));
+              (activities||[]).forEach(a=>{const eid=employeeBySchedule.get(String(a.schedule_id));if(!eid)return;if(!activityMap.has(eid))activityMap.set(eid,[]);activityMap.get(eid).push(a);});
+            }
+            scheduleAvailable=true;
+          }
+        }catch(err){
+          // Schedule enrichment is secondary. Keep actual AUX states visible even
+          // when the schedule store is unavailable or has no published CCAC version.
+          scheduleError=err;
+          console.error('[WorkSync Live AUX Schedule Retrieval]',err);
+        }
       }
-      latestActivityMap=activityMap; latestScheduleAvailable=scheduleAvailable; visible.forEach(p=>paint(p.prefix,agents,activityMap,scheduleAvailable));
-    }catch(error){visible.forEach(p=>errorPanel(p.prefix,error));console.error('[WorkSync Live AUX Monitor]',error);}finally{requestBusy=false;}
+      latestActivityMap=activityMap;
+      latestScheduleAvailable=scheduleAvailable;
+      visible.forEach(p=>{
+        paint(p.prefix,agents,activityMap,scheduleAvailable);
+        const ccacInScope=agents.some(r=>String(r.lob||'').toUpperCase().includes('CCAC'));
+        const conn=el(id(p.prefix,'wsLiveAuxConnection'));
+        if(conn&&ccacInScope&&!scheduleAvailable){conn.textContent='LIVE · SCHEDULE UNAVAILABLE';conn.className='ws-live-aux-connection error';}
+        const foot=el(id(p.prefix,'wsLiveAuxFoot'));
+        if(foot&&scheduleError)foot.textContent=`Live AUX states loaded (${agents.length} records), but CCAC schedule enrichment failed: ${scheduleError.message||scheduleError}. Compliance is not being reported as verified.`;
+        else if(foot&&ccacInScope&&!scheduleAvailable)foot.textContent=`Live AUX states loaded (${agents.length} records), but no published CCAC schedule version covers ${phtDate()}. Compliance is unavailable.`;
+      });
+    }catch(error){
+      // Preserve the last successful rows on transient failures; only update status.
+      visible.forEach(p=>{
+        const c=el(id(p.prefix,'wsLiveAuxConnection'));if(c){c.textContent='REFRESH FAILED · LAST DATA RETAINED';c.className='ws-live-aux-connection error';}
+        const f=el(id(p.prefix,'wsLiveAuxFoot'));if(f)f.textContent=`Refresh failed: ${error.message||String(error)}. Displayed rows are from the last successful retrieval.`;
+      });
+      console.error('[WorkSync Live AUX Monitor]',error);
+    }finally{
+      requestBusy=false;
+      if(refreshQueued){refreshQueued=false;queueMicrotask(()=>window.loadLiveAuxMonitor());}
+    }
   };
   window.startLiveAuxMonitorPolling=function(){if(pollingTimer)clearInterval(pollingTimer);pollingTimer=setInterval(()=>{if(document.visibilityState!=='visible')return;const active=panels.some(p=>el(p.id)?.closest('.view.active'));if(active)window.loadLiveAuxMonitor();panels.forEach(p=>{const b=el(id(p.prefix,'wsLiveAuxBody'));b?.querySelectorAll('tr[data-state-since]').forEach(tr=>{const cells=tr.querySelectorAll('td');if(cells.length>=6)cells[5].textContent=duration(tr.dataset.stateSince);});});},30000);};
   document.addEventListener('click',e=>{const kpi=e.target?.closest?.('.ws-aux-kpi');if(kpi){const panel=kpi.closest('.ws-live-aux-panel');const p=panel?.id==='wsLiveAuxPanel'?'ws':panel?.id==='tlWsLiveAuxPanel'?'tl':panel?.id==='opsWsLiveAuxPanel'?'ops':null;if(p){activeFilters[p]=kpi.dataset.auxFilter||'all';paint(p,latestAgents,latestActivityMap,latestScheduleAvailable);}}if(e.target?.id==='wsLiveAuxRefresh'||e.target?.id==='tlWsLiveAuxRefresh'||e.target?.id==='opsWsLiveAuxRefresh')window.loadLiveAuxMonitor();if(e.target?.closest?.('#wfmBranchBar .wfm-branch-btn'))setTimeout(()=>window.loadLiveAuxMonitor(),0);});
