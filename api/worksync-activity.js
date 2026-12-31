@@ -812,22 +812,22 @@ async function getActivity(sql, ctx, body) {
     return getOwnActivity(sql, employee.employee_id, from, to);
   }
 
-  const rows = await sql.query(
-    `SELECT s.employee_id, r.name, r.lob, r.team_leader,
-            s.current_status, s.current_aux_code_id,
-            c.code AS aux_code, c.label AS aux_label,
-            s.state_since, s.updated_at
-     FROM public.agent_activity_state s
-     JOIN public.roster r ON r.employee_id = s.employee_id
-     LEFT JOIN public.agent_aux_codes c
-       ON c.id = s.current_aux_code_id
-     WHERE r.active = TRUE
-     ORDER BY r.lob, r.team_leader, r.name`
-  );
-
-  const agents = rows.filter(row => canReadEmployee(ctx, row));
-
-  const history = await sql.query(
+  // Current state and historical events are independent reads. Run them
+  // concurrently so the endpoint pays the slower query duration, not their sum.
+  const [rows, history] = await Promise.all([
+    sql.query(
+      `SELECT s.employee_id, r.name, r.lob, r.team_leader,
+              s.current_status, s.current_aux_code_id,
+              c.code AS aux_code, c.label AS aux_label,
+              s.state_since, s.updated_at
+       FROM public.agent_activity_state s
+       JOIN public.roster r ON r.employee_id = s.employee_id
+       LEFT JOIN public.agent_aux_codes c
+         ON c.id = s.current_aux_code_id
+       WHERE r.active = TRUE
+       ORDER BY r.lob, r.team_leader, r.name`
+    ),
+    sql.query(
     `SELECT e.employee_id, r.name, r.lob, r.team_leader,
             e.event_type, e.source, e.occurred_at,
             e.details, c.code AS aux_code, c.label AS aux_label
@@ -838,8 +838,11 @@ async function getActivity(sql, ctx, body) {
        AND e.occurred_at <= $2
      ORDER BY e.occurred_at DESC
      LIMIT 2000`,
-    [from, to]
-  );
+      [from, to]
+    )
+  ]);
+
+  const agents = rows.filter(row => canReadEmployee(ctx, row));
 
   return {
     agents,
