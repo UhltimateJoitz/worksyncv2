@@ -860,7 +860,7 @@
           <h3>Upload WorkSync Schedule Template</h3>
           <p>Upload the canonical WorkSync Schedule Import Template. Select the Concepcion Carrier branch first: <strong>CCAC CCAC</strong>, <strong>CCAC CMIP</strong>, or <strong>CCAC CDI</strong>. WorkSync validates Employee IDs against the authoritative branch roster, resolves Team Leader / Group / Sub Group, and publishes a branch-specific schedule version without touching the other branches.</p>
           <div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0;align-items:end">
-            <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#52677d">Concepcion Carrier Branch <select id="scheduleLob" style="padding:9px;border:1px solid #cbd6e2;border-radius:8px;min-width:150px"><option value="CCAC" selected>CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option></select></label>
+            <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#52677d">Concepcion Carrier Branch <select id="scheduleLob" style="padding:9px;border:1px solid #cbd6e2;border-radius:8px;min-width:150px"><option value="CCAC" selected>CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option><option value="IGNITE">IGNITE</option></select></label>
             <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#52677d">Week Start <input id="scheduleWeekStart" type="date" style="padding:9px;border:1px solid #cbd6e2;border-radius:8px"></label>
             <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#52677d">Week End <input id="scheduleWeekEnd" type="date" style="padding:9px;border:1px solid #cbd6e2;border-radius:8px"></label>
             <button class="secondary" id="nextWeekBtn" type="button" style="white-space:nowrap">Use Next Workforce Week</button>
@@ -946,7 +946,7 @@
           <div class="tablewrap roster-table" style="margin-top:12px"><table><thead><tr><th>Employee ID</th><th>Name</th><th>Email</th><th>Group</th><th>Subgroup</th><th>Site</th><th>Team Leader</th><th>Status</th></tr></thead><tbody id="masterRosterPreviewBody"></tbody></table></div>
         </div>
         <div class="roster-toolbar">
-          <div class="field"><label>Concepcion Carrier Branch</label><select id="rosterBranchFilter"><option value="CCAC" selected>CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option></select></div>
+          <div class="field"><label>Concepcion Carrier Branch</label><select id="rosterBranchFilter"><option value="CCAC" selected>CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option><option value="IGNITE">IGNITE</option></select></div>
           <div class="field"><label>Search</label><input id="rosterSearch" placeholder="Employee ID or name"></div>
           <div class="field"><label>Team Leader</label><select id="rosterTLFilter"><option value="">All Team Leaders</option><option value="__UNASSIGNED__">Unassigned</option></select></div>
           <div class="field"><label>Access</label><select id="rosterAccessFilter"><option value="">All</option><option value="linked">WorkSync access</option><option value="none">No WorkSync access</option></select></div>
@@ -1239,7 +1239,7 @@
       </div>
       <div class="attendance-weekday-filter"><label for="attendanceWeekday">Day of Week</label><select id="attendanceWeekday"><option value="">All days</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></div>
       <div class="attendance-supervisor-filters">
-        <div class="field" id="attendanceBranchWrap"><label for="attendanceBranch">Branch</label><select id="attendanceBranch"><option value="">All authorized branches</option><option value="CCAC">CCAC</option><option value="CMIP">CMIP</option><option value="CDI">CDI</option></select></div>
+        <div class="field" id="attendanceBranchWrap"><label for="attendanceBranch">Branch</label><select id="attendanceBranch"><option value="">All authorized branches</option><option value="CCAC">CCAC</option><option value="CMIP">CMIP</option><option value="CDI">CDI</option><option value="IGNITE">IGNITE</option></select></div>
         <div class="field" id="attendanceTeamLeaderWrap" style="display:none"><label for="attendanceTeamLeader">Team Leader</label><select id="attendanceTeamLeader"><option value="">All Team Leaders</option></select></div>
         <div class="field" id="attendanceEmployeeWrap"><label for="attendanceEmployee">Agent</label><select id="attendanceEmployee"><option value="">All agents</option></select></div>
       </div>
@@ -1696,7 +1696,7 @@
             <span class="access-pill linked">WFM SCOPE: ALL 3 BRANCHES</span>
           </div>
           <div class="access-toolbar" style="padding:14px 16px;">
-            <div class="field"><label>Branch / LOB</label><select id="accessBranch"><option value="ALL">All Branches</option><option value="CCAC">CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option></select></div>
+            <div class="field"><label>Branch / LOB</label><select id="accessBranch"><option value="ALL">All Branches</option><option value="CCAC">CCAC CCAC</option><option value="CMIP">CCAC CMIP</option><option value="CDI">CCAC CDI</option><option value="IGNITE">IGNITE</option></select></div>
             <div class="field"><label>Team Leader</label><select id="accessTL"><option value="ALL">All Team Leaders</option></select></div>
             <div class="field"><label>Team / Group</label><select id="accessTeam"><option value="ALL">All Teams</option></select></div>
             <div class="field"><label>Agent</label><select id="accessAgent"><option value="ALL">All Agents</option></select></div>
@@ -2921,7 +2921,8 @@ const WORKSYNC_LOB_KEY = "CCAC";
 const WORKSYNC_BRANCHES = [
   {key:"CCAC", label:"CCAC CCAC"},
   {key:"CMIP", label:"CCAC CMIP"},
-  {key:"CDI",  label:"CCAC CDI"}
+  {key:"CDI",  label:"CCAC CDI"},
+  {key:"IGNITE", label:"IGNITE"}
 ];
 function branchLabel(key){
   const k=String(key||"").trim().toUpperCase();
@@ -2934,9 +2935,20 @@ function branchKeyFromLabel(value){
   if(raw.endsWith(" CCAC"))return "CCAC";
   if(raw.endsWith(" CMIP"))return "CMIP";
   if(raw.endsWith(" CDI"))return "CDI";
+  if(raw.includes("IGNITE"))return "IGNITE";
   return raw || null;
 }
 function allBranchKeys(){ return WORKSYNC_BRANCHES.map(x=>x.key); }
+function branchScopeOrFilter(branches,column="lob"){
+  const allowed=[...new Set((branches||[]).map(branchKeyFromLabel).filter(x=>WORKSYNC_BRANCHES.some(b=>b.key===x)))];
+  const storedValues={
+    CCAC:["CCAC","CCAC CCAC"],
+    CMIP:["CMIP","CCAC CMIP"],
+    CDI:["CDI","CCAC CDI"],
+    IGNITE:["IGNITE"]
+  };
+  return allowed.flatMap(key=>(storedValues[key]||[key]).map(value=>`${column}.eq.${value}`)).join(",");
+}
 
 // Alpha 5 access scope: Ops OM visibility is branch-restricted by profile.
 // Bienvenido/Bien is CCAC-only; Vic Diamzon is CMIP/CDI-only.
@@ -2945,7 +2957,7 @@ async function loadUserBranches(profileId){
   try{
     const {data,error}=await sb.from("user_branches").select("branch").eq("profile_id",profileId);
     if(error){ console.warn("Branch mapping unavailable:",error); return []; }
-    return (data||[]).map(r=>r.branch);
+    return [...new Set((data||[]).map(r=>branchKeyFromLabel(r.branch)).filter(Boolean))];
   }catch(e){ console.warn("Branch mapping unavailable:",e); return []; }
 }
 function allowedBranchesForProfile(){
@@ -3642,6 +3654,14 @@ function applyRoleUI(preferredView=null){
   if(brandContext){
     const roleLabel=branch==="om"?"Operations Home":branch==="tl"?"Team Leader Home":branch==="agent"?"Agent Home":branch==="wfm"?"WFM Home":"WorkSync";
     brandContext.textContent=ignite?`IGNITE · ${roleLabel} · Alpha 10`:`CONCEPCION CARRIER · ${roleLabel} · Alpha 10`;
+  }
+  if(branch==="om" && ignite){
+    document.querySelectorAll("#opsWsLiveAuxPanel th").forEach(th=>{if((th.textContent||"").toUpperCase().includes("AUX COMPLIANCE"))th.textContent="AUX COMPLIANCE · IGNITE";});
+    const omSubtitle=$("homeSubheading");
+    if(omSubtitle)omSubtitle.textContent="IGNITE workforce management and operations dashboard.";
+    const omPill=$("homePill");
+    if(omPill)omPill.textContent="IGNITE · WORKSPACE";
+    document.querySelectorAll("#opsWsLiveAuxPanel .ws-live-aux-subtitle").forEach(el=>{el.textContent="Actual IGNITE agent AUX states and activity monitoring.";});
   }
   // Attendance Archive now lives inside Briefs. Keep the Briefs entry available
   // to every role that previously had Attendance Archive access.
@@ -4891,11 +4911,19 @@ async function loadOMHome(targetDateOverride){
   if($("omStaffingDate") && activeView==="omDailyStaffing")$("omStaffingDate").value=safeDate;
   const omScope=omAccessProfile();
   const allowedBranches=omScope.branches;
+  if(isOpsOM() && !allowedBranches.length){
+    const message="No Operations LOB access is assigned to this profile. Contact WorkSync Admin.";
+    $("omTlCards").innerHTML=`<div class="om-card"><strong>${escapeHtml(message)}</strong></div>`;
+    [$("omHomeStaffingMeta"),$("omStaffingMeta")].filter(Boolean).forEach(el=>{el.textContent=message;el.classList.add("om-staffing-note-err");});
+    return;
+  }
+  const branchFilter=branchScopeOrFilter(allowedBranches);
   const {data:versions,error:ve}=await sb.from("schedule_versions")
     .select("id,version_number,week_start,week_end,published_at,source_file_name,status,lob")
     .eq("status","published")
     .lte("week_start",safeDate)
     .gte("week_end",safeDate)
+    .or(branchFilter)
     .order("week_start",{ascending:false})
     .order("published_at",{ascending:false});
   if(ve){console.error("OM schedule versions load failed",ve);}
@@ -4909,7 +4937,9 @@ async function loadOMHome(targetDateOverride){
   omData.version=effectiveVersions;
 
   const {data:roster,error:re}=await sb.from("roster")
-    .select("employee_id,name,group_name,subgroup,team_leader,active,lob,channel_allocation").order("name");
+    .select("employee_id,name,group_name,subgroup,team_leader,active,lob,channel_allocation")
+    .or(branchFilter)
+    .order("name");
   if(re){
     const message=`Unable to load the master roster: ${re.message||"unknown error"}`;
     $("omTlCards").innerHTML=`<div class="om-card"><strong>${escapeHtml(message)}</strong></div>`;
@@ -4917,8 +4947,10 @@ async function loadOMHome(targetDateOverride){
     return;
   }
 
-  const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
-  const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
+  // Build the Team Leader name dictionary only from the already branch-scoped roster.
+  // Do not fetch the global TL directory for an Operations user.
+  const leaders=[...new Set((roster||[]).map(x=>cleanText(x.team_leader)).filter(Boolean))]
+    .map(name=>({name}));
   const canonicalTL = value => {
     const source=cleanText(value);
     if(!source || source==="-") return null;
@@ -5374,7 +5406,7 @@ function parseMasterRosterSource(wb){
 
     const rawLob = cleanText(rows[r][cols.lob]) || "CCAC";
     const lob = branchKeyFromLabel(rawLob);
-    if(!allBranchKeys().includes(lob)) throw new Error(`Unsupported Concepcion Carrier branch/LOB value "${rawLob}" for employee ${emp}. Expected CCAC, CMIP, or CDI (or the full labels CCAC CCAC / CCAC CMIP / CCAC CDI).`);
+    if(!allBranchKeys().includes(lob)) throw new Error(`Unsupported Concepcion Carrier branch/LOB value "${rawLob}" for employee ${emp}. Expected CCAC, CMIP, CDI, or IGNITE (or a supported full LOB label).`);
     const site = cleanText(rows[r][cols.site]) || null;
     statusCounts[sourceStatus || "BLANK"] = (statusCounts[sourceStatus || "BLANK"] || 0) + 1;
 
@@ -8577,9 +8609,16 @@ async function loadOMLeaveRequests(pendingOnly){
   const box=pendingOnly?$("lrOMPending"):$("lrOMHistory");
   if(!box) return;
   box.innerHTML='<div class="lr-empty">Loading…</div>';
+  // Operations request visibility follows the authenticated Operations LOB assignment.
+  const omBranches=omAccessProfile().branches;
+  if(isOpsOM() && !omBranches.length){
+    box.innerHTML='<div class="lr-empty">No Operations LOB access is assigned to this profile.</div>';
+    return;
+  }
+  const requestScope=branchScopeOrFilter(omBranches);
   // View requests for OM: show pending first (with actions), then recent history
   if(pendingOnly){
-    const {data,error}=await sb.from("leave_requests").select("*").order("created_at",{ascending:false}).limit(100);
+    const {data,error}=await sb.from("leave_requests").select("*").or(requestScope).order("created_at",{ascending:false}).limit(100);
     if(error){ box.innerHTML=`<div class="lr-empty"><strong>Could not load requests.</strong>${escapeHtml(error.message)}</div>`; return; }
     const rows=data||[];
     const pending=rows.filter(r=>r.status==="pending_om");
@@ -8597,7 +8636,7 @@ async function loadOMLeaveRequests(pendingOnly){
     });
     return;
   }
-  let q=sb.from("leave_requests").select("*").order("created_at",{ascending:false}).limit(100);
+  let q=sb.from("leave_requests").select("*").or(requestScope).order("created_at",{ascending:false}).limit(100);
   const {data,error}=await q;
   if(error){ box.innerHTML=`<div class="lr-empty"><strong>Could not load requests.</strong>${escapeHtml(error.message)}</div>`; return; }
   box.innerHTML=renderLeaveCards(data||[], "om_hist");
@@ -8614,7 +8653,7 @@ async function omDecideLeave(id, decision){
     const {data:row,error}=await sb.from("leave_requests").update({
       status, om_decision:decision, om_note:note||null,
       om_decided_by:currentUser.id, om_decided_at:new Date().toISOString(), updated_at:new Date().toISOString()
-    }).eq("id",id).eq("status","pending_om").select("*").single();
+    }).eq("id",id).eq("status","pending_om").or(branchScopeOrFilter(omAccessProfile().branches)).select("*").single();
     if(error) throw error;
     // WFM heads-up first, then agent + TL
     await lrNotifyMany([
@@ -10611,7 +10650,7 @@ if($("liDate") && !$("liDate").value) $("liDate").value=(typeof phtDate==="funct
 </script>
 <script>(()=>{const root=document.getElementById('verintScheduleWorkspace');if(!root||root.dataset.initialized)return;root.dataset.initialized='1';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let rows=[],weekStart='',weekDates=[];const lobKeys=['CCAC','CMIP','CDI'];
+let rows=[],weekStart='',weekDates=[];const lobKeys=['CCAC','CMIP','CDI','IGNITE'];
 function dayKey(d){return d.toISOString().slice(0,10)}function localDate(){const x=typeof phtDate==='function'?phtDate():new Date().toISOString().slice(0,10);return x}
 function mondayOf(iso){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return dayKey(d)}
 function timeMin(v){if(v==null)return null;let s=String(v).trim(),m=s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);if(!m)return null;let h=+m[1],n=+m[2];if(m[3]){if(m[3].toUpperCase()==='PM'&&h<12)h+=12;if(m[3].toUpperCase()==='AM'&&h===12)h=0}return h*60+n}
@@ -10649,7 +10688,7 @@ async function load(force=false){
         const v=candidates.find(x=>x.week_start<=weekDates[6]&&x.week_end>=weekDates[0]);
         if(v)chosen.push(v);
       }
-      if(!chosen.length)throw Error('No published schedules cover '+weekDates[0]+' to '+weekDates[6]+' for CCAC, CMIP, or CDI.');
+      if(!chosen.length)throw Error('No published schedules cover '+weekDates[0]+' to '+weekDates[6]+' for CCAC, CMIP, CDI, or IGNITE.');
       const ids=chosen.map(v=>v.id),vById=new Map(chosen.map(v=>[v.id,v]));
       const {data:schedules,error:se}=await sb.from('schedules')
         .select('id,schedule_version_id,employee_id,schedule_date,schedule_status,shift_start,shift_end')
@@ -11670,11 +11709,17 @@ if(nav)nav.addEventListener('click',()=>{
       if(!response.ok||data.success===false)throw new Error(data.error||`Activity API returned HTTP ${response.status}.`);
       const agents=Array.isArray(data.agents)?data.agents:[];
       latestAgents=agents;
-      const ccacAgents=agents.filter(r=>String(r.lob||'').toUpperCase().includes('CCAC'));
+      const branchAgents=new Map();
+      agents.forEach(agent=>{
+        const branch=branchKeyFromLabel(agent.lob);
+        if(!branch)return;
+        if(!branchAgents.has(branch))branchAgents.set(branch,[]);
+        branchAgents.get(branch).push(agent);
+      });
       const activityMap=new Map();
       let scheduleAvailable=false;
       let scheduleError=null;
-      if(ccacAgents.length){
+      if(branchAgents.size){
         try{
           // `sb` is WorkSync's environment-aware client: Production reads Supabase;
           // Sandbox reads Neon through /api/worksync-sandbox. Never bypass this router.
@@ -11684,30 +11729,35 @@ if(nav)nav.addEventListener('click',()=>{
             .eq('status','published').lte('week_start',today).gte('week_end',today)
             .order('week_start',{ascending:false}).order('published_at',{ascending:false});
           if(versionError)throw versionError;
-          const ccacVersionIds=(versions||[]).filter(v=>branchKeyFromLabel(v.lob)==='CCAC').slice(0,1).map(v=>v.id).filter(Boolean);
-          if(ccacVersionIds.length){
-            const employeeIds=[...new Set(ccacAgents.map(r=>String(r.employee_id||'').trim()).filter(Boolean))];
-            let scheduleRows=[];
-            if(employeeIds.length){
-              const {data:schedules,error:scheduleError}=await sb.from('schedules')
-                .select('id,employee_id,schedule_date,schedule_status')
-                .in('schedule_version_id',ccacVersionIds).eq('schedule_date',today).in('employee_id',employeeIds);
-              if(scheduleError)throw scheduleError;
-              scheduleRows=schedules||[];
-            }
-            const scheduleIds=scheduleRows.filter(r=>String(r.schedule_status||'').toUpperCase()==='WORKING').map(r=>r.id).filter(Boolean);
-            if(scheduleIds.length){
-              const {data:activities,error:activityError}=await sb.from('schedule_activities')
-                .select('schedule_id,activity_type,start_time,end_time').in('schedule_id',scheduleIds).order('start_time');
-              if(activityError)throw activityError;
-              const employeeBySchedule=new Map(scheduleRows.map(r=>[String(r.id),String(r.employee_id)]));
-              (activities||[]).forEach(a=>{const eid=employeeBySchedule.get(String(a.schedule_id));if(!eid)return;if(!activityMap.has(eid))activityMap.set(eid,[]);activityMap.get(eid).push(a);});
-            }
-            scheduleAvailable=true;
+          const versionByBranch=new Map();
+          (versions||[]).forEach(version=>{
+            const branch=branchKeyFromLabel(version.lob);
+            if(branch&&!versionByBranch.has(branch))versionByBranch.set(branch,version.id);
+          });
+          const scheduleRows=[];
+          for(const [branch,branchRows] of branchAgents.entries()){
+            const versionId=versionByBranch.get(branch);
+            if(!versionId)continue;
+            const employeeIds=[...new Set(branchRows.map(r=>String(r.employee_id||'').trim()).filter(Boolean))];
+            if(!employeeIds.length)continue;
+            const {data:schedules,error:scheduleError}=await sb.from('schedules')
+              .select('id,employee_id,schedule_date,schedule_status')
+              .eq('schedule_version_id',versionId).eq('schedule_date',today).in('employee_id',employeeIds);
+            if(scheduleError)throw scheduleError;
+            scheduleRows.push(...(schedules||[]));
           }
+          const scheduleIds=scheduleRows.filter(r=>String(r.schedule_status||'').toUpperCase()==='WORKING').map(r=>r.id).filter(Boolean);
+          if(scheduleIds.length){
+            const {data:activities,error:activityError}=await sb.from('schedule_activities')
+              .select('schedule_id,activity_type,start_time,end_time').in('schedule_id',scheduleIds).order('start_time');
+            if(activityError)throw activityError;
+            const employeeBySchedule=new Map(scheduleRows.map(r=>[String(r.id),String(r.employee_id)]));
+            (activities||[]).forEach(a=>{const eid=employeeBySchedule.get(String(a.schedule_id));if(!eid)return;if(!activityMap.has(eid))activityMap.set(eid,[]);activityMap.get(eid).push(a);});
+          }
+          scheduleAvailable=branchAgents.size>0 && [...branchAgents.keys()].every(branch=>versionByBranch.has(branch));
         }catch(err){
           // Schedule enrichment is secondary. Keep actual AUX states visible even
-          // when the schedule store is unavailable or has no published CCAC version.
+          // when the schedule store is unavailable or has no published branch version.
           scheduleError=err;
           console.error('[WorkSync Live AUX Schedule Retrieval]',err);
         }
@@ -11716,12 +11766,12 @@ if(nav)nav.addEventListener('click',()=>{
       latestScheduleAvailable=scheduleAvailable;
       visible.forEach(p=>{
         paint(p.prefix,agents,activityMap,scheduleAvailable);
-        const ccacInScope=agents.some(r=>String(r.lob||'').toUpperCase().includes('CCAC'));
+        const inScopeBranches=[...new Set(agents.map(r=>branchKeyFromLabel(r.lob)).filter(Boolean))];
         const conn=el(id(p.prefix,'wsLiveAuxConnection'));
-        if(conn&&ccacInScope&&!scheduleAvailable){conn.textContent='LIVE · SCHEDULE UNAVAILABLE';conn.className='ws-live-aux-connection error';}
+        if(conn&&inScopeBranches.length&&!scheduleAvailable){conn.textContent='LIVE · SCHEDULE ENRICHMENT INCOMPLETE';conn.className='ws-live-aux-connection error';}
         const foot=el(id(p.prefix,'wsLiveAuxFoot'));
-        if(foot&&scheduleError)foot.textContent=`Live AUX states loaded (${agents.length} records), but CCAC schedule enrichment failed: ${scheduleError.message||scheduleError}. Compliance is not being reported as verified.`;
-        else if(foot&&ccacInScope&&!scheduleAvailable)foot.textContent=`Live AUX states loaded (${agents.length} records), but no published CCAC schedule version covers ${phtDate()}. Compliance is unavailable.`;
+        if(foot&&scheduleError)foot.textContent=`Live AUX states loaded (${agents.length} records), but schedule enrichment failed: ${scheduleError.message||scheduleError}. Compliance is not being reported as verified.`;
+        else if(foot&&inScopeBranches.length&&!scheduleAvailable)foot.textContent=`Live AUX states loaded (${agents.length} records), but one or more published LOB schedule versions are unavailable for ${phtDate()}. Compliance is unavailable.`;
       });
     }catch(error){
       // Preserve the last successful rows on transient failures; only update status.
