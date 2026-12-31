@@ -11525,7 +11525,7 @@ if(nav)nav.addEventListener('click',()=>{
 
 <script id="worksync-live-aux-monitor-restoration-js">
 (function(){
-  const endpoint='/api/worksync-activity'; let pollingTimer=null, requestBusy=false; const activeFilters={ws:'all',tl:'all',ops:'all'};
+  const endpoint='/api/worksync-activity'; let pollingTimer=null, requestBusy=false; const activeFilters={ws:'all',tl:'all',ops:'all'}; let latestAgents=[], latestActivityMap=new Map(), latestScheduleAvailable=false;
   const panels=[
     {prefix:'ws',id:'wsLiveAuxPanel',scope:'wfm'},
     {prefix:'tl',id:'tlWsLiveAuxPanel',scope:'tl'},
@@ -11595,7 +11595,7 @@ if(nav)nav.addEventListener('click',()=>{
     try{const {data:{session}={}}=await sb.auth.getSession();if(!session?.access_token)throw new Error('WorkSync session expired. Sign in again.');
       const response=await fetch(endpoint,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`,apikey:SUPABASE_KEY},body:JSON.stringify({action:'get_activity'})});
       const data=await response.json().catch(()=>({}));if(!response.ok||data.success===false)throw new Error(data.error||`Activity API returned HTTP ${response.status}.`);
-      const agents=Array.isArray(data.agents)?data.agents:[];
+      const agents=Array.isArray(data.agents)?data.agents:[]; latestAgents=agents;
       const ccacAgents=agents.filter(r=>String(r.lob||'').toUpperCase().includes('CCAC'));
       const activityMap=new Map();let scheduleAvailable=false;
       if(ccacAgents.length){
@@ -11610,11 +11610,11 @@ if(nav)nav.addEventListener('click',()=>{
         if(scheduleIds.length){const {data:activities,error:activityError}=await sb.from('schedule_activities').select('schedule_id,activity_type,start_time,end_time').in('schedule_id',scheduleIds).order('start_time');if(activityError)throw activityError;const employeeBySchedule=new Map(scheduleRows.map(r=>[String(r.id),String(r.employee_id)]));(activities||[]).forEach(a=>{const eid=employeeBySchedule.get(String(a.schedule_id));if(!eid)return;if(!activityMap.has(eid))activityMap.set(eid,[]);activityMap.get(eid).push(a);});}
         scheduleAvailable=ccacVersionIds.length>0;
       }
-      visible.forEach(p=>paint(p.prefix,agents,activityMap,scheduleAvailable));
+      latestActivityMap=activityMap; latestScheduleAvailable=scheduleAvailable; visible.forEach(p=>paint(p.prefix,agents,activityMap,scheduleAvailable));
     }catch(error){visible.forEach(p=>errorPanel(p.prefix,error));console.error('[WorkSync Live AUX Monitor]',error);}finally{requestBusy=false;}
   };
   window.startLiveAuxMonitorPolling=function(){if(pollingTimer)clearInterval(pollingTimer);pollingTimer=setInterval(()=>{if(document.visibilityState!=='visible')return;const active=panels.some(p=>el(p.id)?.closest('.view.active'));if(active)window.loadLiveAuxMonitor();panels.forEach(p=>{const b=el(id(p.prefix,'wsLiveAuxBody'));b?.querySelectorAll('tr[data-state-since]').forEach(tr=>{const cells=tr.querySelectorAll('td');if(cells.length>=6)cells[5].textContent=duration(tr.dataset.stateSince);});});},30000);};
-  document.addEventListener('click',e=>{const kpi=e.target?.closest?.('.ws-aux-kpi');if(kpi){const panel=kpi.closest('.ws-live-aux-panel');const p=panel?.id==='wsLiveAuxPanel'?'ws':panel?.id==='tlWsLiveAuxPanel'?'tl':panel?.id==='opsWsLiveAuxPanel'?'ops':null;if(p){activeFilters[p]=kpi.dataset.auxFilter||'all';window.loadLiveAuxMonitor();}}if(e.target?.id==='wsLiveAuxRefresh'||e.target?.id==='tlWsLiveAuxRefresh'||e.target?.id==='opsWsLiveAuxRefresh')window.loadLiveAuxMonitor();if(e.target?.closest?.('#wfmBranchBar .wfm-branch-btn'))setTimeout(()=>window.loadLiveAuxMonitor(),0);});
+  document.addEventListener('click',e=>{const kpi=e.target?.closest?.('.ws-aux-kpi');if(kpi){const panel=kpi.closest('.ws-live-aux-panel');const p=panel?.id==='wsLiveAuxPanel'?'ws':panel?.id==='tlWsLiveAuxPanel'?'tl':panel?.id==='opsWsLiveAuxPanel'?'ops':null;if(p){activeFilters[p]=kpi.dataset.auxFilter||'all';paint(p,latestAgents,latestActivityMap,latestScheduleAvailable);}}if(e.target?.id==='wsLiveAuxRefresh'||e.target?.id==='tlWsLiveAuxRefresh'||e.target?.id==='opsWsLiveAuxRefresh')window.loadLiveAuxMonitor();if(e.target?.closest?.('#wfmBranchBar .wfm-branch-btn'))setTimeout(()=>window.loadLiveAuxMonitor(),0);});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')window.loadLiveAuxMonitor();});
 })();
 </script>
