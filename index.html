@@ -311,6 +311,28 @@
 }
 </style>
 
+
+<style id="worksync-briefs-hub-layout">
+#workSyncBriefsView{color:#17324f}
+.briefs-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:8px}
+.briefs-menu-card{appearance:none;display:flex;align-items:center;gap:14px;width:100%;min-height:94px;padding:17px 18px;text-align:left;border:1px solid #d9e4ee;border-radius:15px;background:#fff;color:#17324f;box-shadow:0 4px 15px rgba(17,42,67,.045);cursor:pointer;transition:background .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease}
+.briefs-menu-card:hover,.briefs-menu-card:focus-visible{background:#071a31;color:#fff;border-color:#071a31;box-shadow:0 0 0 3px rgba(33,184,122,.16),0 0 15px rgba(33,184,122,.28);transform:translateY(-1px);outline:none}
+.briefs-menu-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:11px;background:#eaf5fb;color:#127bb0;font-size:21px;font-weight:900}
+.briefs-menu-card:hover .briefs-menu-icon,.briefs-menu-card:focus-visible .briefs-menu-icon{background:#123e63;color:#65c6ef}
+.briefs-menu-copy{display:flex;flex:1;flex-direction:column;gap:5px;min-width:0}
+.briefs-menu-copy strong{font-size:14px;font-weight:900;color:inherit}
+.briefs-menu-copy>span{font-size:11px;line-height:1.45;color:#6c7d91}
+.briefs-menu-card:hover .briefs-menu-copy>span,.briefs-menu-card:focus-visible .briefs-menu-copy>span{color:#b8cadc}
+.briefs-menu-arrow{font-size:19px;color:#6c7d91;font-weight:800}
+.briefs-menu-card:hover .briefs-menu-arrow,.briefs-menu-card:focus-visible .briefs-menu-arrow{color:#fff}
+.briefs-detail-panel{display:none!important;margin-top:8px}
+.briefs-detail-panel.is-open{display:block!important}
+.briefs-detail-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.briefs-back-btn{appearance:none;border:1px solid #d7e2ec;background:#f7fafc;color:#24445f;border-radius:9px;padding:9px 13px;font-size:12px;font-weight:850;cursor:pointer}
+.briefs-back-btn:hover,.briefs-back-btn:focus-visible{background:#102746;color:#fff;border-color:#102746;outline:none}
+@media(max-width:760px){.briefs-menu-grid{grid-template-columns:1fr}.briefs-menu-card{min-height:82px;padding:14px}}
+</style>
+
 </head>
 <body>
 
@@ -1029,7 +1051,10 @@
     <section id="coverageBriefView" class="view">
       <div class="heading">
         <div><h1>Coverage &amp; allocation</h1><p>CCAC · compromised 15-minute intervals · who is on break and which breaks are conflicting</p></div>
-        <div class="pill">COVERAGE · CCAC</div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end">
+          <button type="button" class="briefs-back-btn" id="briefCoverageBackBtn">← Back to Briefs</button>
+          <div class="pill">COVERAGE · CCAC</div>
+        </div>
       </div>
       <div class="cov-toolbar">
         <div class="field"><label>Date (PHT)</label><input type="date" id="covDate"></div>
@@ -1056,16 +1081,33 @@
     </section>
     <section id="workSyncBriefsView" class="view">
       <div class="heading">
-        <div><h1>WorkSync Briefs</h1><p>Authorized operational reports · historical records · Philippine time</p></div>
-        <div class="pill">REPORTING</div>
+        <div><h1>WorkSync Briefs</h1><p>Operational reporting, historical records, and workforce performance insights.</p></div>
+        <div class="pill">REPORTING WORKSPACE</div>
       </div>
-      <div class="cov-toolbar" id="briefsReportMenu" style="margin-bottom:14px">
-        <button type="button" class="secondary" id="briefAttendanceBtn">Attendance &amp; Overtime Archive</button>
-        <button type="button" class="publish" id="briefProductivityBtn" aria-pressed="true">Agent Productivity Report</button>
+      <div id="briefsMenu" class="briefs-menu-grid" aria-label="WorkSync Briefs modules">
+        <button type="button" class="briefs-menu-card" id="briefAttendanceBtn">
+          <span class="briefs-menu-icon" aria-hidden="true">▦</span>
+          <span class="briefs-menu-copy"><strong>Attendance &amp; Overtime Archive</strong><span>Review historical attendance, published schedules, shift records, and observed overtime.</span></span>
+          <span class="briefs-menu-arrow" aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="briefs-menu-card" id="briefProductivityBtn" aria-pressed="false">
+          <span class="briefs-menu-icon" aria-hidden="true">◷</span>
+          <span class="briefs-menu-copy"><strong>Agent Productivity Report</strong><span>Analyze actual AUX activity intervals, time in activity, and applicable schedule versions.</span></span>
+          <span class="briefs-menu-arrow" aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="briefs-menu-card" id="briefCoverageBtn">
+          <span class="briefs-menu-icon" aria-hidden="true">▥</span>
+          <span class="briefs-menu-copy"><strong>Coverage &amp; Allocation Brief</strong><span>Inspect interval staffing health, conflicting breaks, and coverage risks for CCAC.</span></span>
+          <span class="briefs-menu-arrow" aria-hidden="true">→</span>
+        </button>
       </div>
-      <section class="agent-card" id="briefProductivityPanel">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-          <div><h2 style="margin:0">Agent Productivity Report</h2><p style="margin:5px 0 0;color:var(--muted,#718096)">Actual AUX activity intervals, enriched with the schedule version applicable when each interval began.</p></div>
+      <section class="agent-card briefs-detail-panel" id="briefProductivityPanel">
+        <div class="briefs-detail-heading">
+          <div>
+            <button type="button" class="briefs-back-btn" id="briefProductivityBackBtn">← Back to Briefs</button>
+            <h2 style="margin:12px 0 0">Agent Productivity Report</h2>
+            <p style="margin:5px 0 0;color:var(--muted,#718096)">Actual AUX activity intervals, enriched with the schedule version applicable when each interval began.</p>
+          </div>
           <span class="pill">AUX HISTORY · PHT</span>
         </div>
         <div class="cov-toolbar" style="margin-top:16px;align-items:end;flex-wrap:wrap">
@@ -3570,9 +3612,10 @@ function applyRoleUI(preferredView=null){
   const briefsReportsNav=$("workSyncBriefsNav");
   if(briefsReportsNav) briefsReportsNav.style.display=["agent","tl","om","wfm","admin"].includes(branch)?"":"none";
   const productivityAllowed=["tl","om","wfm","admin"].includes(branch);
-  const productivityButton=$("briefProductivityBtn"),productivityPanel=$("briefProductivityPanel");
+  const productivityButton=$("briefProductivityBtn"),productivityPanel=$("briefProductivityPanel"),coverageButton=$("briefCoverageBtn");
   if(productivityButton) productivityButton.style.display=productivityAllowed?"":"none";
   if(productivityPanel) productivityPanel.style.display=productivityAllowed?"":"none";
+  if(coverageButton) coverageButton.style.display=["wfm","admin"].includes(branch)?"":"none";
   document.body.classList.toggle("agent-mode",branch==="agent");
   document.body.classList.toggle("admin-mode",branch==="admin");
   document.body.classList.toggle("tl-mode",branch==="tl");
@@ -9444,7 +9487,8 @@ async function exportDispersionProposalExcel(){
 let agentProductivityRows=[];
 let agentProductivityFilterRequest=0;
 async function getProductivitySession(){
-  if(window.WorkSyncDB?.getEnvironment?.()!=="sandbox")throw new Error("Agent Productivity Report is currently restricted to the Neon Sandbox environment. Switch WorkSync to Sandbox first.");
+  // Agent Productivity reads through the Supabase-backed report API.
+  // Do not gate this report on the separate schedule sandbox environment switch.
   const {data:{session}={},error}=await sb.auth.getSession();
   if(error)throw error;if(!session?.access_token)throw new Error("Your WorkSync session has expired. Sign in again.");
   return session;
@@ -9498,9 +9542,8 @@ async function runAgentProductivityReport(){
   if(body)body.innerHTML='<tr><td colspan="10" class="muted">Loading report…</td></tr>';
   if(meta)meta.hidden=true;agentProductivityRows=[];
   try{
-    if(window.WorkSyncDB?.getEnvironment?.()!=="sandbox"){
-      throw new Error("Agent Productivity Report is currently restricted to the Neon Sandbox environment. Switch WorkSync to Sandbox before generating reports.");
-    }
+    // The Agent Productivity endpoint is Supabase-backed and is independent
+    // of the separate schedule-ingestion sandbox environment selector.
     const {data:{session}={},error:sessionError}=await sb.auth.getSession();
     if(sessionError)throw sessionError;
     if(!session?.access_token)throw new Error("Your WorkSync session has expired. Sign in again.");
@@ -9527,10 +9570,14 @@ function exportAgentProductivityCsv(){
   const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");
   a.href=url;a.download=`WorkSync_Agent_Productivity_${$("prodFromDate").value}_${$("prodToDate").value}.csv`;a.click();URL.revokeObjectURL(url);
 }
-$("workSyncBriefsNav")?.addEventListener("click",()=>{if(["tl","om","wfm","admin"].includes(effectiveBranch()))initAgentProductivityBrief();showView("workSyncBriefs");});
+function openBriefsHome(){ $("briefProductivityPanel")?.classList.remove("is-open"); $("briefsMenu")?.removeAttribute("hidden"); $("briefProductivityBtn")?.setAttribute("aria-pressed","false"); showView("workSyncBriefs"); }
+$("workSyncBriefsNav")?.addEventListener("click",()=>{openBriefsHome();});
 $("briefAttendanceBtn")?.addEventListener("click",()=>showView("attendanceArchive"));
-$("attendanceBackToBriefs")?.addEventListener("click",()=>{showView("workSyncBriefs");});
-$("briefProductivityBtn")?.addEventListener("click",()=>{if(!["tl","om","wfm","admin"].includes(effectiveBranch()))return;initAgentProductivityBrief();$("briefProductivityPanel")?.scrollIntoView({block:"nearest"});});
+$("attendanceBackToBriefs")?.addEventListener("click",()=>openBriefsHome());
+$("briefProductivityBtn")?.addEventListener("click",()=>{if(!["tl","om","wfm","admin"].includes(effectiveBranch()))return;initAgentProductivityBrief();$("briefsMenu")?.setAttribute("hidden","");$("briefProductivityPanel")?.classList.add("is-open");$("briefProductivityBtn")?.setAttribute("aria-pressed","true");window.scrollTo({top:0,behavior:"smooth"});});
+$("briefProductivityBackBtn")?.addEventListener("click",()=>openBriefsHome());
+$("briefCoverageBtn")?.addEventListener("click",()=>{if(!["wfm","admin"].includes(effectiveBranch()))return;showView("coverageBrief");});
+$("briefCoverageBackBtn")?.addEventListener("click",()=>openBriefsHome());
 $("prodLob")?.addEventListener("change",()=>{if($("prodEmployeeId"))$("prodEmployeeId").dataset.selected="";loadAgentProductivityFilters();});
 $("prodTeamLeader")?.addEventListener("change",()=>{if($("prodEmployeeId"))$("prodEmployeeId").dataset.selected="";loadAgentProductivityEmployees();});
 $("prodRunBtn")?.addEventListener("click",runAgentProductivityReport);
