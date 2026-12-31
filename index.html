@@ -410,7 +410,6 @@
     <button class="om-only" id="omDailyStaffingNav">▦ Daily Staffing</button>
     <button class="om-only" id="omMyTLsNav">♟ My TLs</button>
     <button class="om-only" id="omRequestsNav">✎ Requests</button>
-    <button id="attendanceNav" style="display:none">▦ Attendance Archive</button>
   </nav>
 
   <section id="homeView" class="view active">
@@ -1060,8 +1059,8 @@
         <div><h1>WorkSync Briefs</h1><p>Authorized operational reports · historical records · Philippine time</p></div>
         <div class="pill">REPORTING</div>
       </div>
-      <div class="cov-toolbar" style="margin-bottom:14px">
-        <button type="button" class="secondary" id="briefAttendanceBtn">Attendance Archive</button>
+      <div class="cov-toolbar" id="briefsReportMenu" style="margin-bottom:14px">
+        <button type="button" class="secondary" id="briefAttendanceBtn">Attendance &amp; Overtime Archive</button>
         <button type="button" class="publish" id="briefProductivityBtn" aria-pressed="true">Agent Productivity Report</button>
       </div>
       <section class="agent-card" id="briefProductivityPanel">
@@ -1073,8 +1072,8 @@
           <div class="field"><label for="prodFromDate">From (PHT)</label><input type="date" id="prodFromDate"></div>
           <div class="field"><label for="prodToDate">To (PHT)</label><input type="date" id="prodToDate"></div>
           <div class="field"><label for="prodLob">LOB</label><select id="prodLob"><option value="">All authorized LOBs</option><option value="CCAC">CCAC</option><option value="IGNITE">IGNITE</option></select></div>
-          <div class="field"><label for="prodTeamLeader">Team Leader (optional)</label><input type="text" id="prodTeamLeader" maxlength="120" placeholder="Exact TL name"></div>
-          <div class="field"><label for="prodEmployeeId">Employee ID (optional)</label><input type="text" id="prodEmployeeId" maxlength="40" placeholder="Employee ID"></div>
+          <div class="field"><label for="prodTeamLeader">Team Leader (optional)</label><select id="prodTeamLeader"><option value="">All Team Leaders</option></select></div>
+          <div class="field"><label for="prodEmployeeId">Employee (optional)</label><select id="prodEmployeeId"><option value="">All Employees</option></select></div>
           <button type="button" class="publish" id="prodRunBtn">Generate report</button>
           <button type="button" class="secondary" id="prodExportBtn" disabled>Export CSV</button>
         </div>
@@ -1167,7 +1166,10 @@
     <section id="attendanceArchiveView" class="view">
   <div class="heading">
     <div><h1>Attendance &amp; Overtime Archive</h1><p id="attendanceArchiveSubtitle">View historical attendance, published schedules, and observed overtime.</p></div>
-    <div class="pill" id="attendanceArchiveScopeBadge">PERSONAL RECORDS · VIEW ONLY</div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end">
+      <button type="button" class="secondary" id="attendanceBackToBriefs">← Back to Briefs</button>
+      <div class="pill" id="attendanceArchiveScopeBadge">PERSONAL RECORDS · VIEW ONLY</div>
+    </div>
   </div>
 
   <div class="attendance-archive-tabs" id="attendanceArchiveTabs" role="tablist" aria-label="Attendance archive views">
@@ -3446,7 +3448,7 @@ chgSetSwapFields();
     settings:["settingsView","settingsNav"],
     agentHome:["agentHomeView","homeNav"],
     agentSchedule:["agentScheduleView","myScheduleNav"],
-    attendanceArchive:["attendanceArchiveView","attendanceNav"],
+    attendanceArchive:["attendanceArchiveView","workSyncBriefsNav"],
     agentRequests:["agentRequestsView","agentRequestsNav"],
     viewRequests:["viewRequestsView","agentRequestsNav"],
     tlHome:["tlHomeView","homeNav"],
@@ -3521,10 +3523,14 @@ function effectiveBranch(){
   
 function applyRoleUI(preferredView=null){
   const branch=effectiveBranch();
-  const attendanceNav=$("attendanceNav");
-  if(attendanceNav) attendanceNav.style.display=["agent","tl","om","wfm","admin"].includes(branch)?"":"none";
+  // Attendance Archive now lives inside Briefs. Keep the Briefs entry available
+  // to every role that previously had Attendance Archive access.
   const briefsReportsNav=$("workSyncBriefsNav");
-  if(briefsReportsNav) briefsReportsNav.style.display=["tl","om","wfm","admin"].includes(branch)?"":"none";
+  if(briefsReportsNav) briefsReportsNav.style.display=["agent","tl","om","wfm","admin"].includes(branch)?"":"none";
+  const productivityAllowed=["tl","om","wfm","admin"].includes(branch);
+  const productivityButton=$("briefProductivityBtn"),productivityPanel=$("briefProductivityPanel");
+  if(productivityButton) productivityButton.style.display=productivityAllowed?"":"none";
+  if(productivityPanel) productivityPanel.style.display=productivityAllowed?"":"none";
   document.body.classList.toggle("agent-mode",branch==="agent");
   document.body.classList.toggle("admin-mode",branch==="admin");
   document.body.classList.toggle("tl-mode",branch==="tl");
@@ -9394,14 +9400,49 @@ async function exportDispersionProposalExcel(){
 
 /* ===== WorkSync Briefs · Agent Productivity Report ===== */
 let agentProductivityRows=[];
+let agentProductivityFilterRequest=0;
+async function getProductivitySession(){
+  if(window.WorkSyncDB?.getEnvironment?.()!=="sandbox")throw new Error("Agent Productivity Report is currently restricted to the Neon Sandbox environment. Switch WorkSync to Sandbox first.");
+  const {data:{session}={},error}=await sb.auth.getSession();
+  if(error)throw error;if(!session?.access_token)throw new Error("Your WorkSync session has expired. Sign in again.");
+  return session;
+}
+async function loadAgentProductivityFilters(){
+  const lob=$("prodLob"),tl=$("prodTeamLeader"),emp=$("prodEmployeeId");if(!lob||!tl||!emp)return;
+  const requestId=++agentProductivityFilterRequest;
+  tl.disabled=true;emp.disabled=true;tl.innerHTML='<option value="">Loading Team Leaders...</option>';emp.innerHTML='<option value="">Select a Team Leader first</option>';
+  try{
+    const session=await getProductivitySession();
+    const response=await fetch("/api/worksync-productivity-report",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({mode:"filters",lob:lob.value||""}),cache:"no-store"});
+    const result=await response.json().catch(()=>({success:false,error:"Unable to load report filters."}));
+    if(!response.ok||!result.success)throw new Error(result.error||`Filter request failed (${response.status}).`);
+    if(requestId!==agentProductivityFilterRequest)return;
+    const selectedTL=String(tl.dataset.selected||"");
+    tl.innerHTML='<option value="">All Team Leaders</option>'+(result.team_leaders||[]).map(x=>`<option value="${prodEscape(x)}">${prodEscape(x)}</option>`).join("");
+    if(selectedTL&&[...tl.options].some(o=>o.value===selectedTL))tl.value=selectedTL;
+    if(String(currentProfile?.role||"").toLowerCase()==="tl"){tl.value=currentProfile?.display_name||"";tl.disabled=true;}else tl.disabled=false;
+    await loadAgentProductivityEmployees(requestId);
+  }catch(error){if(requestId!==agentProductivityFilterRequest)return;tl.innerHTML='<option value="">Team Leaders unavailable</option>';emp.innerHTML='<option value="">Employees unavailable</option>';tl.disabled=true;emp.disabled=true;const msg=$("prodMsg");if(msg)msg.innerHTML=`<div class="banner err">${prodEscape(error.message||String(error))}</div>`;}
+}
+async function loadAgentProductivityEmployees(parentRequest=agentProductivityFilterRequest){
+  const lob=$("prodLob"),tl=$("prodTeamLeader"),emp=$("prodEmployeeId");if(!lob||!tl||!emp)return;
+  const selected=emp.dataset.selected||"";emp.disabled=true;emp.innerHTML='<option value="">Loading Employees...</option>';
+  try{
+    const session=await getProductivitySession();
+    const response=await fetch("/api/worksync-productivity-report",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({mode:"filters",lob:lob.value||"",team_leader:tl.value||""}),cache:"no-store"});
+    const result=await response.json().catch(()=>({success:false,error:"Unable to load employees."}));
+    if(!response.ok||!result.success)throw new Error(result.error||`Employee filter request failed (${response.status}).`);
+    if(parentRequest!==agentProductivityFilterRequest)return;
+    emp.innerHTML='<option value="">All Employees</option>'+(result.employees||[]).map(x=>`<option value="${prodEscape(x.employee_id)}">${prodEscape(x.name)} · ${prodEscape(x.employee_id)}</option>`).join("");
+    if(selected&&[...emp.options].some(o=>o.value===selected))emp.value=selected;emp.dataset.selected="";emp.disabled=false;
+  }catch(error){if(parentRequest!==agentProductivityFilterRequest)return;emp.innerHTML='<option value="">Employees unavailable</option>';emp.disabled=true;const msg=$("prodMsg");if(msg)msg.innerHTML=`<div class="banner err">${prodEscape(error.message||String(error))}</div>`;}
+}
 function initAgentProductivityBrief(){
   const today=typeof phtDate==="function"?phtDate():new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Manila"});
   const from=$("prodFromDate"),to=$("prodToDate");
   if(from&&!from.value)from.value=today;
   if(to&&!to.value)to.value=today;
-  const role=String(currentProfile?.role||"").toLowerCase();
-  const tl=$("prodTeamLeader");
-  if(tl&&role==="tl"){tl.value=currentProfile?.display_name||"";tl.disabled=true;}
+  loadAgentProductivityFilters();
 }
 function prodEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function runAgentProductivityReport(){
@@ -9421,7 +9462,7 @@ async function runAgentProductivityReport(){
     const {data:{session}={},error:sessionError}=await sb.auth.getSession();
     if(sessionError)throw sessionError;
     if(!session?.access_token)throw new Error("Your WorkSync session has expired. Sign in again.");
-    const payload={from_date:from,to_date:to,lob:$("prodLob")?.value||"",team_leader:$("prodTeamLeader")?.value.trim()||"",employee_id:$("prodEmployeeId")?.value.trim()||"",format:"json"};
+    const payload={from_date:from,to_date:to,lob:$("prodLob")?.value||"",team_leader:$("prodTeamLeader")?.value||"",employee_id:$("prodEmployeeId")?.value||"",format:"json"};
     const response=await fetch("/api/worksync-productivity-report",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify(payload),cache:"no-store"});
     const result=await response.json().catch(()=>({success:false,error:"The report API returned an unreadable response."}));
     if(!response.ok||!result.success)throw new Error(result.error||`Report request failed (${response.status}).`);
@@ -9444,9 +9485,12 @@ function exportAgentProductivityCsv(){
   const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");
   a.href=url;a.download=`WorkSync_Agent_Productivity_${$("prodFromDate").value}_${$("prodToDate").value}.csv`;a.click();URL.revokeObjectURL(url);
 }
-$("workSyncBriefsNav")?.addEventListener("click",()=>{initAgentProductivityBrief();showView("workSyncBriefs");});
+$("workSyncBriefsNav")?.addEventListener("click",()=>{if(["tl","om","wfm","admin"].includes(effectiveBranch()))initAgentProductivityBrief();showView("workSyncBriefs");});
 $("briefAttendanceBtn")?.addEventListener("click",()=>showView("attendanceArchive"));
-$("briefProductivityBtn")?.addEventListener("click",()=>{initAgentProductivityBrief();$("briefProductivityPanel")?.scrollIntoView({block:"nearest"});});
+$("attendanceBackToBriefs")?.addEventListener("click",()=>{showView("workSyncBriefs");});
+$("briefProductivityBtn")?.addEventListener("click",()=>{if(!["tl","om","wfm","admin"].includes(effectiveBranch()))return;initAgentProductivityBrief();$("briefProductivityPanel")?.scrollIntoView({block:"nearest"});});
+$("prodLob")?.addEventListener("change",()=>{if($("prodEmployeeId"))$("prodEmployeeId").dataset.selected="";loadAgentProductivityFilters();});
+$("prodTeamLeader")?.addEventListener("change",()=>{if($("prodEmployeeId"))$("prodEmployeeId").dataset.selected="";loadAgentProductivityEmployees();});
 $("prodRunBtn")?.addEventListener("click",runAgentProductivityReport);
 $("prodExportBtn")?.addEventListener("click",exportAgentProductivityCsv);
 
