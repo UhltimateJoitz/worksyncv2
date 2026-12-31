@@ -5127,106 +5127,147 @@ async function loadOMHome(targetDateOverride){
   const dateForLabel=new Date(`${safeDate}T12:00:00+08:00`);
   $("omDatePill").textContent=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Manila",weekday:"long",month:"long",day:"numeric",year:"numeric"}).format(dateForLabel)+" · PHT";
   if($("omStaffingDate") && activeView==="omDailyStaffing")$("omStaffingDate").value=safeDate;
-  const omScope=omAccessProfile();
-  const allowedBranches=omScope.branches;
+
+  const allowedBranches=omAccessProfile().branches;
   if(isOpsOM() && !allowedBranches.length){
     const message="No Operations LOB access is assigned to this profile. Contact WorkSync Admin.";
     $("omTlCards").innerHTML=`<div class="om-card"><strong>${escapeHtml(message)}</strong></div>`;
     [$("omHomeStaffingMeta"),$("omStaffingMeta")].filter(Boolean).forEach(el=>{el.textContent=message;el.classList.add("om-staffing-note-err");});
     return;
   }
-  const branchFilter=branchScopeOrFilter(allowedBranches);
-  const {data:versions,error:ve}=await sb.from("schedule_versions")
-    .select("id,version_number,week_start,week_end,published_at,source_file_name,status,lob")
-    .eq("status","published")
-    .lte("week_start",safeDate)
-    .gte("week_end",safeDate)
-    .or(branchFilter)
-    .order("week_start",{ascending:false})
-    .order("published_at",{ascending:false});
-  if(ve){console.error("OM schedule versions load failed",ve);}
+
+  // Use exact LOB equality for a single-LOB Operations account. This avoids
+  // PostgREST OR-filter ambiguity and keeps IGNITE isolated from other LOBs.
+  const scopedRead=async(table,columns,orderColumn)=>{
+    let query=sb.from(table).select(columns);
+    if(allowedBranches.length===1){
+      query=query.eq("lob",allowedBranches[0]);
+    }else{
+      query=query.or(branchScopeOrFilter(allowedBranches));
+    }
+    if(orderColumn)query=query.order(orderColumn);
+    return await query;
+  };
+
+  let {data:versions,error:ve}=await scopedRead(
+    "schedule_versions",
+    "id,version_number,week_start,week_end,published_at,source_file_name,status,lob",
+    "week_start"
+  );
+  if(ve){console.error("OM schedule versions load failed",ve);versions=[];}
+  versions=(versions||[]).filter(v=>
+    String(v.status||"").toLowerCase()==="published" &&
+    String(v.week_start||"")<=safeDate &&
+    String(v.week_end||"")>=safeDate &&
+    allowedBranches.includes(branchKeyFromLabel(v.lob))
+  ).sort((a,b)=>String(b.week_start||"").localeCompare(String(a.week_start||"")) ||
+                    String(b.published_at||"").localeCompare(String(a.published_at||"")));
+
   const effectiveVersions=[];
   const seenBranches=new Set();
-  for(const v of (versions||[])){
-    const b=branchKeyFromLabel(v.lob);
-    if(!allowedBranches.includes(b)) continue;
-    if(!seenBranches.has(b)){seenBranches.add(b);effectiveVersions.push(v);}
+  for(const v of versions){
+    const branch=branchKeyFromLabel(v.lob);
+    if(!seenBranches.has(branch)){seenBranches.add(branch);effectiveVersions.push(v);}
   }
   omData.version=effectiveVersions;
 
-  const {data:roster,error:re}=await sb.from("roster")
-    .select("employee_id,name,group_name,subgroup,team_leader,active,lob,channel_allocation")
-    .or(branchFilter)
-    .order("name");
+  // Include the stable TL profile FK and workforce role. The display-name
+  // field remains a fallback for older roster rows without a profile FK.
+  let {data:roster,error:re}=await scopedRead(
+    "roster",
+    "employee_id,name,group_name,subgroup,team_leader,team_leader_profile_id,active,lob,channel_allocation,workforce_role",
+    "name"
+  );
   if(re){
-    const message=`Unable to load the master roster: ${re.message||"unknown error"}`;
+    const message=`Unable to load the master roster: ${re.message||"unknown database error"}`;
     $("omTlCards").innerHTML=`<div class="om-card"><strong>${escapeHtml(message)}</strong></div>`;
     [$("omHomeStaffingMeta"),$("omStaffingMeta")].filter(Boolean).forEach(el=>{el.textContent=message;el.classList.add("om-staffing-note-err");});
     return;
   }
 
-  // Build the Team Leader name dictionary only from the already branch-scoped roster.
-  // Do not fetch the global TL directory for an Operations user.
-  const leaders=[...new Set((roster||[]).map(x=>cleanText(x.team_leader)).filter(Boolean))]
-    .map(name=>({name}));
-  const canonicalTL = value => {
-    const source=cleanText(value);
-    if(!source || source==="-") return null;
+  roster=(roster||[]).filter(m=>allowedBranches.includes(branchKeyFromLabel(m.lob)));
+  const tlProfileIds=[...new Set(roster.map(m=>m.team_leader_profile_id).filter(Boolean))];
+  let tlProfiles=[];
+  if(tlProfileIds.length){
+    const {data:profileRows,error:profileError}=await sb.from("profiles")
+      .select("id,display_name")
+      .in("id",tlProfileIds);
+    if(profileError)console.warn("OM TL profile lookup failed; roster TL names will be used.",profileError);
+    else tlProfiles=profileRows||[];
+  }
+  const tlNameById=new Map(tlProfiles.map(p=>[String(p.id),cleanText(p.display_name)]));
+  const leaders=[...new Set(roster.map(m=>
+    cleanText(m.team_leader)||tlNameById.get(String(m.team_leader_profile_id||""))||""
+  ).filter(Boolean))].map(name=>({name}));
+
+  const canonicalTL=m=>{
+    const fromFk=tlNameById.get(String(m?.team_leader_profile_id||""));
+    const source=cleanText(m?.team_leader)||fromFk;
+    if(!source||source==="—")return null;
     const resolved=resolveMasterTL(source,leaders);
-    return resolved.matched===true ? (resolved.name||null) : null;
+    return resolved.name||source;
   };
-  const allMembers=(roster||[])
-    .filter(m=>allowedBranches.includes(branchKeyFromLabel(m.lob)))
-    .map(m=>({...m,_canonicalTL:canonicalTL(m.team_leader)}));
+  const isActive=value=>value===true || String(value).trim().toLowerCase()==="true" || value===1;
+  const isAgent=m=>!m.workforce_role || String(m.workforce_role).trim().toLowerCase()==="agent";
+  const allMembers=roster
+    .filter(isAgent)
+    .map(m=>({...m,active:isActive(m.active),_canonicalTL:canonicalTL(m)}));
   const members=allMembers.filter(m=>m.active===true);
   const rosterByKey=new Map(allMembers.map(m=>[`${branchKeyFromLabel(m.lob)||""}|${cleanText(m.employee_id)}`,m]));
+
   let schedules=[];
-  const versionIds=effectiveVersions.map(v=>v.id).filter(Boolean);
   let scheduleLoadError=null;
+  const versionIds=effectiveVersions.map(v=>v.id).filter(Boolean);
   if(versionIds.length){
     const {data:s,error:se}=await sb.from("schedules")
       .select("employee_id,schedule_date,schedule_status,shift_start,shift_end,schedule_version_id,agent_group,channel_allocation,team_leader_snapshot")
       .in("schedule_version_id",versionIds)
       .eq("schedule_date",safeDate);
-    if(!se)schedules=s||[];else{scheduleLoadError=se;console.error("OM daily schedule rows load failed",se);}
+    if(!se)schedules=s||[];
+    else{scheduleLoadError=se;console.error("OM daily schedule rows load failed",se);}
   }
   const versionBranchMap=new Map(effectiveVersions.map(v=>[v.id,branchKeyFromLabel(v.lob)]));
   const scheduleMap=new Map(schedules.map(x=>[`${x.employee_id}|${versionBranchMap.get(x.schedule_version_id)||""}`,x]));
+
   const makeDailyRow=(m,sch,match="MATCHED")=>{
-    const currentTL=canonicalTL(m.team_leader);
-    const savedTL=canonicalTL(sch?.team_leader_snapshot)||currentTL;
+    const currentTL=m._canonicalTL||canonicalTL(m);
+    const savedTL=cleanText(sch?.team_leader_snapshot)||currentTL;
     const status=normalizeTeamStatus(sch?.schedule_status||"NO SCHEDULE");
-    // Prefer schedule snapshot; fall back to roster group_name / channel when publish did not store allocation fields.
     const scheduleGroup=sch?normalizeStaffGroup(sch.agent_group):null;
     const rosterGroup=normalizeStaffGroup(m.group_name)||normalizeStaffGroup(m.subgroup)||normalizeStaffGroup(m.agent_group);
     const group=scheduleGroup||rosterGroup||null;
     const rosterChannel=normalizedChannel(m.channel_allocation)||channelFromGroupText(m.group_name,m.subgroup);
     const scheduleChannel=normalizedChannel(sch?.channel_allocation)||channelFromGroupText(sch?.agent_group);
     let channel=scheduleChannel||rosterChannel||null;
-    // Known CIT Voice employee IDs default to VOICE when channel was never snapshotted
-    if(!channel && group==="CIT" && typeof isCcacVoiceAgent==="function" && isCcacVoiceAgent(m.employee_id)) channel="VOICE";
-    return {...m,status,schedule:sch,agent_group:group,channel_allocation:channel,current_channel_allocation:rosterChannel,_groupFromSchedule:!!scheduleGroup,_channelFromSchedule:!!scheduleChannel,_canonicalTL:currentTL,_scheduleTL:savedTL,roster_match:match};
+    if(!channel && group==="CIT" && typeof isCcacVoiceAgent==="function" && isCcacVoiceAgent(m.employee_id))channel="VOICE";
+    return {...m,status,schedule:sch,agent_group:group,channel_allocation:channel,current_channel_allocation:rosterChannel,
+      _groupFromSchedule:!!scheduleGroup,_channelFromSchedule:!!scheduleChannel,_canonicalTL:currentTL,
+      _scheduleTL:savedTL,roster_match:match};
   };
+
+  // Keep active roster members visible even when no published schedule covers
+  // the selected date. Scheduled totals remain zero; roster/TL counts do not.
   const dailyRows=members.map(m=>{
     const sch=scheduleMap.get(`${m.employee_id}|${branchKeyFromLabel(m.lob)||""}`)||null;
     return makeDailyRow(m,sch,"MATCHED");
   });
-  const representedScheduleKeys=new Set(dailyRows.filter(r=>r.schedule).map(r=>`${branchKeyFromLabel(r.schedule_lob||r.lob)||""}|${cleanText(r.employee_id)}`));
+  const representedScheduleKeys=new Set(dailyRows.filter(r=>r.schedule).map(r=>`${branchKeyFromLabel(r.lob)||""}|${cleanText(r.employee_id)}`));
   for(const sch of schedules){
     const branch=versionBranchMap.get(sch.schedule_version_id)||"";
     const key=`${branch}|${cleanText(sch.employee_id)}`;
     if(representedScheduleKeys.has(key))continue;
     const person=rosterByKey.get(key);
-    if(person){
-      // Retain scheduled historical rows even if the employee has since been deactivated.
-      dailyRows.push(makeDailyRow(person,sch,person.active===true?"MATCHED":"INACTIVE NOW"));
-    }else{
-      // A schedule row without a matching roster record remains visible for reconciliation.
-      const snapshotTL=canonicalTL(sch.team_leader_snapshot);
-      dailyRows.push({employee_id:sch.employee_id,name:sch.name||sch.employee_id,lob:branch,active:false,team_leader:snapshotTL||null,_canonicalTL:null,_scheduleTL:snapshotTL,status:normalizeTeamStatus(sch.schedule_status||"NO SCHEDULE"),schedule:sch,agent_group:normalizeStaffGroup(sch.agent_group),channel_allocation:normalizedChannel(sch.channel_allocation),current_channel_allocation:null,roster_match:"NOT IN ROSTER"});
+    if(person)dailyRows.push(makeDailyRow(person,sch,person.active===true?"MATCHED":"INACTIVE NOW"));
+    else{
+      const snapshotTL=cleanText(sch.team_leader_snapshot)||null;
+      dailyRows.push({employee_id:sch.employee_id,name:sch.name||sch.employee_id,lob:branch,active:false,
+        team_leader:snapshotTL,_canonicalTL:null,_scheduleTL:snapshotTL,status:normalizeTeamStatus(sch.schedule_status||"NO SCHEDULE"),
+        schedule:sch,agent_group:normalizeStaffGroup(sch.agent_group),channel_allocation:normalizedChannel(sch.channel_allocation),
+        current_channel_allocation:null,roster_match:"NOT IN ROSTER"});
     }
     representedScheduleKeys.add(key);
   }
+
   OM_TLS=[...new Set([
     ...members.map(x=>x._canonicalTL).filter(Boolean),
     ...dailyRows.filter(x=>x.schedule).map(x=>x._scheduleTL).filter(Boolean)
@@ -5234,21 +5275,24 @@ async function loadOMHome(targetDateOverride){
   omData.selectedTL=omData.selectedTL&&OM_TLS.includes(omData.selectedTL)?omData.selectedTL:(OM_TLS[0]||null);
   omData.activeRosterRows=members;
   omData.dailyRows=dailyRows;
-  // Team detail reflects current active roster assignment; schedule summaries use the saved TL snapshot when available.
   omData.tlRows=new Map(OM_TLS.map(tl=>[tl,dailyRows.filter(m=>m.active===true&&m._canonicalTL===tl)]));
 
   const scopeText=allowedBranches.map(branchLabel).join(" + ");
   $("omScopeSummary").textContent=`Daily staffing and Team Leader counts within ${scopeText}. Scheduled counts use the published schedule for ${safeDate}; attendance is tracked separately.`;
   $("omMyTLPill").textContent=`${scopeText} · MY TLS`;
   $("omStaffingScopePill").textContent=`${scopeText} · ${safeDate} · PHT`;
-  const orgLabel=currentUserLob()==="IGNITE"?"IGNITE":"CONCEPCION CARRIER";
-  if(ve || !effectiveVersions.length){
+  const orgLabel=allowedBranches.length===1&&allowedBranches[0]==="IGNITE"?"IGNITE":"CONCEPCION CARRIER";
+  if(ve||!effectiveVersions.length){
     $("omSubheading").textContent=`${orgLabel} · Ops OM · ${scopeText} · No published schedule available for ${safeDate}`;
   }else{
     const weekText=effectiveVersions.map(v=>`${branchLabel(v.lob)} ${v.week_start||"—"} → ${v.week_end||"—"}`).join(" · ");
     $("omSubheading").textContent=`${orgLabel} · Ops OM · ${scopeText} · ${weekText}`;
   }
-  renderOMHomeStaffing();renderOMCards();renderOMPicker();renderOMTLDetail();renderOMStaffingView();
+  renderOMHomeStaffing();
+  renderOMCards();
+  renderOMPicker();
+  renderOMTLDetail();
+  renderOMStaffingView();
   if(scheduleLoadError){
     const message=`Published schedule rows could not be read: ${scheduleLoadError.message||"unknown error"}`;
     [$("omHomeStaffingMeta"),$("omStaffingMeta")].filter(Boolean).forEach(el=>{el.textContent=message;el.classList.add("om-staffing-note-err");});
