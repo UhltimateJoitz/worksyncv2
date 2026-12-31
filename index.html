@@ -4313,36 +4313,46 @@ async function loadTLHome(){
   $("tlNameHeading").textContent=currentProfile.display_name;
   $("tlDatePill").textContent=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Manila",weekday:"long",month:"long",day:"numeric",year:"numeric"}).format(new Date())+" · PHT";
 
-  // TL membership is roster-driven. A TL may supervise multiple branches,
-  // and the TL does not need a personal roster row for this to work.
+  // Team membership is keyed by the authenticated TL profile UUID. The text
+  // team_leader field is retained only as a legacy fallback for older roster rows.
+  // Read inactive assignments too: they establish the TL's LOB even when the
+  // roster is still pending activation. Only active agents enter the live team.
   const {data:allRoster,error:re}=await sb.from("roster")
-    .select("employee_id,name,group_name,subgroup,team_leader,site,lob,active")
-    .eq("active",true).order("name");
+    .select("employee_id,name,group_name,subgroup,team_leader,team_leader_profile_id,site,lob,active,workforce_role")
+    .order("name");
   if(re){
     tlTeamRows=[];tlTeamBranches=[];tlTeamVersions=[];
     $("tlTeamTitle").textContent="Unable to load your team";
-    $("tlTeamSummary").textContent="Unable to load the master roster.";
+    $("tlTeamSummary").textContent=`Roster lookup failed: ${re.message||"unknown database error"}`;
     $("tlScheduled").textContent="0";$("tlOff").textContent="0";$("tlVL").textContent="0";$("tlML").textContent="0";$("tlSL").textContent="0";$("tlOther").textContent="0";
     renderTLHomeTeam(tlActiveFilter);renderTLTeam("myTeamBody","ALL");
     return;
   }
 
-  const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
-  const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
+  const {data:tlProfiles}=await sb.from("profiles").select("id,employee_id,display_name").eq("role","tl").order("display_name");
+  const leaders=(tlProfiles||[]).map(x=>({id:x.id,employee_id:x.employee_id,name:cleanText(x.display_name)})).filter(x=>x.name);
   const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
-  const members=(allRoster||[]).filter(m=>{
-    const source=cleanText(m.team_leader);
-    if(!source)return false;
-    const resolved=resolveMasterTL(source,leaders).name||source;
-    return masterTLNameMatch(resolved,currentTL) || masterTLNameMatch(source,currentProfile.display_name);
-  });
+  const profileId=String(currentUser?.id||currentProfile?.id||"");
+  let assignedRoster=(allRoster||[]).filter(m=>profileId && String(m.team_leader_profile_id||"")===profileId);
+  if(!assignedRoster.length){
+    assignedRoster=(allRoster||[]).filter(m=>{
+      const source=cleanText(m.team_leader);
+      if(!source)return false;
+      const resolved=resolveMasterTL(source,leaders).name||source;
+      return masterTLNameMatch(resolved,currentTL) || masterTLNameMatch(source,currentProfile.display_name);
+    });
+  }
+  const assignedAgents=assignedRoster.filter(m=>String(m.workforce_role||"agent").toLowerCase()==="agent");
+  const members=assignedAgents.filter(m=>m.active===true);
 
-  tlTeamBranches=[...new Set(members.map(m=>branchKeyFromLabel(m.lob)).filter(b=>allBranchKeys().includes(b)))]
+  // Derive branch identity from all assigned rows, including inactive rows.
+  tlTeamBranches=[...new Set(assignedAgents.map(m=>branchKeyFromLabel(m.lob)).filter(b=>allBranchKeys().includes(b)))]
     .sort((a,b)=>allBranchKeys().indexOf(a)-allBranchKeys().indexOf(b));
   // TL scope is derived from the active roster membership, not a hard-coded CCAC default.
   if(tlTeamBranches.length){
     currentBranches=tlTeamBranches.slice();
     applyLobTheme();
+    refreshBranchPageLabels();
     configureBranchAccessUI();
     const brand=$("brandContext");
     if(brand) brand.textContent=tlTeamBranches.length===1 && tlTeamBranches[0]==="IGNITE" ? "IGNITE · TL Home · Alpha 10" : "CONCEPCION CARRIER · TL Home · Alpha 10";
@@ -4386,11 +4396,17 @@ async function loadTLHome(){
     schedule:map.get(m.employee_id)||null
   }));
 
-  $("tlTeamTitle").textContent=members.length?`${currentProfile.display_name}'s Team`:"No team members assigned";
+  const inactiveAssigned=assignedAgents.filter(m=>m.active!==true).length;
+  $("tlTeamTitle").textContent=members.length?`${currentProfile.display_name}'s Team`:(assignedAgents.length?"No active team members":"No team members assigned");
   const weekText=tlTeamVersions.map(v=>`${branchLabel(v.lob)} ${v.week_start||"—"} to ${v.week_end||"—"}`).join(" · ");
+  const membershipNote=assignedAgents.length && !members.length
+    ? `${assignedAgents.length} assigned roster records are inactive and excluded from the live team.`
+    : assignedAgents.length && inactiveAssigned
+      ? `${members.length} active team members · ${inactiveAssigned} inactive roster records excluded.`
+      : `${members.length} active team members`;
   $("tlTeamSummary").textContent=tlTeamVersions.length
-    ? `${members.length} active team members · ${weekText}`
-    : `${members.length} active team members · No published schedule for ${scopeText}.`;
+    ? `${membershipNote} · ${weekText}`
+    : `${membershipNote} · No published schedule for ${scopeText}.`;
   const count=s=>tlTeamRows.filter(x=>normalizeTeamStatus(x.status)===s).length;
   $("tlScheduled").textContent=count("WORKING");$("tlOff").textContent=count("OFF");$("tlVL").textContent=count("VL");$("tlML").textContent=count("ML");$("tlSL").textContent=count("SL");
   $("tlOther").textContent=tlTeamRows.filter(x=>!["WORKING","OFF","VL","ML","SL"].includes(normalizeTeamStatus(x.status))).length;
@@ -4614,7 +4630,7 @@ async function loadTLRoster(){
   $("tlRosterStatus").textContent="Loading roster designations from Supabase…";
 
   const {data:allRoster,error:re}=await sb.from("roster")
-    .select("employee_id,name,group_name,subgroup,team_leader,site,lob,active")
+    .select("employee_id,name,group_name,subgroup,team_leader,team_leader_profile_id,site,lob,active,workforce_role")
     .order("active",{ascending:false}).order("name");
   if(re){
     $("tlRosterSubtitle").textContent="Unable to load your team roster.";
@@ -4623,14 +4639,20 @@ async function loadTLRoster(){
     return;
   }
 
-  const {data:tlProfiles}=await sb.from("profiles").select("display_name").eq("role","tl").order("display_name");
-  const leaders=(tlProfiles||[]).map(x=>({name:cleanText(x.display_name)})).filter(x=>x.name);
+  const {data:tlProfiles}=await sb.from("profiles").select("id,employee_id,display_name").eq("role","tl").order("display_name");
+  const leaders=(tlProfiles||[]).map(x=>({id:x.id,employee_id:x.employee_id,name:cleanText(x.display_name)})).filter(x=>x.name);
   const currentTL=resolveMasterTL(currentProfile.display_name,leaders).name||currentProfile.display_name;
-  const members=(allRoster||[]).filter(m=>{
-    const source=cleanText(m.team_leader);
-    if(!source)return false;
-    return (resolveMasterTL(source,leaders).name||source)===currentTL;
-  });
+  const profileId=String(currentUser?.id||currentProfile?.id||"");
+  let members=(allRoster||[]).filter(m=>profileId && String(m.team_leader_profile_id||"")===profileId);
+  if(!members.length){
+    members=(allRoster||[]).filter(m=>{
+      const source=cleanText(m.team_leader);
+      if(!source)return false;
+      const resolved=resolveMasterTL(source,leaders).name||source;
+      return masterTLNameMatch(resolved,currentTL) || masterTLNameMatch(source,currentProfile.display_name);
+    });
+  }
+  members=members.filter(m=>String(m.workforce_role||"agent").toLowerCase()==="agent");
 
   const ids=members.map(x=>x.employee_id).filter(Boolean);
   const {data:profiles,error:pe}=ids.length
