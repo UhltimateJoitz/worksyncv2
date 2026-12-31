@@ -4,7 +4,7 @@ const { Pool } = require('pg');
 
 const SUPABASE_URL = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
-const ALLOWED_LOBS = new Set(['CCAC', 'IGNITE']);
+const ALLOWED_LOBS = new Set(['CCAC', 'CMIP', 'CDI', 'IGNITE']);
 const ALLOWED_ROLES = new Set(['admin', 'wfm', 'ops', 'ops_om', 'tl']);
 let pool;
 
@@ -52,14 +52,14 @@ async function authenticate(req) {
   const profile = (await profileResponse.json())?.[0];
   const role = clean(profile?.role, 30).toLowerCase();
   if (!profile?.id || !ALLOWED_ROLES.has(role)) fail('This role cannot access Agent Productivity Reports.', 403);
-  // Platform Admin can report across both supported LOBs without a profile lob_scope.
-  // All non-Admin roles remain restricted to their explicit profile scope.
+  // Admin can report across all supported LOBs. WFM and TL remain governed by
+  // their explicit profile.lob_scope. Operations access is governed exclusively
+  // by user_branches so each Operations profile can be assigned an exact subset.
   const lobScope = role === 'admin'
     ? [...ALLOWED_LOBS]
     : (Array.isArray(profile.lob_scope)
         ? profile.lob_scope.map(value => clean(value, 30).toUpperCase()).filter(value => ALLOWED_LOBS.has(value))
         : []);
-  if (!lobScope.length) fail('Your WorkSync profile has no authorized CCAC or IGNITE LOB scope.', 403);
   let branches = [];
   if (role === 'ops' || role === 'ops_om') {
     const branchResponse = await fetch(`${SUPABASE_URL}/rest/v1/user_branches?profile_id=eq.${encodeURIComponent(profile.id)}&select=branch`, {
@@ -67,8 +67,12 @@ async function authenticate(req) {
       signal: AbortSignal.timeout(10000)
     });
     if (!branchResponse.ok) fail('Could not verify Operations branch access.', 403);
-    branches = (await branchResponse.json()).map(row => clean(row.branch, 30).toUpperCase()).filter(branch => ALLOWED_LOBS.has(branch) && lobScope.includes(branch));
-    if (!branches.length) fail('No authorized CCAC or IGNITE Operations branch is assigned.', 403);
+    branches = [...new Set((await branchResponse.json())
+      .map(row => clean(row.branch, 30).toUpperCase())
+      .filter(branch => ALLOWED_LOBS.has(branch)))];
+    if (!branches.length) fail('No Operations LOB access is assigned to this profile.', 403);
+  } else if (!lobScope.length) {
+    fail('Your WorkSync profile has no authorized LOB scope.', 403);
   }
   return { profile, role, lobScope, branches };
 }
