@@ -500,7 +500,15 @@ body.ignite-theme :where(.info-note,.notice,.callout) {
 }
 </style>
 
-</head>
+
+<style id="worksync-ignite-om-module-visibility">
+/* Today's Scheduled Staffing is a CCAC-only Operations Home module.
+   Keep the separate Daily Staffing page and other Operations modules untouched. */
+body.ignite-theme #omHomeScheduledStaffingSection { display:none !important; }
+/* Maintain readable contrast for the Operations snapshot hero. */
+body.ignite-theme #omHomeView .om-hero h2 { color:#fffaf5 !important; }
+</style>
+\n</head>
 <body>
 
 <div id="workSyncSplash" role="status" aria-live="polite" aria-label="Loading WorkSync">
@@ -2069,7 +2077,7 @@ body.ignite-theme :where(.info-note,.notice,.callout) {
           </div>
           <div class="ws-live-aux-foot" id="opsWsLiveAuxFoot">Read-only monitoring. Scheduled activities above remain unchanged.</div>
         </section>
-      <section class="om-dashboard-section">
+      <section class="om-dashboard-section" id="omHomeScheduledStaffingSection">
         <div class="om-dashboard-section-head">
           <div><h2>Today's Scheduled Staffing</h2><p>Unique agents scheduled to work, broken down by published Agent Group and permanent CIT channel allocation.</p></div>
           <button class="om-small-action" type="button" id="omHomeViewStaffing">View Daily Staffing →</button>
