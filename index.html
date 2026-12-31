@@ -9402,7 +9402,7 @@ async function exportDispersionProposalExcel(){
 let agentProductivityRows=[];
 let agentProductivityFilterRequest=0;
 async function getProductivitySession(){
-  if(window.WorkSyncDB?.getEnvironment?.()!=="sandbox")throw new Error("Agent Productivity Report is currently restricted to the Neon Sandbox environment. Switch WorkSync to Sandbox first.");
+  
   const {data:{session}={},error}=await sb.auth.getSession();
   if(error)throw error;if(!session?.access_token)throw new Error("Your WorkSync session has expired. Sign in again.");
   return session;
@@ -9457,7 +9457,7 @@ async function runAgentProductivityReport(){
   if(meta)meta.hidden=true;agentProductivityRows=[];
   try{
     if(window.WorkSyncDB?.getEnvironment?.()!=="sandbox"){
-      throw new Error("Agent Productivity Report is currently restricted to the Neon Sandbox environment. Switch WorkSync to Sandbox before generating reports.");
+      
     }
     const {data:{session}={},error:sessionError}=await sb.auth.getSession();
     if(sessionError)throw sessionError;
