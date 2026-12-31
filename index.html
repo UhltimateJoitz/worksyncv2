@@ -1113,7 +1113,7 @@
         <div class="cov-toolbar" style="margin-top:16px;align-items:end;flex-wrap:wrap">
           <div class="field"><label for="prodFromDate">From (PHT)</label><input type="date" id="prodFromDate"></div>
           <div class="field"><label for="prodToDate">To (PHT)</label><input type="date" id="prodToDate"></div>
-          <div class="field"><label for="prodLob">LOB</label><select id="prodLob"><option value="">All authorized LOBs</option><option value="CCAC">CCAC</option><option value="CMIP">CMIP</option><option value="CDI">CDI</option><option value="IGNITE">IGNITE</option></select></div>
+          <div class="field"><label for="prodLob">LOB</label><select id="prodLob"><option value="">All authorized LOBs</option><option value="CCAC">CCAC</option><option value="IGNITE">IGNITE</option></select></div>
           <div class="field"><label for="prodTeamLeader">Team Leader (optional)</label><select id="prodTeamLeader"><option value="">All Team Leaders</option></select></div>
           <div class="field"><label for="prodEmployeeId">Employee (optional)</label><select id="prodEmployeeId"><option value="">All Employees</option></select></div>
           <button type="button" class="publish" id="prodRunBtn">Generate report</button>
@@ -3605,8 +3605,44 @@ function effectiveBranch(){
   return "admin";
 }
   
+
+function currentUserLob(){
+  const p=currentProfile||{};
+  const direct=branchKeyFromLabel(p.lob||p.branch||p.business_unit||p.account_lob||p.resolved_lob);
+  if(direct && allBranchKeys().includes(direct)) return direct;
+  const mapped=(currentBranches||[]).map(branchKeyFromLabel).find(x=>x && allBranchKeys().includes(x));
+  if(mapped) return mapped;
+  return null;
+}
+function applyLobTheme(){
+  const lob=currentUserLob();
+  document.body.classList.toggle("ignite-theme",lob==="IGNITE");
+  document.documentElement.dataset.worksyncLob=lob||"";
+  return lob;
+}
+function branchPageLabel(suffix, fallback="CCAC"){
+  const lob=currentUserLob() || branchKeyFromLabel(currentProfile?.resolved_lob||currentProfile?.lob) || fallback;
+  return `${lob} · ${suffix}`;
+}
+function refreshBranchPageLabels(){
+  const schedulePill=$("agentScheduleWeekPill");
+  if(schedulePill) schedulePill.textContent=branchPageLabel("MY SCHEDULE");
+  const teamPill=$("tlMyTeamPill");
+  if(teamPill) teamPill.textContent=branchPageLabel("MY TEAM");
+  const rosterPill=$("tlRosterPill");
+  if(rosterPill) rosterPill.textContent=branchPageLabel("TEAM ROSTER");
+}
+
 function applyRoleUI(preferredView=null){
   const branch=effectiveBranch();
+  const lob=applyLobTheme();
+  refreshBranchPageLabels();
+  const ignite=lob==="IGNITE";
+  const brandContext=$("brandContext");
+  if(brandContext){
+    const roleLabel=branch==="om"?"Operations Home":branch==="tl"?"Team Leader Home":branch==="agent"?"Agent Home":branch==="wfm"?"WFM Home":"WorkSync";
+    brandContext.textContent=ignite?`IGNITE · ${roleLabel} · Alpha 10`:`CONCEPCION CARRIER · ${roleLabel} · Alpha 10`;
+  }
   // Attendance Archive now lives inside Briefs. Keep the Briefs entry available
   // to every role that previously had Attendance Archive access.
   const briefsReportsNav=$("workSyncBriefsNav");
@@ -3623,8 +3659,8 @@ function applyRoleUI(preferredView=null){
   document.body.classList.toggle("wfm-mode",branch==="wfm");
   $("headerTitle").textContent=roleTitle(currentProfile?.role,currentProfile?.display_name);
   $("homeHeading").textContent="WorkSync Home";
-  $("homeSubheading").textContent="Concepcion Carrier workforce management and operations dashboard.";
-  $("homePill").textContent="CCAC · WORKSPACE";
+  $("homeSubheading").textContent=ignite?"IGNITE workforce management and operations dashboard.":"Concepcion Carrier workforce management and operations dashboard.";
+  $("homePill").textContent=ignite?"IGNITE · WORKSPACE":`${branchLabel(lob||"CCAC")} · WORKSPACE`;
 
   const workforceViews=["home","wfmCommandCenter","wfmRequests","requestsHub","schedule","breakDispersion","coverageBrief","workSyncBriefs","rosterAdmin","access","attendanceArchive"];
   const employeeViews=["home","agentHome","agentSchedule","attendanceArchive","requestsHub","agentRequests","viewRequests","tlHome","tlSchedule","myTeam","tlRoster","tlRequests","tlViewRequests","omHome","omMyTLs","workSyncBriefs","omRequests","omViewRequests"];
@@ -4125,12 +4161,14 @@ async function showApp(user,preferredView=null){
   $("who").textContent=`Signed in as ${profile.display_name||user.email}`;
   $("headerTitle").textContent=friendly;
   const pr=String(profile.role||"").toLowerCase();
+  const resolvedLob=(currentBranches||[]).map(branchKeyFromLabel).find(x=>x&&allBranchKeys().includes(x))||branchKeyFromLabel(profile.lob||profile.resolved_lob);
+  const orgPrefix=resolvedLob==="IGNITE"?"IGNITE":"CONCEPCION CARRIER";
   $("brandContext").textContent=
-    pr==="user"?"CONCEPCION CARRIER · Agent Home · Alpha 10":
-    pr==="tl"?"CONCEPCION CARRIER · TL Home · Alpha 10":
-    (pr==="ops"||pr==="ops_om"||String(profile.display_name||"").toLowerCase().includes("bienvenido"))?"CONCEPCION CARRIER · Ops Home · Alpha 10":
-    pr==="wfm"?"CONCEPCION CARRIER · WFM Home · Alpha 10":
-    "CONCEPCION CARRIER · Admin Home · Alpha 10";
+    pr==="user"?`${orgPrefix} · Agent Home · Alpha 10`:
+    pr==="tl"?`${orgPrefix} · TL Home · Alpha 10`:
+    (pr==="ops"||pr==="ops_om"||String(profile.display_name||"").toLowerCase().includes("bienvenido"))?`${orgPrefix} · Ops Home · Alpha 10`:
+    pr==="wfm"?`${orgPrefix} · WFM Home · Alpha 10`:
+    `${orgPrefix} · Admin Home · Alpha 10`;
 
   // Reveal the application shell as soon as identity and required role scope are ready.
   $("loginView").classList.add("hidden");
@@ -4953,11 +4991,12 @@ async function loadOMHome(targetDateOverride){
   $("omScopeSummary").textContent=`Daily staffing and Team Leader counts within ${scopeText}. Scheduled counts use the published schedule for ${safeDate}; attendance is tracked separately.`;
   $("omMyTLPill").textContent=`${scopeText} · MY TLS`;
   $("omStaffingScopePill").textContent=`${scopeText} · ${safeDate} · PHT`;
+  const orgLabel=currentUserLob()==="IGNITE"?"IGNITE":"CONCEPCION CARRIER";
   if(ve || !effectiveVersions.length){
-    $("omSubheading").textContent=`CONCEPCION CARRIER · Ops OM · ${scopeText} · No published schedule available for ${safeDate}`;
+    $("omSubheading").textContent=`${orgLabel} · Ops OM · ${scopeText} · No published schedule available for ${safeDate}`;
   }else{
     const weekText=effectiveVersions.map(v=>`${branchLabel(v.lob)} ${v.week_start||"—"} → ${v.week_end||"—"}`).join(" · ");
-    $("omSubheading").textContent=`CONCEPCION CARRIER · Ops OM · ${scopeText} · ${weekText}`;
+    $("omSubheading").textContent=`${orgLabel} · Ops OM · ${scopeText} · ${weekText}`;
   }
   renderOMHomeStaffing();renderOMCards();renderOMPicker();renderOMTLDetail();renderOMStaffingView();
   if(scheduleLoadError){
@@ -7170,6 +7209,33 @@ body{min-width:320px}
 .live-aux-timer-value{font-size:20px;font-weight:900;color:#17324f;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 @media(max-width:340px){.card{padding:15px}.time{white-space:normal}}
+</style>
+<style id="worksync-ignite-theme">
+body.ignite-theme{--ws-accent:#f28c28;--ws-accent-strong:#d96b12;--ws-accent-soft:#fff0df;--ws-accent-ink:#713608;}
+body.ignite-theme .pill,body.ignite-theme .home-pill{border-color:#f0a45f!important;background:#fff0df!important;color:#8a430d!important;}
+body.ignite-theme .nav-item.active,body.ignite-theme .sidebar a.active{border-left-color:#f28c28!important;background:#fff0df!important;color:#8a430d!important;}
+body.ignite-theme .primary,body.ignite-theme button.primary,body.ignite-theme .btn-primary{background:linear-gradient(135deg,#f7a23d,#df7419)!important;border-color:#df7419!important;color:#211306!important;}
+body.ignite-theme .section-kicker,body.ignite-theme .eyebrow{color:#d96b12!important;}
+
+/* LOB-scoped Ignite palette. Existing non-Ignite styles remain the default blue. */
+body.ignite-theme{--ws-accent:#f28c28;--ws-accent-strong:#d96b12;--ws-accent-soft:#fff0df;--ws-accent-ink:#713608;}
+body.ignite-theme #brandContext{color:#ffb15c!important;}
+body.ignite-theme .pill,body.ignite-theme .home-pill{border-color:#f0a45f!important;background:#fff0df!important;color:#8a430d!important;}
+body.ignite-theme .nav-item.active,body.ignite-theme .sidebar a.active{border-left:4px solid #f28c28!important;background:#fff0df!important;color:#8a430d!important;}
+body.ignite-theme .nav-item:hover,body.ignite-theme .sidebar a:hover{background:#fff5e9!important;color:#8a430d!important;}
+body.ignite-theme button.primary,body.ignite-theme .btn-primary,body.ignite-theme .primary{background:linear-gradient(135deg,#f7a23d,#df7419)!important;border-color:#df7419!important;color:#211306!important;}
+body.ignite-theme .section-kicker,body.ignite-theme .eyebrow{color:#d96b12!important;}
+body.ignite-theme .tab.active,body.ignite-theme .filter-chip.active{border-color:#f28c28!important;background:#fff0df!important;color:#8a430d!important;}
+body.ignite-theme .status-dot,body.ignite-theme .accent-bar{background:#f28c28!important;}
+body.ignite-theme .stat-card .stat-value,body.ignite-theme .metric-value{color:#d96b12!important;}
+body.ignite-theme #tlHomeView .team-hero{background:linear-gradient(115deg,#713608 0%,#c65b12 58%,#f28c28 100%)!important;border:1px solid #e58a36!important;box-shadow:0 10px 28px rgba(160,76,12,.18)!important;color:#fff!important;}
+body.ignite-theme #tlHomeView .team-hero .eyebrow{color:#ffd09a!important;}
+body.ignite-theme #tlHomeView .team-hero h2,body.ignite-theme #tlHomeView .team-hero p{color:#fff!important;}
+body.ignite-theme #tlHomeView .tl-stat{border-top:3px solid #f28c28!important;}
+body.ignite-theme #tlHomeView .tl-stat .num{color:#d96b12!important;}
+body.ignite-theme #tlHomeView .tl-note{background:#fff7ed!important;border-color:#f0a45f!important;}
+body.ignite-theme #tlHomeView .tl-filterbar button.active{background:#fff0df!important;border-color:#f28c28!important;color:#8a430d!important;}
+body.ignite-theme #tlHomeView .tl-team-card,body.ignite-theme #tlHomeView .tl-stat{--ws-accent:#f28c28;}
 </style>
 </head>
 <body>
