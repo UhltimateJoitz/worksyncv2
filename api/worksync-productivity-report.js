@@ -52,8 +52,8 @@ async function authenticate(req) {
   const profile = (await profileResponse.json())?.[0];
   const role = clean(profile?.role, 30).toLowerCase();
   if (!profile?.id || !ALLOWED_ROLES.has(role)) fail('This role cannot access Agent Productivity Reports.', 403);
-  // Admin is the WorkSync platform administrator and may report across both
-  // supported LOBs. Other roles remain constrained by their explicit profile scope.
+  // Platform Admin can report across both supported LOBs without a profile lob_scope.
+  // All non-Admin roles remain restricted to their explicit profile scope.
   const lobScope = role === 'admin'
     ? [...ALLOWED_LOBS]
     : (Array.isArray(profile.lob_scope)
@@ -97,7 +97,38 @@ module.exports = async function handler(req, res) {
       if (auth.role === 'tl' && !auth.profile.display_name) fail('Your Team Leader profile has no display name.',403);
       if (auth.role === 'tl' && requestedTeamLeader && requestedTeamLeader.toLowerCase() !== auth.profile.display_name.toLowerCase()) fail('Team Leaders may only access their assigned team.',403);
       const teamLeaderFilter = auth.role === 'tl' ? auth.profile.display_name : (requestedTeamLeader || null);
-      const result = await db.query(`SELECT employee_id, name, team_leader FROM public.roster WHERE active = TRUE AND UPPER(lob) = ANY($1::text[]) AND ($2::text IS NULL OR LOWER(COALESCE(team_leader,'')) = LOWER($2)) ORDER BY team_leader NULLS LAST, name, employee_id`, [lobs,teamLeaderFilter]);
+      // Ignite import rows were intentionally staged with active = FALSE.
+      // Include those IGNITE rows in report filters without activating them in the
+      // operational roster. CCAC remains restricted to active roster members.
+      // If the Ignite agent-to-TL text mapping has not yet been applied, use the
+      // single roster TL record as a safe fallback for the Ignite team.
+      const result = await db.query(`
+        SELECT
+          agent.employee_id,
+          agent.name,
+          COALESCE(
+            NULLIF(agent.team_leader, ''),
+            CASE WHEN UPPER(agent.lob) = 'IGNITE' THEN ignite_tl.name END
+          ) AS team_leader
+        FROM public.roster agent
+        LEFT JOIN LATERAL (
+          SELECT tl.name
+          FROM public.roster tl
+          WHERE UPPER(tl.lob) = UPPER(agent.lob)
+            AND tl.workforce_role = 'tl'
+          ORDER BY tl.name
+          LIMIT 1
+        ) ignite_tl ON TRUE
+        WHERE UPPER(agent.lob) = ANY($1::text[])
+          AND agent.workforce_role = 'agent'
+          AND (agent.active = TRUE OR UPPER(agent.lob) = 'IGNITE')
+          AND ($2::text IS NULL OR LOWER(COALESCE(
+            NULLIF(agent.team_leader, ''),
+            CASE WHEN UPPER(agent.lob) = 'IGNITE' THEN ignite_tl.name END,
+            ''
+          )) = LOWER($2))
+        ORDER BY team_leader NULLS LAST, agent.name, agent.employee_id
+      `, [lobs,teamLeaderFilter]);
       const teamLeaders = [...new Set(result.rows.map(row => clean(row.team_leader,120)).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
       return res.status(200).json({success:true,lobs,team_leaders:teamLeaders,employees:result.rows.map(row=>({employee_id:row.employee_id,name:row.name}))});
     }
@@ -119,7 +150,14 @@ module.exports = async function handler(req, res) {
       ), scoped_intervals AS (
         SELECT i.id AS interval_id, i.employee_id, i.started_at, i.ended_at,
                a.label AS activity, r.name AS employee_name, UPPER(r.lob) AS lob,
-               r.team_leader AS current_team_leader
+               COALESCE(
+                 NULLIF(r.team_leader, ''),
+                 CASE WHEN UPPER(r.lob) = 'IGNITE' THEN (
+                   SELECT tl.name FROM public.roster tl
+                   WHERE UPPER(tl.lob) = 'IGNITE' AND tl.workforce_role = 'tl'
+                   ORDER BY tl.name LIMIT 1
+                 ) END
+               ) AS current_team_leader
         FROM public.agent_activity_intervals i
         JOIN public.agent_aux_codes a ON a.id=i.aux_code_id
         JOIN public.roster r ON r.employee_id=i.employee_id
