@@ -1386,7 +1386,7 @@
           </div>
           <div class="ws-live-aux-table-wrap">
             <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
-              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>AUX COMPLIANCE · CCAC</th></tr></thead>
+              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>AUX COMPLIANCE · <span id="wsLiveAuxLobLabel">LOB</span></th></tr></thead>
               <tbody id="wsLiveAuxBody"><tr><td colspan="7" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
             </table>
           </div>
@@ -1841,7 +1841,7 @@
       </section>
     <section class="ws-live-aux-panel tl-live-aux-panel" id="tlWsLiveAuxPanel" aria-labelledby="wsLiveAuxTitle">
           <div class="ws-live-aux-head">
-            <div><h2 id="tlWsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states compared with published CCAC break and lunch slots.</p></div>
+            <div><h2 id="tlWsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states compared with published LOB break and lunch slots.</p></div>
             <div class="ws-live-aux-meta"><span id="tlWsLiveAuxConnection" class="ws-live-aux-connection">Waiting for data</span><span id="tlWsLiveAuxUpdated">Not yet refreshed</span><button type="button" id="tlWsLiveAuxRefresh" class="secondary">Refresh</button></div>
           </div>
           <div class="ws-live-aux-kpis" role="group" aria-label="Filter agents by live AUX status">
@@ -1854,7 +1854,7 @@
           </div>
           <div class="ws-live-aux-table-wrap">
             <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
-              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>AUX COMPLIANCE · CCAC</th></tr></thead>
+              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>AUX COMPLIANCE · <span id="wsLiveAuxLobLabel">LOB</span></th></tr></thead>
               <tbody id="tlWsLiveAuxBody"><tr><td colspan="7" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
             </table>
           </div>
@@ -1883,7 +1883,7 @@
       </section>
       <section class="ws-live-aux-panel ops-live-aux-panel" id="opsWsLiveAuxPanel" aria-labelledby="wsLiveAuxTitle">
           <div class="ws-live-aux-head">
-            <div><h2 id="opsWsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states compared with published CCAC break and lunch slots.</p></div>
+            <div><h2 id="opsWsLiveAuxTitle">Live AUX Monitoring</h2><p>Actual agent AUX states compared with published LOB break and lunch slots.</p></div>
             <div class="ws-live-aux-meta"><span id="opsWsLiveAuxConnection" class="ws-live-aux-connection">Waiting for data</span><span id="opsWsLiveAuxUpdated">Not yet refreshed</span><button type="button" id="opsWsLiveAuxRefresh" class="secondary">Refresh</button></div>
           </div>
           <div class="ws-live-aux-kpis" role="group" aria-label="Filter agents by live AUX status">
@@ -1896,7 +1896,7 @@
           </div>
           <div class="ws-live-aux-table-wrap">
             <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
-              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>AUX COMPLIANCE · CCAC</th></tr></thead>
+              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>AUX COMPLIANCE · <span id="wsLiveAuxLobLabel">LOB</span></th></tr></thead>
               <tbody id="opsWsLiveAuxBody"><tr><td colspan="7" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
             </table>
           </div>
@@ -3630,6 +3630,13 @@ function applyLobTheme(){
   const lob=currentUserLob();
   document.body.classList.toggle("ignite-theme",lob==="IGNITE");
   document.documentElement.dataset.worksyncLob=lob||"";
+  const auxLobLabel=$("wsLiveAuxLobLabel");
+  if(auxLobLabel) auxLobLabel.textContent=lob||"LOB";
+  const auxPanel=$("wsLiveAuxPanel");
+  if(auxPanel){
+    const description=auxPanel.querySelector(".ws-live-aux-head p");
+    if(description) description.textContent=`Actual agent AUX states from the Activity API · ${lob||"authorized LOB"} scope.`;
+  }
   return lob;
 }
 function branchPageLabel(suffix, fallback="CCAC"){
@@ -4164,6 +4171,27 @@ async function showApp(user,preferredView=null){
   }
 
   currentProfile=profile;
+
+  // IGNITE roster membership is authoritative in Supabase Production. Resolve it
+  // through the canonical raw client before any environment-routed roster reads.
+  // This prevents a stale browser preference from loading an old Neon roster.
+  // Only profiles with an explicit IGNITE TL roster assignment are pinned to Production.
+  if(String(profile.role||"").toLowerCase()==="tl"){
+    try{
+      const {data:igniteAssignment,error:igniteProbeError}=await rawSb.from("roster")
+        .select("employee_id")
+        .eq("team_leader_profile_id",user.id)
+        .ilike("lob","IGNITE")
+        .limit(1);
+      if(!igniteProbeError && (igniteAssignment||[]).length){
+        WorkSyncDB.setEnvironment("production");
+        console.info("[WorkSync Environment] IGNITE TL roster detected; using Supabase Production.");
+      }
+    }catch(igniteProbeError){
+      console.warn("[WorkSync Environment] Could not verify IGNITE production assignment.",igniteProbeError);
+    }
+  }
+
   const profileRole=String(profile.role||"").toLowerCase();
   const isOpsProfile=profileRole==="ops"||profileRole==="ops_om"||String(profile.display_name||"").trim().toLowerCase().includes("bienvenido");
   if(isOpsProfile) currentBranches=await loadUserBranches(user.id);
