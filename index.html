@@ -334,108 +334,129 @@
 </style>
 
 
-<style id="worksync-ignite-theme-visual-override">
-/* IGNITE visual identity: orange replaces the shared CCAC navy/blue treatment. */
-html[data-worksync-lob="IGNITE"] body,
-body.ignite-theme { --ws-accent:#f28c28; --ws-accent-strong:#d96b12; --ws-accent-soft:#fff0df; --ws-accent-ink:#713608; }
-html[data-worksync-lob="IGNITE"] body .top,
-body.ignite-theme .top {
-  background:linear-gradient(105deg,#713608 0%,#a94d0d 48%,#e87918 100%) !important;
-  border-bottom:3px solid #f5a24a !important;
-}
-html[data-worksync-lob="IGNITE"] body .top #brandContext,
-body.ignite-theme .top #brandContext { color:#ffd09a !important; }
-html[data-worksync-lob="IGNITE"] body .nav .active,
-html[data-worksync-lob="IGNITE"] body .nav-item.active,
-html[data-worksync-lob="IGNITE"] body .sidebar a.active,
-body.ignite-theme .nav .active,
-body.ignite-theme .nav-item.active,
-body.ignite-theme .sidebar a.active {
-  background:#fff0df !important; color:#873f08 !important;
-  border-left:4px solid #f28c28 !important; box-shadow:inset 0 0 0 1px #f3c18f !important;
-}
-html[data-worksync-lob="IGNITE"] body #tlHomeView .team-hero,
-body.ignite-theme #tlHomeView .team-hero {
-  background:linear-gradient(115deg,#713608 0%,#b6530d 55%,#f28c28 100%) !important;
-  border:1px solid #e58a36 !important; box-shadow:0 10px 28px rgba(160,76,12,.20) !important;
-  color:#fff !important;
-}
-html[data-worksync-lob="IGNITE"] body #tlHomeView .team-hero .eyebrow,
-body.ignite-theme #tlHomeView .team-hero .eyebrow { color:#ffd09a !important; }
-html[data-worksync-lob="IGNITE"] body #tlHomeView .team-hero h2,
-html[data-worksync-lob="IGNITE"] body #tlHomeView .team-hero p,
-body.ignite-theme #tlHomeView .team-hero h2,
-body.ignite-theme #tlHomeView .team-hero p { color:#fff !important; }
-html[data-worksync-lob="IGNITE"] body #tlHomeView .tl-stat,
-body.ignite-theme #tlHomeView .tl-stat {
-  border-top:4px solid #f28c28 !important; box-shadow:0 3px 12px rgba(160,76,12,.08) !important;
-}
-html[data-worksync-lob="IGNITE"] body #tlHomeView .tl-stat .num,
-body.ignite-theme #tlHomeView .tl-stat .num { color:#b6530d !important; }
-html[data-worksync-lob="IGNITE"] body #tlHomeView .tl-filterbar button.active,
-body.ignite-theme #tlHomeView .tl-filterbar button.active {
-  background:#fff0df !important; border-color:#f28c28 !important; color:#873f08 !important;
-}
-html[data-worksync-lob="IGNITE"] body #tlHomeView .tl-note,
-body.ignite-theme #tlHomeView .tl-note { background:#fff7ed !important; border-color:#efb477 !important; }
-html[data-worksync-lob="IGNITE"] body .pill,
-html[data-worksync-lob="IGNITE"] body .home-pill,
-body.ignite-theme .pill,
-body.ignite-theme .home-pill {
-  background:#fff0df !important; border-color:#efb477 !important; color:#873f08 !important;
-}
-html[data-worksync-lob="IGNITE"] body button.primary,
-html[data-worksync-lob="IGNITE"] body .btn-primary,
-body.ignite-theme button.primary,
-body.ignite-theme .btn-primary {
-  background:linear-gradient(135deg,#f7a23d,#df7419) !important;
-  border-color:#df7419 !important; color:#211306 !important;
-}
-html[data-worksync-lob="IGNITE"] body .section-kicker,
-html[data-worksync-lob="IGNITE"] body .eyebrow,
-body.ignite-theme .section-kicker,
-body.ignite-theme .eyebrow { color:#d96b12 !important; }
-html[data-worksync-lob="IGNITE"] body #tlHomeView .team-hero .eyebrow,
-body.ignite-theme #tlHomeView .team-hero .eyebrow { color:#ffd09a !important; }
-</style>
 
-
-<style id="worksync-ignite-interaction-system">
-/* One consistent orange interaction language across every WorkSync module. */
+<style id="worksync-ignite-harmonized-theme">
+/* IGNITE refined palette: neutral canvas + restrained bronze accents. */
 body.ignite-theme {
-  --ws-accent:#f28c28;
-  --ws-accent-strong:#d96b12;
-  --ws-accent-soft:#fff0df;
-  --ws-accent-ink:#713608;
-  accent-color:#e87918;
+  --ws-accent:#a87543;
+  --ws-accent-strong:#87572f;
+  --ws-accent-soft:#f4ede5;
+  --ws-accent-ink:#654326;
+  accent-color:#a87543 !important;
+  background:#f3f6f9 !important;
+  color:#24364a !important;
 }
+/* Keep the application canvas neutral like CCAC; orange is an accent, not a page fill. */
+body.ignite-theme .view,
+body.ignite-theme .view.active,
+body.ignite-theme #homeView,
+body.ignite-theme #tlHomeView,
+body.ignite-theme #workSyncBriefsView,
+body.ignite-theme #requestsView,
+body.ignite-theme #requestsHubView,
+body.ignite-theme #rosterView,
+body.ignite-theme #myScheduleView,
+body.ignite-theme #teamScheduleView {
+  background:#f3f6f9 !important;
+  color:#24364a !important;
+}
+/* Restrained header treatment. */
+body.ignite-theme .top {
+  background:linear-gradient(105deg,#754a29 0%,#89572f 58%,#a87543 100%) !important;
+  border-bottom:2px solid #c49a70 !important;
+  box-shadow:0 2px 8px rgba(48,35,22,.10) !important;
+}
+body.ignite-theme .top #brandContext { color:#e9d7c3 !important; }
+/* Refresh is a first-class action and must follow the LOB theme, not remain blue. */
+body.ignite-theme #refreshDashboardBtn,
+body.ignite-theme .refresh-dashboard {
+  background:#8a5a34 !important;
+  border:1px solid #a97950 !important;
+  color:#fffaf5 !important;
+  box-shadow:none !important;
+}
+body.ignite-theme #refreshDashboardBtn:hover,
+body.ignite-theme .refresh-dashboard:hover,
+body.ignite-theme #refreshDashboardBtn:focus-visible,
+body.ignite-theme .refresh-dashboard:focus-visible {
+  background:#704725 !important;
+  border-color:#704725 !important;
+  color:#fff !important;
+  box-shadow:0 0 0 3px rgba(168,117,67,.18) !important;
+}
+/* Hero: deep muted bronze, equivalent visual weight to CCAC navy. */
+body.ignite-theme #tlHomeView .team-hero {
+  background:linear-gradient(110deg,#67452b 0%,#805632 62%,#94663e 100%) !important;
+  border:1px solid #98734f !important;
+  box-shadow:0 5px 16px rgba(68,48,29,.10) !important;
+}
+body.ignite-theme #tlHomeView .team-hero .eyebrow { color:#e7d3bc !important; }
+body.ignite-theme #tlHomeView .team-hero h2,
+body.ignite-theme #tlHomeView .team-hero p { color:#fffaf5 !important; }
+/* Page headings and section labels use dark bronze, not saturated orange. */
+body.ignite-theme :where(.view h1,.view h2,.view h3,.section-kicker,.eyebrow) {
+  color:#68472c;
+}
+body.ignite-theme #tlHomeView .team-hero :where(h2,p,.eyebrow) { color:#fffaf5 !important; }
+/* Cards remain white; only thin borders and understated elevation carry the accent. */
+body.ignite-theme :where(
+  .tl-stat,.briefs-menu-card,.attendance-login-card,.attendance-date-panel,
+  .attendance-detail-panel,.attendance-recent-panel,.agent-card,.card,
+  .panel,.section-card,.report-card,.settings-menu-card,.sm-hub-card
+) {
+  background-color:#fff !important;
+  border-color:#dce3e9 !important;
+  box-shadow:0 2px 10px rgba(32,48,64,.045) !important;
+}
+body.ignite-theme #tlHomeView .tl-stat {
+  border-top:2px solid #b58a62 !important;
+}
+body.ignite-theme #tlHomeView .tl-stat .num { color:#805632 !important; }
+/* Active navigation and selected controls use a soft neutral bronze tint. */
+body.ignite-theme .nav button.active,
+body.ignite-theme .nav button[aria-current="page"],
+body.ignite-theme .nav .active {
+  background:#f2e9df !important;
+  color:#654326 !important;
+  border-left:3px solid #a87543 !important;
+  box-shadow:inset 0 0 0 1px #e3d2c0 !important;
+}
+body.ignite-theme :where(
+  .active,.selected,[aria-selected="true"],[aria-pressed="true"],.is-active,.is-selected,
+  .attendance-archive-tab.active,.attendance-calendar-day.selected,.bd-tab.active,
+  .tab.active,.filter-chip.active,.tl-filterbar button.active,.ws-aux-kpi.is-active
+) {
+  background:#f4ede5 !important;
+  border-color:#b58a62 !important;
+  color:#654326 !important;
+  box-shadow:inset 0 0 0 1px rgba(168,117,67,.12) !important;
+}
+body.ignite-theme :where(.attendance-table tr.selected td,tr.selected td,[aria-selected="true"] td) {
+  background:#f7f2ec !important;
+  color:#654326 !important;
+}
+/* Harmonized interactions across every module: subtle tint, no vivid glow. */
 body.ignite-theme :where(
   button,a[href],input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
   select,textarea,summary,[role="button"],[role="tab"],[role="switch"],[role="menuitem"],
   [onclick],[tabindex]:not([tabindex="-1"])
 ):not(:disabled):not([aria-disabled="true"]):hover {
-  outline-color:#e87918 !important;
-  border-color:#e87918 !important;
-  box-shadow:0 0 0 3px rgba(242,140,40,.16),0 5px 16px rgba(181,83,13,.12) !important;
+  border-color:#b58a62 !important;
+  box-shadow:0 0 0 2px rgba(168,117,67,.10),0 3px 10px rgba(60,45,30,.06) !important;
 }
 body.ignite-theme :where(
   button,a[href],input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
   select,textarea,summary,[role="button"],[role="tab"],[role="switch"],[role="menuitem"],
   [onclick],[tabindex]:not([tabindex="-1"])
 ):not(:disabled):not([aria-disabled="true"]):focus-visible {
-  outline:2px solid #e87918 !important;
-  outline-offset:3px !important;
-  border-color:#e87918 !important;
-  box-shadow:0 0 0 3px rgba(242,140,40,.18),0 5px 16px rgba(181,83,13,.14) !important;
+  outline:2px solid #a87543 !important;
+  outline-offset:2px !important;
+  box-shadow:0 0 0 3px rgba(168,117,67,.12) !important;
 }
 body.ignite-theme :where(input[type="checkbox"],input[type="radio"]):not(:disabled) {
-  accent-color:#e87918 !important;
+  accent-color:#a87543 !important;
 }
-body.ignite-theme :where(input[type="checkbox"],input[type="radio"]):not(:disabled):hover {
-  filter:drop-shadow(0 0 4px rgba(232,121,24,.55)) !important;
-}
-
-/* Clickable module cards and dashboard launch tiles. */
+/* Module launch cards: preserve white surface on hover; use bronze edge only. */
 body.ignite-theme :where(
   .briefs-menu-card,.sm-hub-card,.settings-menu-card,.module-card,.hub-card,
   .dashboard-card,.report-card,.home-module-card,.menu-card
@@ -444,91 +465,38 @@ body.ignite-theme :where(
   .briefs-menu-card,.sm-hub-card,.settings-menu-card,.module-card,.hub-card,
   .dashboard-card,.report-card,.home-module-card,.menu-card
 ):focus-within {
-  background:#fff4e8 !important;
-  color:#713608 !important;
-  border-color:#e87918 !important;
-  box-shadow:0 0 0 3px rgba(242,140,40,.15),0 8px 22px rgba(181,83,13,.12) !important;
-}
-body.ignite-theme :where(
-  .briefs-menu-card,.sm-hub-card,.settings-menu-card,.module-card,.hub-card,
-  .dashboard-card,.report-card,.home-module-card,.menu-card
-):is(:hover,:focus-visible) :where(strong,b,small,span,p),
-body.ignite-theme :where(
-  .briefs-menu-card,.sm-hub-card,.settings-menu-card,.module-card,.hub-card,
-  .dashboard-card,.report-card,.home-module-card,.menu-card
-):focus-within :where(strong,b,small,span,p) {
-  color:#713608 !important;
-}
-body.ignite-theme :where(
-  .briefs-menu-icon,.sm-hub-icon,.settings-menu-icon,.module-icon,.hub-icon
-) {
-  background:#fff0df !important;
-  color:#b6530d !important;
-}
-body.ignite-theme :where(
-  .briefs-menu-card,.sm-hub-card,.settings-menu-card
-):is(:hover,:focus-visible) :where(.briefs-menu-icon,.sm-hub-icon,.settings-menu-icon),
-body.ignite-theme :where(
-  .briefs-menu-card,.sm-hub-card,.settings-menu-card
-):focus-within :where(.briefs-menu-icon,.sm-hub-icon,.settings-menu-icon) {
-  background:#fbd7b3 !important;
-  color:#873f08 !important;
-}
-
-/* Active tabs, filters, selected days, selected rows and pressed controls. */
-body.ignite-theme :where(
-  .active,.selected,[aria-selected="true"],[aria-pressed="true"],.is-active,.is-selected,
-  .attendance-archive-tab.active,.attendance-calendar-day.selected,.bd-tab.active,
-  .tab.active,.filter-chip.active,.tl-filterbar button.active,.ws-aux-kpi.is-active
-) {
-  border-color:#e87918 !important;
-  background:#fff0df !important;
-  color:#873f08 !important;
-  box-shadow:inset 0 0 0 1px rgba(232,121,24,.22) !important;
-}
-body.ignite-theme :where(
-  .attendance-table tr.selected td,.table tr.selected td,tr.selected td,
-  [aria-selected="true"] td
-) {
-  background:#fff4e8 !important;
-  color:#713608 !important;
-}
-body.ignite-theme :where(
-  .attendance-calendar-day.today:not(.selected),.ds-cell:hover,#breakDispersionView .bd-slot:hover
-) {
-  border-color:#e87918 !important;
-  outline-color:#e87918 !important;
-}
-body.ignite-theme :where(.briefs-menu-card,.briefs-back-btn):is(:hover,:focus-visible) {
-  background:#fff4e8 !important;
-  color:#713608 !important;
-  border-color:#e87918 !important;
+  background:#fff !important;
+  color:#24364a !important;
+  border-color:#b58a62 !important;
+  box-shadow:0 0 0 2px rgba(168,117,67,.10),0 5px 14px rgba(60,45,30,.07) !important;
+  transform:translateY(-1px);
 }
 body.ignite-theme .briefs-menu-copy>span,
-body.ignite-theme .briefs-menu-arrow {
-  color:#8b5a31 !important;
-}
+body.ignite-theme .briefs-menu-arrow { color:#718096 !important; }
 body.ignite-theme .briefs-menu-card:is(:hover,:focus-visible) .briefs-menu-copy>span,
-body.ignite-theme .briefs-menu-card:is(:hover,:focus-visible) .briefs-menu-arrow {
-  color:#873f08 !important;
+body.ignite-theme .briefs-menu-card:is(:hover,:focus-visible) .briefs-menu-arrow { color:#654326 !important; }
+body.ignite-theme :where(.briefs-menu-icon,.sm-hub-icon,.settings-menu-icon,.module-icon,.hub-icon) {
+  background:#f4ede5 !important;
+  color:#805632 !important;
 }
-
-/* Remove legacy green focus halos and blue selected-card fills from shared modules. */
-body.ignite-theme #scheduleView .sm-hub-grid>button:is(:hover,:focus-visible),
-body.ignite-theme #settingsView #settingsMenu>button:is(:hover,:focus-visible) {
-  background:#fff4e8 !important;
-  color:#713608 !important;
-  border-color:#e87918 !important;
-  box-shadow:0 0 0 3px rgba(242,140,40,.16),0 8px 22px rgba(181,83,13,.12) !important;
+/* Primary actions share the muted bronze action color, including module-level buttons. */
+body.ignite-theme :where(button.primary,.btn-primary,.primary-btn,.attendance-export-btn) {
+  background:#8a5a34 !important;
+  border-color:#8a5a34 !important;
+  color:#fffaf5 !important;
+  box-shadow:none !important;
 }
-body.ignite-theme #scheduleView .sm-hub-grid>button:is(:hover,:focus-visible) :where(strong,small),
-body.ignite-theme #settingsView #settingsMenu>button:is(:hover,:focus-visible) :where(strong,small) {
-  color:#713608 !important;
+body.ignite-theme :where(button.primary,.btn-primary,.primary-btn,.attendance-export-btn):hover {
+  background:#704725 !important;
+  border-color:#704725 !important;
+  color:#fff !important;
 }
-body.ignite-theme #scheduleView .sm-hub-grid>button:is(:hover,:focus-visible) .sm-hub-icon,
-body.ignite-theme #settingsView #settingsMenu>button:is(:hover,:focus-visible) .settings-menu-icon {
-  background:#fbd7b3 !important;
-  color:#873f08 !important;
+/* Informational callouts should be neutral with a slim bronze marker. */
+body.ignite-theme #tlHomeView .tl-note,
+body.ignite-theme :where(.info-note,.notice,.callout) {
+  background:#f8f6f3 !important;
+  border-color:#e2d8cd !important;
+  color:#536273 !important;
 }
 </style>
 
