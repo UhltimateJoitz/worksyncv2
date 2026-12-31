@@ -52,8 +52,13 @@ async function authenticate(req) {
   const profile = (await profileResponse.json())?.[0];
   const role = clean(profile?.role, 30).toLowerCase();
   if (!profile?.id || !ALLOWED_ROLES.has(role)) fail('This role cannot access Agent Productivity Reports.', 403);
-  const lobScope = Array.isArray(profile.lob_scope)
-    ? profile.lob_scope.map(value => clean(value, 30).toUpperCase()).filter(value => ALLOWED_LOBS.has(value)) : [];
+  // Admin is the WorkSync platform administrator and may report across both
+  // supported LOBs. Other roles remain constrained by their explicit profile scope.
+  const lobScope = role === 'admin'
+    ? [...ALLOWED_LOBS]
+    : (Array.isArray(profile.lob_scope)
+        ? profile.lob_scope.map(value => clean(value, 30).toUpperCase()).filter(value => ALLOWED_LOBS.has(value))
+        : []);
   if (!lobScope.length) fail('Your WorkSync profile has no authorized CCAC or IGNITE LOB scope.', 403);
   let branches = [];
   if (role === 'ops' || role === 'ops_om') {
