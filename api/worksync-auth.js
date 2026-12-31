@@ -139,16 +139,15 @@ module.exports = async function worksyncAuth(req, res) {
 
     const responseBody = await upstream.text();
 
-    // Capture the actual successful Supabase password-login timestamp on the server.
-    // Attendance storage is best-effort: a migration/database issue must never block sign-in.
-    if (method === 'POST' && upstream.ok && upstreamUrl.pathname === '/auth/v1/token' &&
-        upstreamUrl.searchParams.get('grant_type') === 'password') {
-      try {
-        const authPayload = JSON.parse(responseBody);
-        await captureAgentLogin(authPayload);
-      } catch (attendanceError) {
-        console.warn('[WorkSync Attendance] Login capture failed; successful sign-in was preserved.');
-      }
+    // Prepare the successful Supabase response first. The attendance capture is
+    // best-effort and must not delay the user's login response.
+    const shouldCaptureLogin = method === 'POST' && upstream.ok &&
+      upstreamUrl.pathname === '/auth/v1/token' &&
+      upstreamUrl.searchParams.get('grant_type') === 'password';
+    let loginCapturePayload = null;
+    if (shouldCaptureLogin) {
+      try { loginCapturePayload = JSON.parse(responseBody); }
+      catch (_) { loginCapturePayload = null; }
     }
 
     res.statusCode = upstream.status;
@@ -162,7 +161,22 @@ module.exports = async function worksyncAuth(req, res) {
       const cookies = upstream.headers.getSetCookie();
       if (cookies.length) res.setHeader('Set-Cookie', cookies);
     }
-    return res.end(responseBody);
+    res.end(responseBody);
+
+    // The response is flushed before this secondary write begins. Keep the
+    // capture best-effort and bounded; never turn a successful Auth response
+    // into a failed login because attendance storage is unavailable.
+    if (loginCapturePayload) {
+      try {
+        // captureAgentLogin already has a 1.5s connection and statement timeout.
+        // Await it after res.end(): the client response is already sent, while the
+        // serverless invocation remains alive long enough to finish the write.
+        await captureAgentLogin(loginCapturePayload);
+      } catch (_) {
+        console.warn('[WorkSync Attendance] Login capture failed; successful sign-in was preserved.');
+      }
+    }
+    return;
   } catch (_) {
     // Do not log request bodies, credentials, tokens, or upstream authorization headers.
     return sendJson(res, 502, { message: 'Supabase Auth is temporarily unreachable. Please retry.', code: 'AUTH_UPSTREAM_UNAVAILABLE' });
