@@ -4333,13 +4333,22 @@ async function loadTLHome(){
   const members=(allRoster||[]).filter(m=>{
     const source=cleanText(m.team_leader);
     if(!source)return false;
-    return (resolveMasterTL(source,leaders).name||source)===currentTL;
+    const resolved=resolveMasterTL(source,leaders).name||source;
+    return masterTLNameMatch(resolved,currentTL) || masterTLNameMatch(source,currentProfile.display_name);
   });
 
   tlTeamBranches=[...new Set(members.map(m=>branchKeyFromLabel(m.lob)).filter(b=>allBranchKeys().includes(b)))]
     .sort((a,b)=>allBranchKeys().indexOf(a)-allBranchKeys().indexOf(b));
+  // TL scope is derived from the active roster membership, not a hard-coded CCAC default.
+  if(tlTeamBranches.length){
+    currentBranches=tlTeamBranches.slice();
+    applyLobTheme();
+    configureBranchAccessUI();
+    const brand=$("brandContext");
+    if(brand) brand.textContent=tlTeamBranches.length===1 && tlTeamBranches[0]==="IGNITE" ? "IGNITE · TL Home · Alpha 10" : "CONCEPCION CARRIER · TL Home · Alpha 10";
+  }
   const scopeText=tlTeamBranches.length?tlTeamBranches.map(branchLabel).join(" + "):"No mapped branch";
-  $("tlSubheading").textContent=`CCAC · OPS TL · ${scopeText}`;
+  $("tlSubheading").textContent=`${scopeText} · OPS TL`;
 
   const today=phtDate();
   const {data:versions,error:ve}=await sb.from("schedule_versions")
@@ -5296,6 +5305,22 @@ function nameSimilarity(a,b){
   for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
   return 1-dp[m][n]/Math.max(m,n);
 }
+// Roster exports are not consistent about name order or middle-name initials.
+// Compare normalized name tokens, allowing an initial to match its full token.
+function masterTLNameMatch(a,b){
+  const tokens=value=>normName(value).split(' ').filter(Boolean).filter(x=>!['mr','mrs','ms'].includes(x));
+  const aa=tokens(a),bb=tokens(b);
+  if(!aa.length||!bb.length)return false;
+  const used=new Set();
+  for(const token of aa){
+    const idx=bb.findIndex((candidate,i)=>!used.has(i)&&(candidate===token||candidate[0]===token[0]&&(candidate.length===1||token.length===1)));
+    if(idx<0)return false;
+    used.add(idx);
+  }
+  // Permit a roster value that omits a middle name, but require every token
+  // in the shorter value to match and at least first + surname to be present.
+  return used.size===Math.min(aa.length,bb.length) && used.size>=2;
+}
 function resolveMasterTL(raw,leaders){
   const source=cleanText(raw);
 
@@ -5310,7 +5335,7 @@ function resolveMasterTL(raw,leaders){
   }
 
   const exact=leaders.find(
-    x=>normName(x.name)===normName(source)
+    x=>normName(x.name)===normName(source) || masterTLNameMatch(x.name,source)
   );
 
   if(exact){
