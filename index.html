@@ -501,13 +501,6 @@ body.ignite-theme :where(.info-note,.notice,.callout) {
 </style>
 
 
-<style id="worksync-ignite-om-module-visibility">
-/* Today's Scheduled Staffing is a CCAC-only Operations Home module.
-   Keep the separate Daily Staffing page and other Operations modules untouched. */
-body.ignite-theme #omHomeScheduledStaffingSection { display:none !important; }
-/* Maintain readable contrast for the Operations snapshot hero. */
-body.ignite-theme #omHomeView .om-hero h2 { color:#fffaf5 !important; }
-</style>
 \n</head>
 <body>
 
@@ -2077,14 +2070,6 @@ body.ignite-theme #omHomeView .om-hero h2 { color:#fffaf5 !important; }
           </div>
           <div class="ws-live-aux-foot" id="opsWsLiveAuxFoot">Read-only monitoring. Scheduled activities above remain unchanged.</div>
         </section>
-      <section class="om-dashboard-section" id="omHomeScheduledStaffingSection">
-        <div class="om-dashboard-section-head">
-          <div><h2>Today's Scheduled Staffing</h2><p>Unique agents scheduled to work, broken down by published Agent Group and permanent CIT channel allocation.</p></div>
-          <button class="om-small-action" type="button" id="omHomeViewStaffing">View Daily Staffing →</button>
-        </div>
-        <div class="om-staffing-kpis" id="omHomeStaffingKpis"></div>
-        <div class="om-staffing-meta" id="omHomeStaffingMeta">Loading published schedule counts…</div>
-      </section>
       <section class="om-dashboard-section">
         <div class="om-dashboard-section-head"><div><h2>Headcount by Team Leader</h2><p>Active roster headcount versus scheduled-to-work headcount for today.</p></div><button class="om-small-action" type="button" id="omHomeViewTLs">View all Team Leaders →</button></div>
         <div class="om-grid" id="omTlCards"></div>
@@ -4224,7 +4209,6 @@ $("tlRequestsNav").onclick=()=>showView("requestsHub");
 $("omDailyStaffingNav").onclick=()=>showView("omDailyStaffing");
 $("omMyTLsNav").onclick=()=>showView("omMyTLs");
 $("omRequestsNav").onclick=()=>showView("requestsHub");
-$("omHomeViewStaffing").onclick=()=>showView("omDailyStaffing");
 $("omHomeViewTLs").onclick=()=>showView("omMyTLs");
 $("omStaffingDate").onchange=()=>{if($("omStaffingDate"))loadOMHome($("omStaffingDate").value);};
 ["omStaffingSearch","omStaffingStatusFilter","omStaffingGroupFilter"].forEach(id=>$(id)?.addEventListener(id==="omStaffingSearch"?"input":"change",renderOMStaffingAgents));
