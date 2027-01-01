@@ -1,0 +1,53 @@
+WorkSync Operations HTML Separation Build Audit
+===============================================
+
+IMPLEMENTED
+- index.html: authenticated routing to ccac.html / ignite.html based on the
+  signed-in Operations profile's user_branches; non-Operations roles return to
+  index.html if they open either Operations page; mixed and unsupported scopes
+  are denied; no-assignment remains fail-closed.
+- ccac.html: distinct CCAC-family page retaining Published Schedule Staffing,
+  CET/CAT/CIT Voice/CIT Digital group columns, and CIT Channel detail.
+- ignite.html: distinct IGNITE page with the Published Schedule Staffing section
+  removed from its DOM, CCAC staffing mix columns removed, and CIT Channel
+  removed from Scheduled Agent Detail and My TLs detail.
+- css/operations-ccac.css and css/operations-ignite.css: branch-only stylesheets.
+
+LOCAL VALIDATION
+- All 14 inline JavaScript blocks in each of index.html, ccac.html, and
+  ignite.html passed Node syntax checking.
+- All 8 API JavaScript files passed Node syntax checking.
+- Both new branch stylesheets parsed with zero CSS syntax errors.
+- Structural assertions passed for route metadata, branch-specific stylesheet
+  loading, CCAC / IGNITE DOM differences, and table placeholder column counts.
+- 10 route behavior cases passed: CCAC; CMIP/CDI; IGNITE; empty scope; mixed
+  scope denial; unsupported scope denial; index-to-IGNITE redirect;
+  IGNITE-to-CCAC redirect; correct-page no-op; and non-Operations return to index.
+- 21 of 21 protected API, database, shared CSS, package, and shared client files
+  compared byte-for-byte identical to the corresponding files in the supplied
+  ZIP. No backend or shared application source was changed in this iteration.
+
+NOT VERIFIED LOCALLY
+- Chromium headless smoke test did not complete in this environment.
+- No live Supabase authentication/session, Vercel Preview deployment, database
+  RLS inspection, export authorization test, or cross-LOB API request was run.
+- Therefore this build is source-validated, not runtime-certified or
+  production-certified.
+
+PREVIEW TESTS REQUIRED
+1. Sign in as an IGNITE-only Operations user; verify redirect to ignite.html.
+2. Verify IGNITE Daily Staffing has no Published Schedule Staffing panel, no
+   CET/CAT/CIT Voice/CIT Digital staffing columns, and no CIT Channel column.
+3. Sign in as Operations users assigned to CCAC, CMIP, and CDI; verify all route
+   to ccac.html and retain the CCAC-family staffing structure.
+4. Verify mixed IGNITE + CCAC-family assignments are denied and profiles with
+   no Operations branch assignment do not receive data.
+5. Open ccac.html and ignite.html as Agent, TL, WFM, and Admin; verify return to
+   index.html and unchanged role behavior.
+6. Directly attempt unauthorized branch reads, updates, and exports against the
+   Activity, Attendance, Productivity, Sandbox, and export endpoints.
+7. Execute the read-only RLS inspection SQL and review results before deploying
+   Production.
+
+No Production deployment, Supabase data write, schema change, or RLS change was
+performed in this build.

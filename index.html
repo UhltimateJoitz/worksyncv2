@@ -4259,13 +4259,75 @@ async function stopWorkSyncUsageTracking(){
   sessionStorage.removeItem('worksync.usageSessionKey');
 }
 
+
+
+// Authenticated Operations interface router. The route selects presentation only;
+// API handlers and database authorization remain the security boundary.
+function worksyncOpsRouteTarget(profile){
+  const role=String(profile?.role||"").trim().toLowerCase();
+  const name=String(profile?.display_name||"").trim().toLowerCase();
+  const isOps=role==="ops"||role==="ops_om"||name.includes("bienvenido");
+  if(!isOps) return null;
+  const branches=[...new Set((currentBranches||[]).map(branchKeyFromLabel).filter(Boolean))];
+  if(!branches.length) return null; // No assignment remains fail-closed in the Operations UI.
+  const supported=new Set(["CCAC","CMIP","CDI","IGNITE"]);
+  if(branches.some(branch=>!supported.has(branch))) return "DENY_UNSUPPORTED_SCOPE";
+  const ignite=branches.includes("IGNITE");
+  const ccacFamily=branches.some(x=>["CCAC","CMIP","CDI"].includes(x));
+  if(ignite&&ccacFamily) return "DENY_MIXED_SCOPE";
+  return ignite?"ignite.html":"ccac.html";
+}
+function worksyncCurrentHtml(){
+  const parts=String(window.location.pathname||"").split("/").filter(Boolean);
+  return (parts[parts.length-1]||"index.html").toLowerCase();
+}
+async function enforceOperationsHtmlRoute(profile){
+  const current=worksyncCurrentHtml();
+  const role=String(profile?.role||"").trim().toLowerCase();
+  const name=String(profile?.display_name||"").trim().toLowerCase();
+  const isOps=role==="ops"||role==="ops_om"||name.includes("bienvenido");
+  const isOperationsPage=current==="ccac.html"||current==="ignite.html";
+
+  // Operations pages are not alternate entry points for Agent, TL, WFM or Admin.
+  // Return those authenticated roles to the canonical application without logging them out.
+  if(!isOps && isOperationsPage){
+    sessionStorage.setItem("worksync.opsRoutePass","index.html");
+    window.location.replace("/index.html");
+    return true;
+  }
+  if(!isOps) return false;
+
+  const target=worksyncOpsRouteTarget(profile);
+  if(target==="DENY_MIXED_SCOPE" || target==="DENY_UNSUPPORTED_SCOPE"){
+    const mixed=target==="DENY_MIXED_SCOPE";
+    console.error(`[WorkSync Routing] Operations scope denied: ${target}.`);
+    $("loginMsg").textContent=mixed
+      ?"This Operations profile has conflicting IGNITE and CCAC-family LOB assignments. Access has been blocked; contact WorkSync Admin."
+      :"This Operations profile has an unsupported LOB assignment. Access has been blocked; contact WorkSync Admin.";
+    await sb.auth.signOut({scope:"local"});
+    $("loginView").classList.remove("hidden"); $("appView").classList.add("hidden");
+    WorkSyncStartupMetrics.finish(); hideWorkSyncSplash();
+    return true;
+  }
+  if(!target) return false; // No assigned branch: existing fail-closed view handles this state.
+  if(current!==target){
+    sessionStorage.setItem("worksync.opsRoutePass",target);
+    window.location.replace("/"+target);
+    return true;
+  }
+  return false;
+}
+
 async function loadSession(){
   const nav=performance.getEntriesByType("navigation")[0];
   const isReload=nav?.type==="reload";
+  const routePass=sessionStorage.getItem("worksync.opsRoutePass");
+  const hasRoutePass=routePass===worksyncCurrentHtml();
+  if(hasRoutePass) sessionStorage.removeItem("worksync.opsRoutePass");
   WorkSyncStartupMetrics.begin("session_restore");
   WorkSyncStartupMetrics.mark("auth_started");
   const {data:{session}}=await sb.auth.getSession();
-  if(!isReload || !session){
+  if((!isReload && !hasRoutePass) || !session){
     if(session) await sb.auth.signOut({scope:"local"});
     sessionStorage.removeItem("worksync.activeView");
     $("loginView").classList.remove("hidden"); $("appView").classList.add("hidden");
@@ -4353,6 +4415,7 @@ async function showApp(user,preferredView=null){
   if(isOpsProfile) currentBranches=await loadUserBranches(user.id);
   else currentBranches=allBranchKeys();
   WorkSyncStartupMetrics.mark("branch_scope_complete");
+  if(await enforceOperationsHtmlRoute(profile)) return;
 
   configureBranchAccessUI();
   updateScheduleChangesNav();
