@@ -1554,7 +1554,7 @@ body.ignite-theme :where(.info-note,.notice,.callout) {
           </div>
           <div class="ws-live-aux-table-wrap">
             <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
-              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>AUX COMPLIANCE · <span id="wsLiveAuxLobLabel">LOB</span></th></tr></thead>
+              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>AUX COMPLIANCE · <span class="ws-live-aux-lob-label">LOB</span></th></tr></thead>
               <tbody id="wsLiveAuxBody"><tr><td colspan="7" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
             </table>
           </div>
@@ -2022,7 +2022,7 @@ body.ignite-theme :where(.info-note,.notice,.callout) {
           </div>
           <div class="ws-live-aux-table-wrap">
             <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
-              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>AUX COMPLIANCE · <span id="wsLiveAuxLobLabel">LOB</span></th></tr></thead>
+              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>AUX COMPLIANCE · <span class="ws-live-aux-lob-label">LOB</span></th></tr></thead>
               <tbody id="tlWsLiveAuxBody"><tr><td colspan="7" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
             </table>
           </div>
@@ -2064,7 +2064,7 @@ body.ignite-theme :where(.info-note,.notice,.callout) {
           </div>
           <div class="ws-live-aux-table-wrap">
             <table class="ws-live-aux-table" aria-label="Actual live agent AUX states">
-              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>AUX COMPLIANCE · <span id="wsLiveAuxLobLabel">LOB</span></th></tr></thead>
+              <thead><tr><th>AGENT</th><th>EMPLOYEE ID</th><th>LOB</th><th>TEAM LEADER</th><th>ACTUAL AUX</th><th>TIME IN AUX</th><th>AUX COMPLIANCE · <span class="ws-live-aux-lob-label">LOB</span></th></tr></thead>
               <tbody id="opsWsLiveAuxBody"><tr><td colspan="7" class="ws-live-aux-empty">Waiting for Activity API data…</td></tr></tbody>
             </table>
           </div>
@@ -2079,10 +2079,10 @@ body.ignite-theme :where(.info-note,.notice,.callout) {
 
     <section id="omDailyStaffingView" class="view">
       <div class="heading">
-        <div><h1>Daily Staffing</h1><p>Scheduled headcount by operating group, CIT channel allocation, Team Leader, and agent.</p></div>
+        <div><h1>Daily Staffing</h1><p id="omDailyStaffingDescription">Scheduled headcount by Team Leader and agent.</p></div>
         <div class="pill" id="omStaffingScopePill">PHT · DAILY STAFFING</div>
       </div>
-      <section class="om-dashboard-section">
+      <section class="om-dashboard-section" id="omPublishedScheduleStaffingSection" data-ccac-only>
         <div class="om-dashboard-section-head">
           <div><h2>Published Schedule Staffing</h2><p>Choose a date covered by a published schedule. Historical CIT allocation is shown from the schedule snapshot where available.</p></div>
           <div class="om-staffing-toolbar" style="margin:0;min-width:220px;flex:0 1 220px"><div class="field"><label for="omStaffingDate">Schedule date (PHT)</label><input type="date" id="omStaffingDate"></div></div>
@@ -2092,7 +2092,7 @@ body.ignite-theme :where(.info-note,.notice,.callout) {
       </section>
       <section class="om-dashboard-section">
         <div class="om-dashboard-section-head"><div><h2>Headcount by Team Leader</h2><p>Roster size, scheduled-to-work headcount, and channel allocation for the selected date.</p></div></div>
-        <div class="tablewrap"><table class="om-staffing-table"><thead><tr><th>Team Leader</th><th>Active Roster</th><th>Scheduled Today</th><th>CET</th><th>CAT</th><th>CIT Voice</th><th>CIT Digital</th><th>Needs Review</th></tr></thead><tbody id="omStaffingTLBody"><tr><td colspan="8">Loading…</td></tr></tbody></table></div>
+        <div class="tablewrap"><table class="om-staffing-table"><thead><tr><th>Team Leader</th><th>Active Roster</th><th>Scheduled Today</th><th data-ccac-only>CET</th><th data-ccac-only>CAT</th><th data-ccac-only>CIT Voice</th><th data-ccac-only>CIT Digital</th><th>Needs Review</th></tr></thead><tbody id="omStaffingTLBody"><tr><td colspan="8">Loading…</td></tr></tbody></table></div>
       </section>
       <section class="om-dashboard-section">
         <div class="om-dashboard-section-head"><div><h2>Scheduled Agent Detail</h2><p>Search and filter scheduled records for the selected date.</p></div></div>
@@ -2101,7 +2101,7 @@ body.ignite-theme :where(.info-note,.notice,.callout) {
           <div class="field"><label for="omStaffingStatusFilter">Schedule status</label><select id="omStaffingStatusFilter"><option value="">All statuses</option><option value="WORKING">Scheduled to Work</option><option value="OFF">OFF</option><option value="VL">VL</option><option value="ML">ML</option><option value="SL">SL</option><option value="NO SCHEDULE">No schedule</option></select></div>
           <div class="field"><label for="omStaffingGroupFilter">Agent Group</label><select id="omStaffingGroupFilter"><option value="">All groups</option><option value="CET">CET</option><option value="CAT">CAT</option><option value="CIT">CIT</option><option value="UNCLASSIFIED">Unclassified</option></select></div>
         </div>
-        <div class="tablewrap"><table class="om-staffing-table"><thead><tr><th>Agent</th><th>Employee ID</th><th>Team Leader</th><th>Group (schedule)</th><th>CIT Channel</th><th>Status</th><th>Shift</th><th>Roster check</th></tr></thead><tbody id="omStaffingAgentBody"><tr><td colspan="8">Loading…</td></tr></tbody></table></div>
+        <div class="tablewrap"><table class="om-staffing-table"><thead><tr><th>Agent</th><th>Employee ID</th><th>Team Leader</th><th>Group (schedule)</th><th data-ccac-only>CIT Channel</th><th>Status</th><th>Shift</th><th>Roster check</th></tr></thead><tbody id="omStaffingAgentBody"><tr><td colspan="8">Loading…</td></tr></tbody></table></div>
         <div class="roster-note" style="margin-top:12px"><strong>Data rule:</strong> Agent Group, CIT Voice/Digital, and Team Leader are snapshotted into new schedule rows at publication. Older published rows may lack those snapshots and are flagged for review where classifications are missing; they are never backfilled from today's roster automatically.</div>
       </section>
     </section>
@@ -3790,13 +3790,10 @@ function applyLobTheme(){
   const lob=currentUserLob();
   document.body.classList.toggle("ignite-theme",lob==="IGNITE");
   document.documentElement.dataset.worksyncLob=lob||"";
-  const auxLobLabel=$("wsLiveAuxLobLabel");
-  if(auxLobLabel) auxLobLabel.textContent=lob||"LOB";
-  const auxPanel=$("wsLiveAuxPanel");
-  if(auxPanel){
-    const description=auxPanel.querySelector(".ws-live-aux-head p");
-    if(description) description.textContent=`Actual agent AUX states from the Activity API · ${lob||"authorized LOB"} scope.`;
-  }
+  document.querySelectorAll(".ws-live-aux-lob-label").forEach(label=>{label.textContent=lob||"LOB";});
+  document.querySelectorAll(".ws-live-aux-panel .ws-live-aux-head p").forEach(description=>{
+    description.textContent=`Actual agent AUX states from the Activity API · ${lob||"authorized LOB"} scope.`;
+  });
   return lob;
 }
 function branchPageLabel(suffix, fallback="CCAC"){
@@ -5065,10 +5062,23 @@ function renderOMCards(){
     };
   });
 }
+function isIgniteOperationsScope(){
+  const branches=(omAccessProfile().branches||[]).map(branchKeyFromLabel);
+  return branches.length===1 && branches[0]==="IGNITE";
+}
 function renderOMStaffingView(){
+  const igniteOnly=isIgniteOperationsScope();
+  const description=$("omDailyStaffingDescription");
+  if(description)description.textContent=igniteOnly
+    ?"Roster and scheduled headcount by Team Leader and agent."
+    :"Scheduled headcount by operating group, CIT channel allocation, Team Leader, and agent.";
   const groupRows=OM_TLS.map(tl=>({tl,rosterRows:omData.tlRows.get(tl)||[],scheduleRows:(omData.dailyRows||[]).filter(r=>r.schedule&&r._scheduleTL===tl)}));
   const tb=$("omStaffingTLBody");
-  if(tb)tb.innerHTML=groupRows.length?groupRows.map(x=>{const st=omStaffingStats(x.scheduleRows);const work=st.scheduled.length;const active=x.rosterRows.filter(r=>r.active===true).length;return `<tr><td><strong>${escapeHtml(x.tl)}</strong></td><td>${active}</td><td><span class="om-staffing-count">${work}</span></td><td>${st.cet}</td><td>${st.cat}</td><td>${st.citVoice}</td><td>${st.citDigital}</td><td>${st.review?`<span class="om-staffing-count" style="background:#fff3df;color:#9b6417">${st.review}</span>`:"0"}</td></tr>`;}).join(""):'<tr><td colspan="8">No Team Leader mappings were found for this scope.</td></tr>';
+  if(tb)tb.innerHTML=groupRows.length?groupRows.map(x=>{
+    const st=omStaffingStats(x.scheduleRows),work=st.scheduled.length,active=x.rosterRows.filter(r=>r.active===true).length;
+    const legacyCells=igniteOnly?"":`<td>${st.cet}</td><td>${st.cat}</td><td>${st.citVoice}</td><td>${st.citDigital}</td>`;
+    return `<tr><td><strong>${escapeHtml(x.tl)}</strong></td><td>${active}</td><td><span class="om-staffing-count">${work}</span></td>${legacyCells}<td>${st.review?`<span class="om-staffing-count" style="background:#fff3df;color:#9b6417">${st.review}</span>`:"0"}</td></tr>`;
+  }).join(""):`<tr><td colspan="${igniteOnly?4:8}">No Team Leader mappings were found for this scope.</td></tr>`;
   renderOMStaffingAgents();
 }
 function renderOMStaffingAgents(){
@@ -5087,8 +5097,9 @@ function renderOMStaffingAgents(){
     const channel=r.agent_group==="CIT"?(r.schedule?.channel_allocation||(r.current_channel_allocation?`Not snapshotted · roster ${r.current_channel_allocation}`:"Not assigned")):"—";
     const st=String(r.status||"NO SCHEDULE").toUpperCase();
     const cls=st==="WORKING"?"working":st==="OFF"?"off":"other";
-    return `<tr><td><strong>${escapeHtml(r.name||"—")}</strong></td><td>${escapeHtml(r.employee_id||"—")}</td><td>${escapeHtml(r._scheduleTL||r._canonicalTL||r.team_leader||"Unassigned")}</td><td>${escapeHtml(r.agent_group||"Unclassified")}</td><td>${escapeHtml(channel)}</td><td><span class="emu-status ${cls}">${escapeHtml(st)}</span></td><td>${escapeHtml(r.schedule?.shift_start?`${fmtTime(r.schedule.shift_start)} – ${fmtTime(r.schedule.shift_end)}`:"—")}</td><td>${escapeHtml(r.roster_match||"MATCHED")}</td></tr>`;
-  }).join(""):'<tr><td colspan="8" style="text-align:center;color:#7a899c;padding:24px">No agents match the selected filters.</td></tr>';
+    const legacyChannelCell=isIgniteOperationsScope()?"":`<td>${escapeHtml(channel)}</td>`;
+    return `<tr><td><strong>${escapeHtml(r.name||"—")}</strong></td><td>${escapeHtml(r.employee_id||"—")}</td><td>${escapeHtml(r._scheduleTL||r._canonicalTL||r.team_leader||"Unassigned")}</td><td>${escapeHtml(r.agent_group||"Unclassified")}</td>${legacyChannelCell}<td><span class="emu-status ${cls}">${escapeHtml(st)}</span></td><td>${escapeHtml(r.schedule?.shift_start?`${fmtTime(r.schedule.shift_start)} – ${fmtTime(r.schedule.shift_end)}`:"—")}</td><td>${escapeHtml(r.roster_match||"MATCHED")}</td></tr>`;
+  }).join(""):`<tr><td colspan="${isIgniteOperationsScope()?7:8}" style="text-align:center;color:#7a899c;padding:24px">No agents match the selected filters.</td></tr>`;
 }
 function renderOMPicker(){
   const wrap=$("omTLPicker"); if(!wrap)return;
@@ -7521,31 +7532,7 @@ body{min-width:320px}
 @media(max-width:340px){.card{padding:15px}.time{white-space:normal}}
 </style>
 <style id="worksync-ignite-theme">
-body.ignite-theme{--ws-accent:#f28c28;--ws-accent-strong:#d96b12;--ws-accent-soft:#fff0df;--ws-accent-ink:#713608;}
-body.ignite-theme .pill,body.ignite-theme .home-pill{border-color:#f0a45f!important;background:#fff0df!important;color:#8a430d!important;}
-body.ignite-theme .nav-item.active,body.ignite-theme .sidebar a.active{border-left-color:#f28c28!important;background:#fff0df!important;color:#8a430d!important;}
-body.ignite-theme .primary,body.ignite-theme button.primary,body.ignite-theme .btn-primary{background:linear-gradient(135deg,#f7a23d,#df7419)!important;border-color:#df7419!important;color:#211306!important;}
-body.ignite-theme .section-kicker,body.ignite-theme .eyebrow{color:#d96b12!important;}
-
-/* LOB-scoped Ignite palette. Existing non-Ignite styles remain the default blue. */
-body.ignite-theme{--ws-accent:#f28c28;--ws-accent-strong:#d96b12;--ws-accent-soft:#fff0df;--ws-accent-ink:#713608;}
-body.ignite-theme #brandContext{color:#ffb15c!important;}
-body.ignite-theme .pill,body.ignite-theme .home-pill{border-color:#f0a45f!important;background:#fff0df!important;color:#8a430d!important;}
-body.ignite-theme .nav-item.active,body.ignite-theme .sidebar a.active{border-left:4px solid #f28c28!important;background:#fff0df!important;color:#8a430d!important;}
-body.ignite-theme .nav-item:hover,body.ignite-theme .sidebar a:hover{background:#fff5e9!important;color:#8a430d!important;}
-body.ignite-theme button.primary,body.ignite-theme .btn-primary,body.ignite-theme .primary{background:linear-gradient(135deg,#f7a23d,#df7419)!important;border-color:#df7419!important;color:#211306!important;}
-body.ignite-theme .section-kicker,body.ignite-theme .eyebrow{color:#d96b12!important;}
-body.ignite-theme .tab.active,body.ignite-theme .filter-chip.active{border-color:#f28c28!important;background:#fff0df!important;color:#8a430d!important;}
-body.ignite-theme .status-dot,body.ignite-theme .accent-bar{background:#f28c28!important;}
-body.ignite-theme .stat-card .stat-value,body.ignite-theme .metric-value{color:#d96b12!important;}
-body.ignite-theme #tlHomeView .team-hero{background:linear-gradient(115deg,#713608 0%,#c65b12 58%,#f28c28 100%)!important;border:1px solid #e58a36!important;box-shadow:0 10px 28px rgba(160,76,12,.18)!important;color:#fff!important;}
-body.ignite-theme #tlHomeView .team-hero .eyebrow{color:#ffd09a!important;}
-body.ignite-theme #tlHomeView .team-hero h2,body.ignite-theme #tlHomeView .team-hero p{color:#fff!important;}
-body.ignite-theme #tlHomeView .tl-stat{border-top:3px solid #f28c28!important;}
-body.ignite-theme #tlHomeView .tl-stat .num{color:#d96b12!important;}
-body.ignite-theme #tlHomeView .tl-note{background:#fff7ed!important;border-color:#f0a45f!important;}
-body.ignite-theme #tlHomeView .tl-filterbar button.active{background:#fff0df!important;border-color:#f28c28!important;color:#8a430d!important;}
-body.ignite-theme #tlHomeView .tl-team-card,body.ignite-theme #tlHomeView .tl-stat{--ws-accent:#f28c28;}
+/* Legacy high-saturation Ignite overrides retired. The refined theme is defined in worksync-ignite-harmonized-theme. */
 </style>
 </head>
 <body>
@@ -11953,6 +11940,177 @@ body.ignite-theme #omHomeView .ops-live-aux-panel .ws-live-aux-connection.ok {
   background:#edf4ef !important;
   color:#426b50 !important;
 }
+
+
+
+/* IGNITE final consistency pass: muted bronze controls and interactions across modules. */
+body.ignite-theme {
+  --ws-accent:#a87543 !important;
+  --ws-accent-strong:#87572f !important;
+  --ws-accent-soft:#f4ede5 !important;
+  --ws-accent-ink:#654326 !important;
+  accent-color:#a87543 !important;
+}
+body.ignite-theme :where(.view,.view.active) {
+  background:#f3f6f9 !important;
+  color:#24364a !important;
+}
+body.ignite-theme :where(.view h1,.view h2,.view h3,.section-kicker,.eyebrow,.bd-kicker) {
+  color:#68472c !important;
+}
+/* Both role-specific hero banners use the same quiet bronze treatment. */
+body.ignite-theme #tlHomeView .team-hero,
+body.ignite-theme #omHomeView .om-hero {
+  background:linear-gradient(110deg,#67452b 0%,#805632 62%,#94663e 100%) !important;
+  border:1px solid #98734f !important;
+  box-shadow:0 5px 16px rgba(68,48,29,.10) !important;
+  color:#fffaf5 !important;
+}
+body.ignite-theme #tlHomeView .team-hero :where(h2,p,.eyebrow),
+body.ignite-theme #omHomeView .om-hero :where(h2,p,.eyebrow) {
+  color:#fffaf5 !important;
+}
+body.ignite-theme #tlHomeView .team-hero .eyebrow,
+body.ignite-theme #omHomeView .om-hero .eyebrow {
+  color:#e7d3bc !important;
+}
+body.ignite-theme #tlHomeView .tl-stat { border-top:2px solid #b58a62 !important; }
+body.ignite-theme #tlHomeView .tl-stat .num,
+body.ignite-theme #omHomeView .om-stat .num { color:#805632 !important; }
+body.ignite-theme #tlHomeView .tl-note,
+body.ignite-theme #omHomeView :where(.om-note,.om-callout) {
+  background:#f8f6f3 !important;
+  border-color:#e2d8cd !important;
+  color:#536273 !important;
+}
+/* Pills, active navigation, filters, tabs and selected states. */
+body.ignite-theme :where(.pill,.home-pill,#omDatePill) {
+  background:#f4ede5 !important;
+  border-color:#d9c5ae !important;
+  color:#654326 !important;
+}
+body.ignite-theme :where(.nav button.active,.nav button[aria-current="page"],.nav .active,.nav-item.active,.sidebar a.active) {
+  background:#f2e9df !important;
+  border-left-color:#a87543 !important;
+  border-color:#e3d2c0 !important;
+  color:#654326 !important;
+  box-shadow:inset 0 0 0 1px rgba(168,117,67,.10) !important;
+}
+body.ignite-theme :where(.tab.active,.filter-chip.active,.tl-filterbar button.active,.bd-tab.active,.bd-toggle.active) {
+  background:#f4ede5 !important;
+  border-color:#b58a62 !important;
+  color:#654326 !important;
+  box-shadow:inset 0 0 0 1px rgba(168,117,67,.10) !important;
+}
+/* Primary actions, refresh buttons and module-level confirmation controls. */
+body.ignite-theme :where(button.primary,.primary,.btn-primary,.primary-btn,.attendance-export-btn,#refreshDashboardBtn,.refresh-dashboard,.live-aux-confirm) {
+  background:#8a5a34 !important;
+  border-color:#8a5a34 !important;
+  color:#fffaf5 !important;
+  box-shadow:none !important;
+}
+body.ignite-theme :where(button.primary,.primary,.btn-primary,.primary-btn,.attendance-export-btn,#refreshDashboardBtn,.refresh-dashboard,.live-aux-confirm):hover {
+  background:#704725 !important;
+  border-color:#704725 !important;
+  color:#fff !important;
+}
+/* Shared Live AUX components: only the theme changes; status colors remain meaningful. */
+body.ignite-theme :where(.ws-live-aux-head h2,.live-aux-title) { color:#68472c !important; }
+body.ignite-theme .ws-live-aux-kpis > .ws-aux-kpi.is-active,
+body.ignite-theme .ws-live-aux-kpis > .ws-aux-kpi[aria-pressed="true"] {
+  background:#f4ede5 !important;
+  border-color:#b58a62 !important;
+  box-shadow:inset 0 0 0 1px rgba(168,117,67,.12) !important;
+}
+body.ignite-theme .ws-live-aux-kpis > .ws-aux-kpi:hover {
+  background:#f8f4ef !important;
+  border-color:#b58a62 !important;
+}
+body.ignite-theme .ws-live-aux-kpis > .ws-aux-kpi:focus-visible {
+  outline:2px solid #a87543 !important;
+  outline-offset:2px !important;
+}
+body.ignite-theme .ws-live-aux-kpis > .ws-aux-kpi strong,
+body.ignite-theme .ws-live-aux-meta button { color:#68472c !important; }
+body.ignite-theme .ws-live-aux-meta button { border-color:#d9c5ae !important; }
+/* Agent AUX controls use the same palette without recoloring the actual AUX status dots. */
+body.ignite-theme :where(.live-aux-header-pill,.live-aux-indicator) {
+  background:#f4ede5 !important;
+  color:#654326 !important;
+  border-color:#d9c5ae !important;
+}
+body.ignite-theme .live-aux-row select {
+  border-color:#d9c5ae !important;
+  color:#654326 !important;
+}
+body.ignite-theme .live-aux-timer-value { color:#68472c !important; }
+/* Schedule-management and break-dispersion controls had hard-coded blue active states. */
+body.ignite-theme #breakDispersionView :where(.bd-smart-pill,.bd-kicker) {
+  background:#f4ede5 !important;
+  border-color:#d9c5ae !important;
+  color:#654326 !important;
+}
+body.ignite-theme #breakDispersionView :where(.bd-tab.active,.bd-toggle.active) {
+  background:#8a5a34 !important;
+  border-color:#8a5a34 !important;
+  color:#fffaf5 !important;
+}
+body.ignite-theme #breakDispersionView .bd-drill-btn {
+  color:#87572f !important;
+}
+body.ignite-theme #breakDispersionView .bd-cell:hover,
+body.ignite-theme #omDailyStaffingView .ds-cell:hover {
+  outline-color:#a87543 !important;
+}
+body.ignite-theme #breakDispersionView .bd-summary-check.neutral {
+  background:#f4ede5 !important;
+  color:#805632 !important;
+}
+/* Keep data-state semantics (green/amber/red, AUX categories and schedule categories) intact. */
+
+
+
+/* Final targeted fixes for legacy high-contrast interactions found in the CSS scan. */
+body.ignite-theme .briefs-menu-card:is(:hover,:focus-visible),
+body.ignite-theme .briefs-menu-card:focus-within,
+body.ignite-theme #scheduleView .sm-hub-grid > button.sm-hub-card:is(:hover,:focus-visible),
+body.ignite-theme #scheduleView .sm-hub-grid > button#openScheduleManager:is(:hover,:focus-visible),
+body.ignite-theme #settingsView #settingsMenu > button.settings-menu-card:is(:hover,:focus-visible) {
+  background:#fff !important;
+  color:#24364a !important;
+  border-color:#b58a62 !important;
+  box-shadow:0 0 0 2px rgba(168,117,67,.10),0 5px 14px rgba(60,45,30,.07) !important;
+  transform:translateY(-1px);
+}
+body.ignite-theme #scheduleView .sm-hub-grid > button.sm-hub-card:is(:hover,:focus-visible) :where(strong,small,.sm-hub-arrow),
+body.ignite-theme #settingsView #settingsMenu > button.settings-menu-card:is(:hover,:focus-visible) :where(strong,.settings-menu-arrow) {
+  color:#654326 !important;
+}
+body.ignite-theme :where(.sm-hub-icon,.settings-menu-icon,.briefs-menu-icon) {
+  background:#f4ede5 !important;
+  color:#805632 !important;
+}
+body.ignite-theme :where(.agent-aux-row select,.agent-aux-indicator) {
+  border-color:#d9c5ae !important;
+  color:#654326 !important;
+}
+body.ignite-theme .agent-aux-indicator { background:#f4ede5 !important; }
+body.ignite-theme .agent-aux-confirm {
+  background:#8a5a34 !important;
+  border-color:#8a5a34 !important;
+  color:#fffaf5 !important;
+}
+body.ignite-theme .agent-aux-confirm:hover {
+  background:#704725 !important;
+  border-color:#704725 !important;
+  color:#fff !important;
+}
+
+
+
+/* IGNITE Daily Staffing: remove CCAC-only schedule/channel presentation. */
+body.ignite-theme #omDailyStaffingView [data-ccac-only] { display:none !important; }
+body.ignite-theme #omDailyStaffingView #omPublishedScheduleStaffingSection { display:none !important; }
 
 </style>
 
