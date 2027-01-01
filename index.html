@@ -11904,6 +11904,56 @@ if(nav)nav.addEventListener('click',()=>{
 .ws-live-aux-foot{margin-top:9px;color:#8592a1;font-size:10px}
 @media(max-width:850px){.ws-live-aux-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.ws-live-aux-head{display:block}.ws-live-aux-meta{margin-top:10px}}
 @media(max-width:480px){.ws-live-aux-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* IGNITE Operations Home: restrained bronze treatment, matching the refined TL theme. */
+body.ignite-theme #omHomeView .om-hero {
+  background:linear-gradient(110deg,#67452b 0%,#805632 62%,#94663e 100%) !important;
+  border:1px solid #98734f !important;
+  box-shadow:0 5px 16px rgba(68,48,29,.10) !important;
+  color:#fffaf5 !important;
+}
+body.ignite-theme #omHomeView .om-hero .eyebrow {
+  color:#e7d3bc !important;
+}
+body.ignite-theme #omHomeView .om-hero h2,
+body.ignite-theme #omHomeView .om-hero p {
+  color:#fffaf5 !important;
+}
+/* The Operations date pill must not inherit the default blue pill treatment. */
+body.ignite-theme #omHomeView #omDatePill {
+  background:#f4ede5 !important;
+  border:1px solid #d9c5ae !important;
+  color:#654326 !important;
+}
+/* Live AUX is shared across LOBs; override only the IGNITE Operations instance. */
+body.ignite-theme #omHomeView .ops-live-aux-panel .ws-live-aux-head h2 {
+  color:#68472c !important;
+}
+body.ignite-theme #omHomeView .ops-live-aux-panel .ws-live-aux-kpis > .ws-aux-kpi.is-active {
+  background:#f4ede5 !important;
+  border-color:#b58a62 !important;
+  box-shadow:inset 0 0 0 1px rgba(168,117,67,.12) !important;
+}
+body.ignite-theme #omHomeView .ops-live-aux-panel .ws-live-aux-kpis > .ws-aux-kpi:hover {
+  background:#f8f4ef !important;
+  border-color:#b58a62 !important;
+}
+body.ignite-theme #omHomeView .ops-live-aux-panel .ws-live-aux-kpis > .ws-aux-kpi:focus-visible {
+  outline:2px solid #a87543 !important;
+}
+body.ignite-theme #omHomeView .ops-live-aux-panel .ws-live-aux-kpis > .ws-aux-kpi strong {
+  color:#68472c !important;
+}
+body.ignite-theme #omHomeView .ops-live-aux-panel .ws-live-aux-meta button {
+  border-color:#d9c5ae !important;
+  color:#654326 !important;
+}
+body.ignite-theme #omHomeView .ops-live-aux-panel .ws-live-aux-connection.ok {
+  background:#edf4ef !important;
+  color:#426b50 !important;
+}
+
 </style>
 
 <script id="worksync-live-aux-monitor-restoration-js">
